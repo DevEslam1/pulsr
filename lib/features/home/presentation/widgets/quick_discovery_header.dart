@@ -832,6 +832,7 @@ class QuickDiscoveryHeader extends StatelessWidget {
                 Expanded(
                   child: PulsrScrollEdgeFade(
                     extent: 44,
+                    fadeColor: p.bg,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       physics: const BouncingScrollPhysics(),

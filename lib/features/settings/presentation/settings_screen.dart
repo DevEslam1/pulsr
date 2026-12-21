@@ -28,6 +28,7 @@ import '../../../core/widgets/pulsr_search_field.dart';
 import '../../../core/widgets/pulsr_scroll_edge_fade.dart';
 import '../../../core/widgets/pulsr_slider.dart';
 import '../../../core/widgets/pulsr_switch.dart';
+import '../../auth/presentation/ytm_online_recovery_banner.dart';
 import '../../auth/presentation/ytm_web_login_sheet.dart';
 import '../../extras/presentation/extras_screen.dart';
 import '../../shell/presentation/nav_destinations.dart';

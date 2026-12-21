@@ -76,31 +76,46 @@ class _CleanAmbientBackdrop extends StatelessWidget {
             ),
           ),
 
-          // 2. Blurred album art atmospheric layer (gated by AppBlur).
-          if (song != null && canBlur && sigma > 0.0)
+          // 2. Atmospheric album art layer: uses live ImageFilter.blur on high
+          //    tier, and a zero-GPU ultra-downscaled (48px) soft wash on
+          //    balanced/low tiers so the backdrop stays lush at 60fps.
+          if (song != null && !p.isHighContrast)
             ClipRect(
               child: Opacity(
-                opacity: isDark ? (isAmoled ? 0.32 : 0.52) : 0.28,
+                opacity: isDark ? (isAmoled ? 0.30 : 0.48) : 0.24,
                 child: Transform.scale(
                   scale: 1.35,
-                  child: ImageFiltered(
-                    imageFilter: ImageFilter.blur(
-                      sigmaX: sigma,
-                      sigmaY: sigma,
-                      tileMode: TileMode.mirror,
-                    ),
-                    child: CachedArtwork(
-                      id: song!.id,
-                      albumId: song!.albumId,
-                      remoteUrl: song!.remoteArtworkUrl ?? song!.artworkUri,
-                      type: ArtworkType.AUDIO,
-                      size: 320,
-                      cacheWidth: 96,
-                      cacheHeight: 96,
-                      highQuality: false,
-                      borderRadius: 0,
-                    ),
-                  ),
+                  child: (canBlur && sigma > 0.0)
+                      ? ImageFiltered(
+                          imageFilter: ImageFilter.blur(
+                            sigmaX: sigma,
+                            sigmaY: sigma,
+                            tileMode: TileMode.mirror,
+                          ),
+                          child: CachedArtwork(
+                            id: song!.id,
+                            albumId: song!.albumId,
+                            remoteUrl:
+                                song!.remoteArtworkUrl ?? song!.artworkUri,
+                            type: ArtworkType.AUDIO,
+                            size: 320,
+                            cacheWidth: 96,
+                            cacheHeight: 96,
+                            highQuality: false,
+                            borderRadius: 0,
+                          ),
+                        )
+                      : CachedArtwork(
+                          id: song!.id,
+                          albumId: song!.albumId,
+                          remoteUrl: song!.remoteArtworkUrl ?? song!.artworkUri,
+                          type: ArtworkType.AUDIO,
+                          size: 320,
+                          cacheWidth: 48,
+                          cacheHeight: 48,
+                          highQuality: false,
+                          borderRadius: 0,
+                        ),
                 ),
               ),
             ),

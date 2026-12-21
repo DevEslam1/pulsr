@@ -151,9 +151,24 @@ extension PlayerQueueRadio on PlayerQueueController {
     if (!s.isAutoplayEnabled || _isClosed()) return;
     if (s.queue.isEmpty) return;
 
-    // Do not trigger online autoplay if the queue is a local/downloaded playback session
+    // Respect Offline Only Mode and Wi-Fi Only Mode before triggering online autoplay.
+    if (await NetworkAccessGuard.isBlocked(category: 'PlayerQueueRadio')) {
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final wifiOnly = prefs.getBool(PrefsKeys.wifiOnlyMode) ?? false;
+      if (wifiOnly) {
+        final ytm = _ytmService ??
+            (getIt.isRegistered<YtmService>() ? getIt<YtmService>() : null);
+        if (ytm == null || !await ytm.isWifiConnected()) return;
+      }
+    } catch (_) {}
+
+    // Only skip purely local queues; downloaded YTM tracks still have a remoteId and can seed radio when online.
     final isLocalQueue = s.queue.every((track) =>
-        track.source == SongSource.local || track.isDownloaded == true);
+        track.source == SongSource.local &&
+        (track.remoteId == null || track.remoteId!.isEmpty));
     if (isLocalQueue) return;
 
     final remaining = s.queue.length - 1 - s.currentIndex;
@@ -161,9 +176,6 @@ extension PlayerQueueRadio on PlayerQueueController {
 
     // Use current song or last song in queue as seed
     final seedSong = s.currentSong ?? s.queue.last;
-    if (seedSong.source == SongSource.local || seedSong.isDownloaded == true) {
-      return;
-    }
     final videoId = seedSong.remoteId;
     if (videoId == null || videoId.isEmpty) return;
 

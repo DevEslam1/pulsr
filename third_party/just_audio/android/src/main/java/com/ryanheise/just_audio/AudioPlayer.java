@@ -143,14 +143,14 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     private volatile NativeDspAudioProcessor dspAudioProcessor;
     // Pulsr fork: opt-in 24/32-bit float output path. Off by default so the
     // audio sink is built exactly as before (16-bit) unless Dart enables it.
-    private volatile boolean floatOutputEnabled = false;
+    private volatile boolean floatOutputEnabled = true;
     // Pulsr fork: opt-in AAudio "Direct" output path. Off by default so the
     // sink is built exactly as before (DefaultAudioSink + DSP chain). When
     // enabled, the inner Media3 sink is AAudioAudioSink (bit-perfect; the DSP
     // processor chain is bypassed in this mode).
     private volatile boolean aaudioOutputEnabled = false;
     private volatile boolean aaudioPreferExclusive = true;
-    private volatile int aaudioTargetBufferMs = 150;
+    private volatile int aaudioTargetBufferMs = 120;
     // Pulsr fork: true low-power route. Skips NativeDspAudioProcessor instantiation
     // completely for eligible integer PCM, routing straight to DefaultAudioSink.
     private volatile boolean lowPowerRouteEnabled = false;

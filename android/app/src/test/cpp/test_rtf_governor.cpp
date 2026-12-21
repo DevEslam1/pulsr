@@ -88,7 +88,7 @@ int main() {
               "recoverExternalDegrade failed to restore stage");
     }
     {
-        // Telemetry index 18 exposes ParametricEQ auto-headroom (<= 0 dB down to -6 dB).
+        // Telemetry index 18 exposes ParametricEQ exact cascaded auto-headroom (<= 0 dB down to -24 dB).
         DspEngineRegistry::instance().registerEngine(&AudioDspEngine::instance());
         AudioDspEngine::instance().setSampleRate(48000);
         AudioDspEngine::instance().updateParams([](DspParamSnapshot& params) {
@@ -105,7 +105,7 @@ int main() {
         AudioDspEngine::instance().processInterleaved(audio.data(), 512, 2);
         double tel[19] = {};
         DspEngineRegistry::instance().getTelemetry(tel, 19);
-        check(tel[18] < -1.0 && tel[18] >= -6.0,
+        check(tel[18] < -1.0 && tel[18] >= -24.0,
               "telemetry[18] must report EQ auto-headroom attenuation");
     }
     if (failures) return 1;

@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/errors/app_error_base.dart';
 import '../../core/theme/aura_theme.dart';
 import '../../core/utils/error_logger.dart';
+import '../../core/widgets/pulsr_bottom_sheet.dart';
 import '../../core/widgets/pulsr_progress.dart';
 import '../../domain/interfaces/remote_fs_provider.dart';
 import '../../domain/models/remote_source.dart';
@@ -312,12 +313,10 @@ class _RemoteSourcesScreenState extends State<RemoteSourcesScreen> {
       final stored = await _credentials.read(source.id);
       provider = _factory(source, stored);
       if (!mounted) return;
-      await showModalBottomSheet<void>(
+      await PulsrSheetHelper.showPulsrSheet<void>(
         context: context,
         useRootNavigator: true,
         isScrollControlled: true,
-        useSafeArea: true,
-        backgroundColor: context.palette.surfaceContainer,
         builder: (context) => RemoteBrowserSheet(
           source: source,
           provider: provider!,
@@ -348,12 +347,10 @@ class _RemoteSourcesScreenState extends State<RemoteSourcesScreen> {
   }
 
   Future<void> _discoverUpnp() async {
-    final server = await showModalBottomSheet<UpnpServerDescription>(
+    final server = await PulsrSheetHelper.showPulsrSheet<UpnpServerDescription>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: context.palette.surfaceContainer,
       builder: (context) => const UpnpServerPickerSheet(),
     );
     if (server == null || !mounted) return;

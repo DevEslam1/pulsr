@@ -33,6 +33,7 @@ class PulsrEnginePlugins private constructor(
     val usbErgonomics: UsbErgonomicsPlugin,
     val systemBehavior: SystemBehaviorPlugin,
     val smb: SmbPlugin,
+    val devicePerformance: DevicePerformancePlugin,
 ) {
     private val cleanedUp = java.util.concurrent.atomic.AtomicBoolean(false)
 
@@ -66,6 +67,7 @@ class PulsrEnginePlugins private constructor(
             "UsbErgonomics" to { usbErgonomics.dispose() },
             "SystemBehavior" to { systemBehavior.dispose() },
             "Smb" to { smb.cleanup() },
+            "DevicePerformance" to { devicePerformance.dispose() },
         )
         for ((name, step) in steps) {
             try {
@@ -125,6 +127,8 @@ class PulsrEnginePlugins private constructor(
                         .also { p -> cleanups.add("SystemBehavior" to { p.dispose() }) }
                     val smb = SmbPlugin.register(engine)
                         .also { p -> cleanups.add("Smb" to { p.cleanup() }) }
+                    val devicePerformance = DevicePerformancePlugin.register(engine, appContext)
+                        .also { p -> cleanups.add("DevicePerformance" to { p.dispose() }) }
                     val plugins = PulsrEnginePlugins(
                         engine = engine,
                         audioEffects = audioEffects,
@@ -145,6 +149,7 @@ class PulsrEnginePlugins private constructor(
                         usbErgonomics = usbErgonomics,
                         systemBehavior = systemBehavior,
                         smb = smb,
+                        devicePerformance = devicePerformance,
                     )
                     byEngine[engine] = plugins
                     engine.addEngineLifecycleListener(plugins.lifecycleListener)

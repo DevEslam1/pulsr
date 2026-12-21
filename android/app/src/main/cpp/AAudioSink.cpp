@@ -276,7 +276,8 @@ bool AAudioSink::OpenLocked(const Config& config, std::string* error,
     bitPerfect_.store(false, std::memory_order_release);
     dop_.store(false, std::memory_order_release);
     volumeRejected_.store(false, std::memory_order_release);
-    if (config_.encoding == Encoding::Int32 && android_get_device_api_level() < 31) {
+    if ((config_.encoding == Encoding::Int32 || config_.encoding == Encoding::I24Packed) &&
+        android_get_device_api_level() < 31) {
         lastError_ = "AAUDIO_FORMAT_PCM_I32 requires Android 12 (API 31)+";
         if (error != nullptr) *error = lastError_;
         return false;

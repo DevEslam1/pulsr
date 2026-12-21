@@ -362,8 +362,8 @@ void ViperDdc::process(float* L, float* R, int frames) {
     const float crossfadeStep = 1.0f / static_cast<float>(sampleRate_ * 0.020);
 
     for (int i = 0; i < frames; ++i) {
-        const float inL = L[i];
-        const float inR = R[i];
+        const float inL = std::isfinite(L[i]) ? L[i] : 0.0f;
+        const float inR = std::isfinite(R[i]) ? R[i] : 0.0f;
 
 #if defined(PULSR_F32_BIQUADS)
         float curL = std::isfinite(inL) ? inL : 0.0f;
@@ -466,7 +466,7 @@ void ViperDdc::processInterleaved(float* buffer, int frames, int channels) {
 
         const int baseIdx = i * channels;
         for (int ch = 0; ch < activeChannels; ++ch) {
-            const float inSample = buffer[baseIdx + ch];
+            const float inSample = std::isfinite(buffer[baseIdx + ch]) ? buffer[baseIdx + ch] : 0.0f;
 #if defined(PULSR_F32_BIQUADS)
             float cur = std::isfinite(inSample) ? inSample : 0.0f;
 #else

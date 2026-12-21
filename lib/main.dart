@@ -275,6 +275,8 @@ Future<void> main() async {
     }
     GpuBudget.setEnabled(prefs.getBool('setting_reduce_motion') ?? false);
     AppBlur.setDisabled(prefs.getBool(PrefsKeys.disableBlur) ?? false);
+    unawaited(GpuBudget.detectHardwareTier());
+    GpuBudget.installAdaptiveJankMonitor();
     PulsrHaptics.setEnabled(prefs.getBool(PrefsKeys.hapticsEnabled) ?? true);
   } catch (_) {}
   // Warm native audio capability cache (best-effort, never blocks).

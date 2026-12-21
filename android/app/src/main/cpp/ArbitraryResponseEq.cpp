@@ -87,6 +87,11 @@ ArbitraryResponseEq::ArbitraryResponseEq() {
     oldFirFilter_.assign(FIR_TAPS, 0.0f);
     oldFirFilter_[0] = 1.0f;
     spectrumScratch_.assign(FFT_SIZE, FftUtil::Complex(0.0f, 0.0f));
+    tailSpec_.assign(static_cast<size_t>(TAIL_PARTS) * PART_BINS, FftUtil::Complex(0.0f, 0.0f));
+    oldTailSpec_.assign(static_cast<size_t>(TAIL_PARTS) * PART_BINS, FftUtil::Complex(0.0f, 0.0f));
+    fdlL_.assign(static_cast<size_t>(TAIL_PARTS) * PART_BINS, FftUtil::Complex(0.0f, 0.0f));
+    fdlR_.assign(static_cast<size_t>(TAIL_PARTS) * PART_BINS, FftUtil::Complex(0.0f, 0.0f));
+    partFftScratch_.assign(PART_FFT, FftUtil::Complex(0.0f, 0.0f));
     nodes_.reserve(MAX_NODES);
     // Item 4: reserve the retained GraphicEq text here so the render-thread
     // applyParams() capacity check below never has to grow it (see
@@ -118,6 +123,7 @@ void ArbitraryResponseEq::reset() {
     phaseDelayIdx_ = 0;
     std::memset(surroundDelay_, 0, sizeof(surroundDelay_));
     surroundDelayIdx_ = 0;
+    clearPartitionState();
     smoothedEnabledMix_ = (enabled_ && hasResponse_) ? 1.0f : 0.0f;
     filterCrossfadeProgress_ = 1.0f;
     oldLinearPhase_ = linearPhase_;
@@ -172,6 +178,7 @@ bool ArbitraryResponseEq::loadGraphicEqString(const std::string& eqString, bool 
         // though smoothedEnabledMix_ still needed to ramp down.
         if (hasResponse_ && smoothedEnabledMix_ > 1e-4f) {
             std::copy(firFilter_.begin(), firFilter_.end(), oldFirFilter_.begin());
+            std::copy(tailSpec_.begin(), tailSpec_.end(), oldTailSpec_.begin());
             filterCrossfadeProgress_ = 0.0f;
             oldLinearPhase_ = linearPhase_;
         } else {
@@ -185,6 +192,12 @@ bool ArbitraryResponseEq::loadGraphicEqString(const std::string& eqString, bool 
         hasResponse_ = false;
         std::fill(firFilter_.begin(), firFilter_.end(), 0.0f);
         firFilter_[0] = 1.0f;
+        std::fill(tailSpec_.begin(), tailSpec_.end(), FftUtil::Complex(0.0f, 0.0f));
+        if (hasFdlHistory_) {
+            const int latest = (fdlIdx_ + TAIL_PARTS - 1) % TAIL_PARTS;
+            computeTailBlockFromFdl(tailSpec_, latest, tailOutL_, tailOutR_);
+            if (filterCrossfadeProgress_ < 1.0f) computeTailBlockFromFdl(oldTailSpec_, latest, oldTailOutL_, oldTailOutR_);
+        }
         firSynthesizedRate_ = sampleRate_;
         return false;
     }
@@ -200,6 +213,7 @@ bool ArbitraryResponseEq::loadGraphicEqString(const std::string& eqString, bool 
 
     if (hasResponse_) {
         std::copy(firFilter_.begin(), firFilter_.end(), oldFirFilter_.begin());
+            std::copy(tailSpec_.begin(), tailSpec_.end(), oldTailSpec_.begin());
         filterCrossfadeProgress_ = 0.0f;
         oldLinearPhase_ = linearPhase_;
     } else {
@@ -225,6 +239,7 @@ void ArbitraryResponseEq::applyPreparedNodes(
         // bare flag update (as before) would leave the old kernel in place.
         if (linearPhase != linearPhase_ && hasResponse_) {
             std::copy(firFilter_.begin(), firFilter_.end(), oldFirFilter_.begin());
+            std::copy(tailSpec_.begin(), tailSpec_.end(), oldTailSpec_.begin());
             filterCrossfadeProgress_ = 0.0f;
             oldLinearPhase_ = linearPhase_;
             linearPhase_ = linearPhase;
@@ -236,6 +251,7 @@ void ArbitraryResponseEq::applyPreparedNodes(
     }
     if (hasResponse_) {
         std::copy(firFilter_.begin(), firFilter_.end(), oldFirFilter_.begin());
+            std::copy(tailSpec_.begin(), tailSpec_.end(), oldTailSpec_.begin());
         filterCrossfadeProgress_ = 0.0f;
         oldLinearPhase_ = linearPhase_;
     } else {
@@ -357,6 +373,14 @@ void ArbitraryResponseEq::synthesizeFir() {
     }
     hasResponse_ = !nodes_.empty();
     firSynthesizedRate_ = sampleRate_;
+    rebuildTailSpectrum(firFilter_, tailSpec_);
+    if (hasFdlHistory_) {
+        const int latest = (fdlIdx_ + TAIL_PARTS - 1) % TAIL_PARTS;
+        computeTailBlockFromFdl(tailSpec_, latest, tailOutL_, tailOutR_);
+        if (filterCrossfadeProgress_ < 1.0f) {
+            computeTailBlockFromFdl(oldTailSpec_, latest, oldTailOutL_, oldTailOutR_);
+        }
+    }
 }
 
 void ArbitraryResponseEq::synthesizeLinearPhaseFir() {
@@ -487,6 +511,7 @@ void ArbitraryResponseEq::applyParams(const ArbitraryEqParamSet& params) {
             if (params.preparedFilter != preparedFilterRef_) {
                 if (hasResponse_) {
                     std::copy(firFilter_.begin(), firFilter_.end(), oldFirFilter_.begin());
+            std::copy(tailSpec_.begin(), tailSpec_.end(), oldTailSpec_.begin());
                     filterCrossfadeProgress_ = 0.0f;
                     oldLinearPhase_ = linearPhase_;
                 } else {
@@ -501,13 +526,23 @@ void ArbitraryResponseEq::applyParams(const ArbitraryEqParamSet& params) {
                               params.preparedFilter->firFilter.end(),
                               firFilter_.begin());
                 } else {
-                    firFilter_ = params.preparedFilter->firFilter;
-                    if (static_cast<int>(firFilter_.size()) != FIR_TAPS) {
-                        firFilter_.resize(FIR_TAPS, 0.0f);
-                    }
+                    // Zero-RT-allocation copy into pre-sized firFilter_
+                    std::fill(firFilter_.begin(), firFilter_.end(), 0.0f);
+                    const size_t copyCount = std::min(
+                        params.preparedFilter->firFilter.size(),
+                        static_cast<size_t>(FIR_TAPS));
+                    std::copy_n(params.preparedFilter->firFilter.begin(), copyCount, firFilter_.begin());
                 }
                 hasResponse_ = true;
                 firSynthesizedRate_ = params.preparedFilter->sampleRate;
+                rebuildTailSpectrum(firFilter_, tailSpec_);
+                if (hasFdlHistory_) {
+                    const int latest = (fdlIdx_ + TAIL_PARTS - 1) % TAIL_PARTS;
+                    computeTailBlockFromFdl(tailSpec_, latest, tailOutL_, tailOutR_);
+                    if (filterCrossfadeProgress_ < 1.0f) {
+                        computeTailBlockFromFdl(oldTailSpec_, latest, oldTailOutL_, oldTailOutR_);
+                    }
+                }
             }
             // A matching kernel (published by the control thread) resolves a
             // deferred sample-rate rebuild.
@@ -540,6 +575,7 @@ void ArbitraryResponseEq::applyParams(const ArbitraryEqParamSet& params) {
     if (!params.preparedFilter && preparedFilterRef_) {
         if (hasResponse_ && smoothedEnabledMix_ > 1e-4f) {
             std::copy(firFilter_.begin(), firFilter_.end(), oldFirFilter_.begin());
+            std::copy(tailSpec_.begin(), tailSpec_.end(), oldTailSpec_.begin());
             filterCrossfadeProgress_ = 0.0f;
             oldLinearPhase_ = linearPhase_;
         } else {
@@ -551,6 +587,12 @@ void ArbitraryResponseEq::applyParams(const ArbitraryEqParamSet& params) {
         hasResponse_ = false;
         std::fill(firFilter_.begin(), firFilter_.end(), 0.0f);
         firFilter_[0] = 1.0f;
+        std::fill(tailSpec_.begin(), tailSpec_.end(), FftUtil::Complex(0.0f, 0.0f));
+        if (hasFdlHistory_) {
+            const int latest = (fdlIdx_ + TAIL_PARTS - 1) % TAIL_PARTS;
+            computeTailBlockFromFdl(tailSpec_, latest, tailOutL_, tailOutR_);
+            if (filterCrossfadeProgress_ < 1.0f) computeTailBlockFromFdl(oldTailSpec_, latest, oldTailOutL_, oldTailOutR_);
+        }
         nodes_.clear();
         loadedString_.clear();
         firSynthesizedRate_ = sampleRate_;
@@ -592,7 +634,8 @@ void ArbitraryResponseEq::applyParams(const ArbitraryEqParamSet& params) {
 }
 
 namespace {
-inline void convolveFirStereo(
+// Direct time-domain SIMD convolution for the zero-latency head (HEAD_TAPS = 128).
+inline void convolveHeadStereo(
     const float* h,
     const float* ptrL,
     const float* ptrR,
@@ -605,7 +648,7 @@ inline void convolveFirStereo(
     float32x4_t accL1 = vdupq_n_f32(0.0f);
     float32x4_t accR1 = vdupq_n_f32(0.0f);
 
-    for (int t = 0; t < ArbitraryResponseEq::FIR_TAPS; t += 8) {
+    for (int t = 0; t < ArbitraryResponseEq::HEAD_TAPS; t += 8) {
         float32x4_t vH0 = vld1q_f32(&h[t]);
         float32x4_t vPtrL0 = vld1q_f32(ptrL - t - 3);
         float32x4_t vPtrR0 = vld1q_f32(ptrR - t - 3);
@@ -636,7 +679,7 @@ inline void convolveFirStereo(
     __m128 accL1 = _mm_setzero_ps();
     __m128 accR1 = _mm_setzero_ps();
 
-    for (int t = 0; t < ArbitraryResponseEq::FIR_TAPS; t += 8) {
+    for (int t = 0; t < ArbitraryResponseEq::HEAD_TAPS; t += 8) {
         __m128 vH0 = _mm_loadu_ps(&h[t]);
         __m128 vPtrL0 = _mm_loadu_ps(ptrL - t - 3);
         __m128 vPtrR0 = _mm_loadu_ps(ptrR - t - 3);
@@ -671,7 +714,7 @@ inline void convolveFirStereo(
 #else
     float sumL = 0.0f;
     float sumR = 0.0f;
-    for (int t = 0; t < ArbitraryResponseEq::FIR_TAPS; ++t) {
+    for (int t = 0; t < ArbitraryResponseEq::HEAD_TAPS; ++t) {
         sumL += h[t] * ptrL[-t];
         sumR += h[t] * ptrR[-t];
     }
@@ -680,6 +723,111 @@ inline void convolveFirStereo(
 #endif
 }
 } // namespace
+
+void ArbitraryResponseEq::clearPartitionState() {
+    std::fill(fdlL_.begin(), fdlL_.end(), FftUtil::Complex(0.0f, 0.0f));
+    std::fill(fdlR_.begin(), fdlR_.end(), FftUtil::Complex(0.0f, 0.0f));
+    std::memset(tailOutL_, 0, sizeof(tailOutL_));
+    std::memset(tailOutR_, 0, sizeof(tailOutR_));
+    std::memset(oldTailOutL_, 0, sizeof(oldTailOutL_));
+    std::memset(oldTailOutR_, 0, sizeof(oldTailOutR_));
+    fdlIdx_ = 0;
+    partPos_ = 0;
+    hasFdlHistory_ = false;
+}
+
+void ArbitraryResponseEq::rebuildTailSpectrum(const std::vector<float>& kernel,
+                                              std::vector<FftUtil::Complex>& outSpec) {
+    for (int p = 0; p < TAIL_PARTS; ++p) {
+        const int base = HEAD_TAPS + p * PART_SIZE;
+        for (int i = 0; i < PART_SIZE; ++i) {
+            partFftScratch_[i] = FftUtil::Complex(kernel[base + i], 0.0f);
+        }
+        for (int i = PART_SIZE; i < PART_FFT; ++i) {
+            partFftScratch_[i] = FftUtil::Complex(0.0f, 0.0f);
+        }
+        FftUtil::fft(partFftScratch_, false);
+        FftUtil::Complex* dst = &outSpec[static_cast<size_t>(p) * PART_BINS];
+        for (int k = 0; k < PART_BINS; ++k) {
+            dst[k] = partFftScratch_[k];
+        }
+    }
+}
+
+void ArbitraryResponseEq::computeTailBlockFromFdl(const std::vector<FftUtil::Complex>& spec,
+                                                  int latestFdlIdx,
+                                                  float* outL, float* outR) {
+    // Accumulate Left channel across all TAIL_PARTS partitions (129 r2c bins)
+    for (int k = 0; k < PART_BINS; ++k) {
+        partFftScratch_[k] = FftUtil::Complex(0.0f, 0.0f);
+    }
+    for (int p = 0; p < TAIL_PARTS; ++p) {
+        int slot = latestFdlIdx - p;
+        if (slot < 0) slot += TAIL_PARTS;
+        const FftUtil::Complex* x = &fdlL_[static_cast<size_t>(slot) * PART_BINS];
+        const FftUtil::Complex* h = &spec[static_cast<size_t>(p) * PART_BINS];
+        for (int k = 0; k < PART_BINS; ++k) {
+            partFftScratch_[k] += x[k] * h[k];
+        }
+    }
+    for (int k = 1; k < PART_FFT / 2; ++k) {
+        partFftScratch_[PART_FFT - k] = std::conj(partFftScratch_[k]);
+    }
+    FftUtil::fft(partFftScratch_, true);
+    for (int i = 0; i < PART_SIZE; ++i) {
+        outL[i] = partFftScratch_[PART_SIZE + i].real();
+    }
+
+    // Accumulate Right channel across all TAIL_PARTS partitions (129 r2c bins)
+    for (int k = 0; k < PART_BINS; ++k) {
+        partFftScratch_[k] = FftUtil::Complex(0.0f, 0.0f);
+    }
+    for (int p = 0; p < TAIL_PARTS; ++p) {
+        int slot = latestFdlIdx - p;
+        if (slot < 0) slot += TAIL_PARTS;
+        const FftUtil::Complex* x = &fdlR_[static_cast<size_t>(slot) * PART_BINS];
+        const FftUtil::Complex* h = &spec[static_cast<size_t>(p) * PART_BINS];
+        for (int k = 0; k < PART_BINS; ++k) {
+            partFftScratch_[k] += x[k] * h[k];
+        }
+    }
+    for (int k = 1; k < PART_FFT / 2; ++k) {
+        partFftScratch_[PART_FFT - k] = std::conj(partFftScratch_[k]);
+    }
+    FftUtil::fft(partFftScratch_, true);
+    for (int i = 0; i < PART_SIZE; ++i) {
+        outR[i] = partFftScratch_[PART_SIZE + i].real();
+    }
+}
+
+void ArbitraryResponseEq::advancePartitionBlock() {
+    // Load the 256 most recent samples [x[n-255] .. x[n]] from the doubled history buffer
+    const float* histL = &historyL_[historyIdx_ + FIR_TAPS - PART_FFT];
+    const float* histR = &historyR_[historyIdx_ + FIR_TAPS - PART_FFT];
+
+    for (int i = 0; i < PART_FFT; ++i) {
+        partFftScratch_[i] = FftUtil::Complex(histL[i], 0.0f);
+    }
+    FftUtil::fft(partFftScratch_, false);
+    FftUtil::Complex* dstL = &fdlL_[static_cast<size_t>(fdlIdx_) * PART_BINS];
+    for (int k = 0; k < PART_BINS; ++k) dstL[k] = partFftScratch_[k];
+
+    for (int i = 0; i < PART_FFT; ++i) {
+        partFftScratch_[i] = FftUtil::Complex(histR[i], 0.0f);
+    }
+    FftUtil::fft(partFftScratch_, false);
+    FftUtil::Complex* dstR = &fdlR_[static_cast<size_t>(fdlIdx_) * PART_BINS];
+    for (int k = 0; k < PART_BINS; ++k) dstR[k] = partFftScratch_[k];
+
+    const int latest = fdlIdx_;
+    fdlIdx_ = (fdlIdx_ + 1) % TAIL_PARTS;
+    hasFdlHistory_ = true;
+
+    computeTailBlockFromFdl(tailSpec_, latest, tailOutL_, tailOutR_);
+    if (filterCrossfadeProgress_ < 1.0f) {
+        computeTailBlockFromFdl(oldTailSpec_, latest, oldTailOutL_, oldTailOutR_);
+    }
+}
 
 inline void ArbitraryResponseEq::processFrame(
         float inL, float inR, float& outL, float& outR,
@@ -699,16 +847,20 @@ inline void ArbitraryResponseEq::processFrame(
 
     float convL = 0.0f;
     float convR = 0.0f;
-    convolveFirStereo(firFilter_.data(), ptrL, ptrR, convL, convR);
+    convolveHeadStereo(firFilter_.data(), ptrL, ptrR, convL, convR);
+    convL += tailOutL_[partPos_];
+    convR += tailOutR_[partPos_];
 
     if (filterCrossfadeProgress_ < 1.0f) {
         float oldOutL = 0.0f;
         float oldOutR = 0.0f;
-        convolveFirStereo(oldFirFilter_.data(), ptrL, ptrR, oldOutL, oldOutR);
+        convolveHeadStereo(oldFirFilter_.data(), ptrL, ptrR, oldOutL, oldOutR);
+        oldOutL += oldTailOutL_[partPos_];
+        oldOutR += oldTailOutR_[partPos_];
 
         // Phase group-delay alignment:
-        // When morphing between min-phase (0 latency) and linear-phase (512 latency),
-        // delay the minimum-phase signal by 512 samples so both signals align in time,
+        // When morphing between min-phase (0 latency) and linear-phase ((FIR_TAPS-1)/2 latency),
+        // delay the minimum-phase signal so both signals align in time,
         // preventing destructive phase comb filtering during the crossfade.
         if (oldLinearPhase_ != linearPhase_) {
             if (!oldLinearPhase_ && linearPhase_) {
@@ -753,6 +905,12 @@ inline void ArbitraryResponseEq::processFrame(
     historyIdx_ = historyIdx_ + 1;
     if (historyIdx_ >= taps) historyIdx_ = 0;
 
+    ++partPos_;
+    if (partPos_ >= PART_SIZE) {
+        partPos_ = 0;
+        advancePartitionBlock();
+    }
+
     if (!std::isfinite(convL)) convL = 0.0f;
     if (!std::isfinite(convR)) convR = 0.0f;
 
@@ -789,6 +947,7 @@ void ArbitraryResponseEq::process(float* L, float* R, int frames) {
         historyIdx_ = 0;
         phaseDelayIdx_ = 0;
         surroundDelayIdx_ = 0;
+        clearPartitionState();
     }
 
     // Asymmetric smoothing: fast cut (15ms) on disable, smooth ramp (25ms) on enable
@@ -802,7 +961,12 @@ void ArbitraryResponseEq::process(float* L, float* R, int frames) {
     const float mixStep = (smoothedEnabledMix_ - startEnabledMix) / static_cast<float>(frames);
     float currentEnabledMix = startEnabledMix;
 
-    const float crossfadeStep = 1.0f / static_cast<float>(sampleRate_ * 0.020);
+    // When morphing between min-phase and linear-phase, extend the crossfade beyond
+    // PHASE_DELAY_TAPS so the alignment delay line fills before the blend completes.
+    const double minCfSamples = (oldLinearPhase_ != linearPhase_)
+        ? std::max(sampleRate_ * 0.020, static_cast<double>(PHASE_DELAY_TAPS) * 1.5)
+        : (sampleRate_ * 0.020);
+    const float crossfadeStep = 1.0f / static_cast<float>(minCfSamples);
 
     for (int i = 0; i < frames; ++i) {
         processFrame(L[i], R[i], L[i], R[i], currentEnabledMix, crossfadeStep);
@@ -823,6 +987,7 @@ void ArbitraryResponseEq::processInterleaved(float* buffer, int frames, int chan
         historyIdx_ = 0;
         phaseDelayIdx_ = 0;
         surroundDelayIdx_ = 0;
+        clearPartitionState();
     }
 
     // Asymmetric smoothing: fast cut (15ms) on disable, smooth ramp (25ms) on enable
@@ -836,7 +1001,12 @@ void ArbitraryResponseEq::processInterleaved(float* buffer, int frames, int chan
     const float mixStep = (smoothedEnabledMix_ - startEnabledMix) / static_cast<float>(frames);
     float currentEnabledMix = startEnabledMix;
 
-    const float crossfadeStep = 1.0f / static_cast<float>(sampleRate_ * 0.020);
+    // When morphing between min-phase and linear-phase, extend the crossfade beyond
+    // PHASE_DELAY_TAPS so the alignment delay line fills before the blend completes.
+    const double minCfSamples = (oldLinearPhase_ != linearPhase_)
+        ? std::max(sampleRate_ * 0.020, static_cast<double>(PHASE_DELAY_TAPS) * 1.5)
+        : (sampleRate_ * 0.020);
+    const float crossfadeStep = 1.0f / static_cast<float>(minCfSamples);
 
     if (channels == 1) {
         float dummyR = 0.0f;

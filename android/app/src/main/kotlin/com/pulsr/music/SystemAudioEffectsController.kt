@@ -46,8 +46,13 @@ class SystemAudioEffectsController(private val context: Context) {
             VendorEffectSignature("Dirac Sound Research", UUID.fromString("e0e6539b-1781-7261-676f-6f7974656368"), "dirac"),
             // Motorola Moto Audio (implementor/name keyword match only; no stock type UUID)
             VendorEffectSignature("Motorola Moto Audio", null, "motoaudio"),
-            // Generic fallback keywords: "dolby", "atmos", "dap", "dirac", "soundalive", "waves"
-            VendorEffectSignature("Generic Dolby/Vendor Match", null, "atmos")
+            // Generic fallback keywords: "dolby", "atmos", "dap", "dirac", "soundalive", "waves", "dts", "spatial", "dsee"
+            VendorEffectSignature("Generic Dolby/Vendor Match", null, "atmos"),
+            VendorEffectSignature("Waves MaxxAudio", null, "waves"),
+            VendorEffectSignature("DTS:X / DTS Sound", null, "dts"),
+            VendorEffectSignature("OEM Spatial Audio", null, "spatial"),
+            VendorEffectSignature("Harman / JBL Audio", null, "harman"),
+            VendorEffectSignature("Sony DSEE", null, "dsee")
         )
 
         internal fun matchesVendorDescriptor(

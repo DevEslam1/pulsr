@@ -55,13 +55,26 @@ abstract class AppBlur {
     if (disabled.value != value) disabled.value = value;
   }
 
+  /// Shared listenable for widgets that render live [BackdropFilter] or glass
+  /// surfaces so they react immediately when GPU saver, blur preference, or
+  /// hardware performance tier changes.
+  static final Listenable blurListenable = Listenable.merge([
+    disabled,
+    GpuBudget.enabled,
+    GpuBudget.tier,
+  ]);
+
   /// Returns `true` when backdrop/image blur is allowed for the current frame.
   static bool canBlur(BuildContext context, {bool enableBlur = true}) {
-    if (!enableBlur || GpuBudget.isGpuSaverActive || isBlurDisabled) {
+    if (!enableBlur ||
+        !GpuBudget.shouldUseLiveBlur ||
+        GpuBudget.isGpuSaverActive ||
+        isBlurDisabled) {
       return false;
     }
-    final media = MediaQuery.maybeOf(context);
-    if (media != null && media.highContrast) return false;
+    // Read only the high-contrast aspect so glass surfaces are not rebuilt by
+    // unrelated MediaQuery changes (keyboard insets, padding, text scale...).
+    if (MediaQuery.maybeHighContrastOf(context) ?? false) return false;
     return true;
   }
 

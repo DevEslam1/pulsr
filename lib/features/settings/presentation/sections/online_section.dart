@@ -36,7 +36,7 @@ mixin SettingsOnlineSection
                         context.l10n.connectYtmAccount,
                         context.l10n.connectYtmSubtitle,
                         onTap: () async {
-                          final ok = await YtmWebLoginSheet.show(context);
+                          final ok = await YtmLoginMethodPickerSheet.show(context);
                           if (ok == true && context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
@@ -127,15 +127,15 @@ mixin SettingsOnlineSection
             const DownloadConcurrencyTile(),
             _divider(p),
             const DownloadLocationTile(),
-            _divider(p),
-            _navTile(
-              context,
-              Icons.folder_zip_rounded,
-              context.l10n.downloadsTitle,
-              context.l10n.settingsDownloadsSubtitle,
-              onTap: () => context.push('/downloads'),
-            ),
           ],
+          _divider(p),
+          _navTile(
+            context,
+            Icons.folder_zip_rounded,
+            context.l10n.downloadsTitle,
+            context.l10n.settingsDownloadsSubtitle,
+            onTap: () => context.push('/downloads'),
+          ),
           _divider(p),
         ],
         _navTile(

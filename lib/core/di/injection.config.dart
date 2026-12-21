@@ -40,12 +40,17 @@ import 'package:pulsr/core/services/sponsorblock_service.dart' as _i912;
 import 'package:pulsr/core/services/theme_scheduler_service.dart' as _i991;
 import 'package:pulsr/core/services/yt_download_service.dart' as _i742;
 import 'package:pulsr/core/services/ytm_account_service.dart' as _i631;
+import 'package:pulsr/core/services/ytm_browse_disk_cache.dart' as _i1101;
 import 'package:pulsr/core/services/ytm_browse_service.dart' as _i222;
 import 'package:pulsr/core/services/ytm_cache_manager.dart' as _i498;
 import 'package:pulsr/core/services/ytm_client_version_resolver.dart' as _i169;
+import 'package:pulsr/core/services/ytm_entity_browse_service.dart' as _i1102;
 import 'package:pulsr/core/services/ytm_search_cache.dart' as _i1004;
+import 'package:pulsr/core/services/ytm_search_suggestions_service.dart'
+    as _i1103;
 import 'package:pulsr/core/services/ytm_service.dart' as _i391;
 import 'package:pulsr/core/services/ytm_url_cache.dart' as _i492;
+import 'package:pulsr/core/services/ytm_write_sync_service.dart' as _i1104;
 import 'package:pulsr/core/telemetry/clock.dart' as _i622;
 import 'package:pulsr/core/telemetry/playback_latency_tracker.dart' as _i626;
 import 'package:pulsr/core/theme/dynamic_theme_cubit.dart' as _i401;
@@ -381,6 +386,24 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i631.YtmAccountService(gh<_i169.YtmClientVersionResolver>()),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i1101.YtmBrowseDiskCache>(
+        () => _i1101.YtmBrowseDiskCache());
+    gh.lazySingleton<_i1102.YtmEntityBrowseService>(
+        () => _i1102.YtmEntityBrowseService(
+              gh<_i169.YtmClientVersionResolver>(),
+              httpClient: gh<_i519.Client>(),
+            ));
+    gh.lazySingleton<_i1103.YtmSearchSuggestionsService>(
+        () => _i1103.YtmSearchSuggestionsService(
+              gh<_i169.YtmClientVersionResolver>(),
+              httpClient: gh<_i519.Client>(),
+            ));
+    gh.lazySingleton<_i1104.YtmWriteSyncService>(
+        () => _i1104.YtmWriteSyncService(
+              gh<_i631.YtmAccountService>(),
+              gh<_i169.YtmClientVersionResolver>(),
+              httpClient: gh<_i519.Client>(),
+            ));
     gh.singleton<_i752.DownloadsCubit>(() => _i752.DownloadsCubit(
           gh<_i634.QueueDownloadUseCase>(),
           gh<_i308.PauseDownloadUseCase>(),

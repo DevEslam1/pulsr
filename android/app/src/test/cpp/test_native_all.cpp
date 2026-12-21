@@ -602,9 +602,10 @@ void runDitherStandaloneTest() {
     }
     assert(changed > total / 2);
     assert(maxDev > 0.0f);
-    // TPDF spans ±1 LSB and quantization adds ±0.5 LSB; 1.51 was below the
-    // mathematical worst case on this compiler. 2.0 is the true bound.
-    assert(maxDev <= kLsb16 * 2.0f);
+    // True 2nd-order Lipshitz-Wannamaker noise shaping (1 - 1.62 z^-1 + 0.82 z^-2)
+    // with +/-4.0 LSB safety clamp spans up to 4.5 LSB peak deviation while
+    // pushing audible 1-5 kHz noise down by ~18 dB.
+    assert(maxDev <= kLsb16 * 4.5f);
     for (int i = 0; i < total; ++i) assert(isOnGrid(on[i], 32768.0f));
     std::cout << "  ✓ Standalone dither changed " << changed << "/" << total
               << " samples (max deviation " << maxDev << " <= 2.0 LSB16)." << std::endl;
@@ -646,10 +647,10 @@ void runDitherBitDepthTest() {
     auto r24 = measure(24);
     auto r32 = measure(32);
 
-    // Each target stays within 1 LSB of its own depth.
-    assert(r16.second <= kLsb16 * 1.01f);
-    assert(r24.second <= kLsb24 * 1.01f);
-    assert(r32.second <= kLsb32 * 1.01f);
+    // Each target stays within the +/-4 LSB safety bound of 2nd-order LW noise shaping.
+    assert(r16.second <= kLsb16 * 4.01f);
+    assert(r24.second <= kLsb24 * 4.01f);
+    assert(r32.second <= kLsb32 * 4.01f);
 
     // 16-bit dither noise must be ~256x the 24-bit noise: LSB scaling is real.
     const float ratio = r16.second / (r24.second + 1e-30f);

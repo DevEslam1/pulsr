@@ -18,6 +18,16 @@ public:
     static constexpr int FFT_SIZE = FIR_TAPS * 2; // 8192
     static constexpr int MAX_NODES = 1024;
 
+    // Zero-latency hybrid partitioned convolution geometry:
+    //   Head: 128 taps direct time-domain SIMD (0 latency)
+    //   Tail: 31 uniform overlap-save partitions x 128 taps (256-pt FFT, 129 r2c bins)
+    //   Total: 128 + 31 * 128 = 4096 taps exact.
+    static constexpr int HEAD_TAPS = 128;
+    static constexpr int PART_SIZE = 128;
+    static constexpr int PART_FFT = PART_SIZE * 2; // 256
+    static constexpr int PART_BINS = PART_FFT / 2 + 1; // 129
+    static constexpr int TAIL_PARTS = (FIR_TAPS - HEAD_TAPS) / PART_SIZE; // 31
+
     ArbitraryResponseEq();
     void setSampleRate(double sampleRate, bool resynthesize = true);
     void setEnabled(bool enabled) { enabled_ = enabled; }
@@ -117,9 +127,29 @@ private:
     int surroundDelayIdx_ = 0;
     std::atomic<bool> needsResynthesis_{false};
 
+    // Pre-allocated zero-RT-alloc partitioned convolution buffers
+    std::vector<FftUtil::Complex> tailSpec_;      // TAIL_PARTS * PART_BINS
+    std::vector<FftUtil::Complex> oldTailSpec_;   // TAIL_PARTS * PART_BINS
+    std::vector<FftUtil::Complex> fdlL_;          // TAIL_PARTS * PART_BINS
+    std::vector<FftUtil::Complex> fdlR_;          // TAIL_PARTS * PART_BINS
+    std::vector<FftUtil::Complex> partFftScratch_;// PART_FFT
+    float tailOutL_[PART_SIZE] = {};
+    float tailOutR_[PART_SIZE] = {};
+    float oldTailOutL_[PART_SIZE] = {};
+    float oldTailOutR_[PART_SIZE] = {};
+    int fdlIdx_ = 0;
+    int partPos_ = 0;
+    bool hasFdlHistory_ = false;
+
     std::shared_ptr<const std::vector<std::pair<double, double>>> preparedNodesRef_;
     std::shared_ptr<const PreparedArbitraryEqFilter> preparedFilterRef_;
     double firSynthesizedRate_ = 0.0;
+
+    void rebuildTailSpectrum(const std::vector<float>& kernel, std::vector<FftUtil::Complex>& outSpec);
+    void computeTailBlockFromFdl(const std::vector<FftUtil::Complex>& spec, int latestFdlIdx,
+                                 float* outL, float* outR);
+    void advancePartitionBlock();
+    void clearPartitionState();
 
     void synthesizeFir();
     // Both run only on the control-thread applyParams path (never in process())

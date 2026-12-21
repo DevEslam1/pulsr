@@ -840,7 +840,7 @@ class _PresetPill extends StatelessWidget {
         duration: context.motionMs(200),
         curve: context.motionCurve(PulsrMotion.enter),
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xs,
+          horizontal: AppSpacing.s6,
           vertical: AppSpacing.s10,
         ),
         decoration: BoxDecoration(
@@ -862,17 +862,21 @@ class _PresetPill extends StatelessWidget {
               size: 16,
               color: isSelected ? p.accent : p.textSecondary,
             ),
-            const SizedBox(width: AppSpacing.s6),
+            const SizedBox(width: AppSpacing.xxs),
             Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: isSelected ? p.accent : p.textPrimary,
-                  fontSize: AppFontSize.label,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                  letterSpacing: AppTracking.none,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    color: isSelected ? p.accent : p.textPrimary,
+                    fontSize: AppFontSize.label,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                    letterSpacing: AppTracking.none,
+                  ),
                 ),
               ),
             ),

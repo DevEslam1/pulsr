@@ -348,8 +348,8 @@ void DynamicEQ::process(float* L, float* R, int frames) {
                                       - band.a1 * band.y1[0] - band.a2 * band.y2[0];
             double yR = band.b0 * r + band.b1 * band.x1[1] + band.b2 * band.x2[1]
                                       - band.a1 * band.y1[1] - band.a2 * band.y2[1];
-            if (std::abs(yL) < 1e-25) yL = 0.0;
-            if (std::abs(yR) < 1e-25) yR = 0.0;
+            if (!std::isfinite(yL) || std::abs(yL) < 1e-25) yL = 0.0;
+            if (!std::isfinite(yR) || std::abs(yR) < 1e-25) yR = 0.0;
 
             L[i] = static_cast<float>(yL);
             R[i] = static_cast<float>(yR);

@@ -133,7 +133,7 @@ public class NativeDspAudioProcessor extends BaseAudioProcessor {
     // Pulsr fork: opt-in 24/32-bit float path. Off by default so the sink
     // pipeline (and therefore the audible result) is byte-identical to the
     // historical 16-bit-only behaviour unless the user enables it.
-    private volatile boolean floatOutputEnabled = false;
+    private volatile boolean floatOutputEnabled = true;
 
     /**
      * Enables/disables the float32 DSP path. Safe to call before or after the

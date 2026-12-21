@@ -35,7 +35,7 @@ class _OnlineResults extends StatelessWidget {
           );
         }
 
-        if (state.errorMessage != null) {
+        if (state.errorMessage != null && state.results.isEmpty) {
           return Semantics(
             liveRegion: true,
             child: PulsrEmptyState(

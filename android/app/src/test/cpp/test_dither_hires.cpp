@@ -97,11 +97,12 @@ int main() {
     check(hi.nonZero > 0, "96 kHz silence must still be dithered (TPDF applied)");
     check(hi.nonZero >= hi.total / 5,
           "TPDF must produce a healthy stream of non-zero samples at 96 kHz");
-    // 0.5*e[n-1] feedback stays below the 0.49 clamp, so |quantInput| <=
-    // 0.25 + 1.0 (TPDF) < 1.5 -> the requantized sample can never exceed 1 LSB.
-    check(hi.maxAbsLsb <= 1.0 + 1e-3,
-          "the feedback clamp must bound silence output to +/-1 LSB at 96 kHz");
-    check(lo.maxAbsLsb <= 1.0 + 1e-3,
+    // True 2nd-order Lipshitz-Wannamaker feedback (1 - 1.62 z^-1 + 0.82 z^-2)
+    // with wide +/-4.0 LSB safety clamp bounds silence to <= 4 LSB without
+    // clipping the error feedback loop or destroying the audible noise notch.
+    check(hi.maxAbsLsb <= 4.0 + 1e-3,
+          "the feedback clamp must bound silence output to +/-4 LSB at 96 kHz");
+    check(lo.maxAbsLsb <= 4.0 + 1e-3,
           "the same clamp bounds silence at 48 kHz");
 
     // The shaper no longer branches on sample rate, and the PRNG sequence is

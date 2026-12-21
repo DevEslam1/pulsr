@@ -8,6 +8,7 @@ import '../constants/app_blur.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_radii.dart';
 import '../constants/prefs_keys.dart';
+import '../performance/gpu_budget.dart';
 import '../services/settings_cache.dart';
 import '../theme/aura_theme.dart';
 
@@ -135,12 +136,19 @@ class GlassContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppBlur.blurListenable,
+      builder: (context, _) => _buildGlass(context),
+    );
+  }
+
+  Widget _buildGlass(BuildContext context) {
     final p = context.palette;
     final effectiveRadius =
         borderRadius ?? (shape == null ? AppRadii.cardRadius : null);
 
     final isHighContrast =
-        (MediaQuery.maybeOf(context)?.highContrast ?? false) ||
+        (MediaQuery.maybeHighContrastOf(context) ?? false) ||
             p.isHighContrast;
 
     // Apply the user's Glass Intensity (0 = solid, 1 = full glass) and
@@ -182,7 +190,7 @@ class GlassContainer extends StatelessWidget {
           width: isHighContrast ? 1.5 : 1.0,
         );
 
-    final effectiveShadow = boxShadow;
+    final effectiveShadow = GpuBudget.shouldUseHeavyShadows ? boxShadow : null;
 
     final Gradient? liquidGradient = showLiquidSheen
         ? LinearGradient(

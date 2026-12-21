@@ -5,6 +5,14 @@
 #include <cmath>
 #include <cstring>
 
+#if defined(__aarch64__) || defined(_M_ARM64)
+#include <arm_neon.h>
+#define PULSR_SRC_NEON 1
+#elif defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
+#include <xmmintrin.h>
+#define PULSR_SRC_SSE 1
+#endif
+
 namespace pulsr {
 namespace {
 
@@ -203,15 +211,74 @@ int HighQualityResampler::generate(float* const* out, int outOffset, int maxOut)
 
         const float* c0 = &coef_[static_cast<size_t>(branch) * static_cast<size_t>(H)];
         const float* c1 = &coef_[static_cast<size_t>(branch + 1) * static_cast<size_t>(H)];
-        float cbuf[kMaxTaps];
+        alignas(16) float cbuf[kMaxTaps];
+#if defined(PULSR_SRC_NEON)
+        {
+            const float32x4_t vt = vdupq_n_f32(t);
+            int j = 0;
+            for (; j + 4 <= H; j += 4) {
+                const float32x4_t v0 = vld1q_f32(c0 + j);
+                const float32x4_t v1 = vld1q_f32(c1 + j);
+                vst1q_f32(cbuf + j, vfmaq_f32(v0, vt, vsubq_f32(v1, v0)));
+            }
+            for (; j < H; ++j) cbuf[j] = c0[j] + t * (c1[j] - c0[j]);
+        }
+#elif defined(PULSR_SRC_SSE)
+        {
+            const __m128 vt = _mm_set1_ps(t);
+            int j = 0;
+            for (; j + 4 <= H; j += 4) {
+                const __m128 v0 = _mm_loadu_ps(c0 + j);
+                const __m128 v1 = _mm_loadu_ps(c1 + j);
+                const __m128 res = _mm_add_ps(v0, _mm_mul_ps(vt, _mm_sub_ps(v1, v0)));
+                _mm_store_ps(cbuf + j, res);
+            }
+            for (; j < H; ++j) cbuf[j] = c0[j] + t * (c1[j] - c0[j]);
+        }
+#else
         for (int j = 0; j < H; ++j) cbuf[j] = c0[j] + t * (c1[j] - c0[j]);
+#endif
 
         const int base = H + i - (h - 1);
         for (int c = 0; c < ch; ++c) {
             const float* p = buf_.data() + static_cast<size_t>(c) * static_cast<size_t>(stride_) +
                              static_cast<size_t>(base);
             float acc = 0.0f;
+#if defined(PULSR_SRC_NEON)
+            {
+                float32x4_t a0 = vdupq_n_f32(0.0f);
+                float32x4_t a1 = vdupq_n_f32(0.0f);
+                int j = 0;
+                for (; j + 8 <= H; j += 8) {
+                    a0 = vfmaq_f32(a0, vld1q_f32(cbuf + j), vld1q_f32(p + j));
+                    a1 = vfmaq_f32(a1, vld1q_f32(cbuf + j + 4), vld1q_f32(p + j + 4));
+                }
+                for (; j + 4 <= H; j += 4) {
+                    a0 = vfmaq_f32(a0, vld1q_f32(cbuf + j), vld1q_f32(p + j));
+                }
+                acc = vaddvq_f32(vaddq_f32(a0, a1));
+                for (; j < H; ++j) acc += cbuf[j] * p[j];
+            }
+#elif defined(PULSR_SRC_SSE)
+            {
+                __m128 a0 = _mm_setzero_ps();
+                __m128 a1 = _mm_setzero_ps();
+                int j = 0;
+                for (; j + 8 <= H; j += 8) {
+                    a0 = _mm_add_ps(a0, _mm_mul_ps(_mm_load_ps(cbuf + j), _mm_loadu_ps(p + j)));
+                    a1 = _mm_add_ps(a1, _mm_mul_ps(_mm_load_ps(cbuf + j + 4), _mm_loadu_ps(p + j + 4)));
+                }
+                for (; j + 4 <= H; j += 4) {
+                    a0 = _mm_add_ps(a0, _mm_mul_ps(_mm_load_ps(cbuf + j), _mm_loadu_ps(p + j)));
+                }
+                alignas(16) float tmp[4];
+                _mm_store_ps(tmp, _mm_add_ps(a0, a1));
+                acc = (tmp[0] + tmp[1]) + (tmp[2] + tmp[3]);
+                for (; j < H; ++j) acc += cbuf[j] * p[j];
+            }
+#else
             for (int j = 0; j < H; ++j) acc += cbuf[j] * p[j];
+#endif
             // Flush sub-floor values so a decaying tail cannot leave denormals
             // in the history and stall a CPU without FTZ. NaN/Inf pass through.
             if (std::fabs(acc) < kDenormalFloor) acc = 0.0f;

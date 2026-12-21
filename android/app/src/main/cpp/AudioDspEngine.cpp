@@ -262,6 +262,7 @@ void SanitizeSnapshot(DspParamSnapshot& s) {
     // quantisation, and an unbounded direct-USB gain could exceed unity and
     // break the bit-exact pass-through promise.
     s.dither.targetBitDepth = dsp::ranges::ClampDitherBitDepth(s.dither.targetBitDepth);
+    s.dither.shapingMode = clampInt(s.dither.shapingMode, 0, 2);
     s.bitPerfect.directUsbGain = clampFinite(s.bitPerfect.directUsbGain,
                                             dsp::ranges::kDirectUsbGain.min,
                                             dsp::ranges::kDirectUsbGain.max,
@@ -2380,6 +2381,11 @@ int AudioDspEngine::processInterleaved(float* buffer, int frames, int channels,
         if (runLimiter) {
             auto effectiveLimiter = snapshot->limiter;
             effectiveLimiter.enabled = true;
+            // On Bluetooth routes, cap the true-peak ceiling at -1.0 dBTP to
+            // prevent lossy AAC/SBC/LDAC encoders from clipping inter-sample overshoots.
+            if (snapshot->dither.isBluetooth && effectiveLimiter.bluetoothHeadroomGuard) {
+                effectiveLimiter.thresholdDb = std::min(effectiveLimiter.thresholdDb, -1.0);
+            }
             if (!hasLastAppliedLimiter_ ||
                 effectiveLimiter.lookaheadMs != lastAppliedLimiter_.lookaheadMs ||
                 effectiveLimiter.thresholdDb != lastAppliedLimiter_.thresholdDb ||
@@ -2477,6 +2483,19 @@ int AudioDspEngine::processInterleaved(float* buffer, int frames, int channels,
         const double maxQuant = scale - 1.0;
         const double minQuant = -scale;
         const int maxShapedChannels = std::min(channels, ChannelManager::MAX_CHANNELS);
+        // Mode 0: Flat TPDF; Mode 1: 2nd-order Lipshitz-Wannamaker (rate-independent);
+        // Mode 2: 9-tap Wannamaker F-weighted psychoacoustic (44.1/48 kHz; falls back
+        // to 2nd-order above 64 kHz where 2nd-order already pushes noise > 40 kHz).
+        // 9-tap Wannamaker F-weighted NTF is tuned for 44.1/48 kHz; outside
+        // [40 kHz, 64 kHz] its +27 dB Nyquist shelf would land in-band (< 40 kHz)
+        // or waste headroom (> 64 kHz), so fall back to 2nd-order LW.
+        const int effMode = (snapshot->dither.shapingMode == 2 &&
+                             (currentSr < 40000.0 || currentSr > 64000.0))
+            ? 1
+            : snapshot->dither.shapingMode;
+        static constexpr double kFWeight9[9] = {
+            2.412, -3.370, 3.937, -4.174, 3.353, -2.205, 1.281, -0.569, 0.0847
+        };
         for (int f = 0; f < frames; ++f) {
             for (int ch = 0; ch < channels; ++ch) {
                 const int idx = f * channels + ch;
@@ -2484,16 +2503,21 @@ int AudioDspEngine::processInterleaved(float* buffer, int frames, int channels,
                 if (!std::isfinite(x)) continue;
 
                 double shapedError = 0.0;
-                if (ch < maxShapedChannels) {
-                    // Lipshitz-Wannamaker 2nd-order, full bandwidth. The
-                    // shaper's noise peak rides near 0.885 * Nyquist, so at
-                    // 96/192 kHz it lands further from the audible band, not
-                    // closer: the former first-order fallback above 48 kHz
-                    // left MORE in-band noise at the rate with the most room
-                    // for shaping.
-                    const double rawShaped =
-                        1.62 * ditherErrorHistory_[ch][0] - 0.82 * ditherErrorHistory_[ch][1];
-                    shapedError = std::clamp(rawShaped, -0.49, 0.49);
+                if (ch < maxShapedChannels && effMode != 0) {
+                    auto* hist = ditherErrorHistory_[ch];
+                    if (effMode == 2) {
+                        double rawShaped = 0.0;
+                        for (int k = 0; k < 9; ++k) {
+                            rawShaped += kFWeight9[k] * hist[k];
+                        }
+                        shapedError = std::clamp(rawShaped, -32.0, 32.0);
+                    } else {
+                        // True Lipshitz-Wannamaker 2nd-order error feedback.
+                        // Wide stability guard (-4..+4 LSB) avoids nonlinear
+                        // clipping of the feedback loop while bounding excursions.
+                        const double rawShaped = 1.62 * hist[0] - 0.82 * hist[1];
+                        shapedError = std::clamp(rawShaped, -4.0, 4.0);
+                    }
                 }
                 const double scaledInput = static_cast<double>(x) * scale + shapedError;
                 const double dither = static_cast<double>(generateTpdf()); // TPDF (-1.0 .. +1.0 LSB)
@@ -2501,10 +2525,22 @@ int AudioDspEngine::processInterleaved(float* buffer, int frames, int channels,
                 const double quantScaled = std::round(quantInput);
                 const double finalScaled = std::clamp(quantScaled, minQuant, maxQuant);
 
-                if (ch < maxShapedChannels) {
-                    const double err = quantInput - finalScaled;
-                    ditherErrorHistory_[ch][1] = ditherErrorHistory_[ch][0];
-                    ditherErrorHistory_[ch][0] = static_cast<float>(err);
+                if (ch < maxShapedChannels && effMode != 0) {
+                    // Non-subtractive noise-shaped TPDF feedback MUST measure
+                    // (scaledInput - finalScaled) so BOTH quantization error AND
+                    // TPDF dither are shaped by NTF(z) = 1 - H(z).
+                    // Measure unclamped quantScaled (bounded to +/-1.5 LSB) so full-scale
+                    // saturation at +/-FS never injects a persistent DC error that winds up
+                    // the feedback loop.
+                    const double err = std::clamp(scaledInput - quantScaled, -1.5, 1.5);
+                    auto* hist = ditherErrorHistory_[ch];
+                    if (effMode == 2) {
+                        for (int k = 8; k > 0; --k) hist[k] = hist[k - 1];
+                        hist[0] = err;
+                    } else {
+                        hist[1] = hist[0];
+                        hist[0] = err;
+                    }
                 }
 
                 buffer[idx] = static_cast<float>(finalScaled * invScale);

@@ -49,6 +49,8 @@ public:
     bool isEnabled() const { return enabled_; }
     bool isRamping() const { return fadeOutActive_; }
     double getAutoHeadroomDb() const { return autoHeadroomDb_.load(std::memory_order_relaxed); }
+    void setExactAutoHeadroom(bool enabled);
+    void setMatchedNyquist(bool enabled);
     void applyParams(const EqParamSet& params);
     void reset();
 
@@ -59,6 +61,9 @@ private:
     void processSubBlock(float* buffer, int frames, int channels, int stride,
                          double autoHeadroomDb, bool hasSolo);
     void computeCoeffs(EQBandState& band, double gainDb);
+    static void computeCoeffsForParams(double sampleRate, double f0, double gainDb, double q,
+                                       FilterType type, bool matchedNyquist, BiquadCoeffs& outCoeffs);
+    void recomputeExactAutoHeadroom();
     // Off->on transition: clear stale filter memory and restart preamp/band
     // gains from flat so the smoother fades the EQ in instead of clicking.
     void beginEnableRamp();
@@ -74,6 +79,9 @@ private:
     double smoothedPreampDb_ = 0.0;
     double preampLinear_ = 1.0;
     std::atomic<double> autoHeadroomDb_{0.0};
+    double cachedExactAutoHeadroomDb_ = 0.0;
+    bool exactAutoHeadroom_ = true;
+    bool matchedNyquist_ = true;
     bool enabled_ = true;
 
     // Disable fade-out state (symmetric to beginEnableRamp). While fadeOutActive_

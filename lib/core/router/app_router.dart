@@ -43,6 +43,8 @@ import '../../features/tag_editor/tag_editor_screen.dart';
 import '../../features/year_detail/presentation/year_detail_screen.dart';
 import '../../features/ytm_search/presentation/ytm_search_screen.dart';
 import '../../features/ytm_browse/presentation/ytm_browse_screen.dart';
+import '../../features/ytm_entity/presentation/ytm_album_detail_screen.dart';
+import '../../features/ytm_entity/presentation/ytm_artist_detail_screen.dart';
 import '../../features/library/presentation/artwork_grid_screen.dart';
 import '../../features/library/presentation/duplicate_finder_screen.dart';
 import '../../features/library/presentation/library_stats_screen.dart';
@@ -444,6 +446,8 @@ GoRouter createRouter(MediaScannerService scannerService,
         const ytmPaths = {
           '/ytm-search',
           '/ytm-explore',
+          '/ytm-artist',
+          '/ytm-album',
           '/downloads',
           '/online-playlist',
         };
@@ -884,6 +888,30 @@ GoRouter createRouter(MediaScannerService scannerService,
           pageBuilder: (context, state) => _buildPulsrPageRoute(
             key: state.pageKey,
             child: const YtmBrowseScreen(),
+          ),
+        ),
+        GoRoute(
+          path: '/ytm-artist/:channelId',
+          name: 'ytm-artist',
+          parentNavigatorKey: rootNavigatorKey,
+          pageBuilder: (context, state) => _buildPulsrPageRoute(
+            key: state.pageKey,
+            child: YtmArtistDetailScreen(
+              channelId: state.pathParameters['channelId']!,
+              initialName: state.uri.queryParameters['name'],
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/ytm-album/:browseId',
+          name: 'ytm-album',
+          parentNavigatorKey: rootNavigatorKey,
+          pageBuilder: (context, state) => _buildPulsrPageRoute(
+            key: state.pageKey,
+            child: YtmAlbumDetailScreen(
+              browseId: state.pathParameters['browseId']!,
+              initialTitle: state.uri.queryParameters['title'],
+            ),
           ),
         ),
         GoRoute(

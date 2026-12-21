@@ -79,6 +79,7 @@ class PulsrPillTabBar extends StatelessWidget {
     if (scrollEdgeFade) {
       tabBar = PulsrScrollEdgeFade(
         enabled: true,
+        fadeColor: p.surfaceContainer,
         child: tabBar,
       );
     }

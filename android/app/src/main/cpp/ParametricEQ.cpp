@@ -53,6 +53,7 @@ void ParametricEQ::setSampleRate(double sampleRate) {
     // registers after recompute.
     std::memset(s1_, 0, sizeof(s1_));
     std::memset(s2_, 0, sizeof(s2_));
+    recomputeExactAutoHeadroom();
 }
 
 void ParametricEQ::setBandCount(int count) {
@@ -101,23 +102,41 @@ void ParametricEQ::setBand(int idx, double freq, double gainDb, double q, Filter
     bands_[idx].type = type;
     bands_[idx].enabled = enabled;
     computeCoeffs(bands_[idx], bands_[idx].smoothedGainDb);
+    recomputeExactAutoHeadroom();
 }
 
 void ParametricEQ::setBandSolo(int idx, bool solo) {
     if (idx >= 0 && idx < bandCount_) {
         bands_[idx].solo = solo;
+        recomputeExactAutoHeadroom();
     }
 }
 
 void ParametricEQ::setBandMute(int idx, bool mute) {
     if (idx >= 0 && idx < bandCount_) {
         bands_[idx].mute = mute;
+        recomputeExactAutoHeadroom();
     }
 }
 
 void ParametricEQ::setPreamp(double preampDb) {
     const double safe = std::isfinite(preampDb) ? preampDb : 0.0;
     targetPreampDb_ = std::clamp(safe, -30.0, 30.0);
+    recomputeExactAutoHeadroom();
+}
+
+void ParametricEQ::setExactAutoHeadroom(bool enabled) {
+    exactAutoHeadroom_ = enabled;
+    recomputeExactAutoHeadroom();
+}
+
+void ParametricEQ::setMatchedNyquist(bool enabled) {
+    if (matchedNyquist_ == enabled) return;
+    matchedNyquist_ = enabled;
+    for (int i = 0; i < bandCount_; ++i) {
+        computeCoeffs(bands_[i], bands_[i].smoothedGainDb);
+    }
+    recomputeExactAutoHeadroom();
 }
 
 void ParametricEQ::beginEnableRamp() {
@@ -197,14 +216,19 @@ void ParametricEQ::applyParams(const EqParamSet& params) {
     }
     const bool turningOn = params.enabled && !enabled_;
     const bool turningOff = !params.enabled && enabled_;
+    const bool nyquistModeChanged = (params.matchedNyquist != matchedNyquist_);
+    exactAutoHeadroom_ = params.exactAutoHeadroom;
+    matchedNyquist_ = params.matchedNyquist;
     enabled_ = params.enabled;
-    targetPreampDb_ = std::clamp(params.preampDb, -30.0, 30.0);
+    targetPreampDb_ = std::clamp(std::isfinite(params.preampDb) ? params.preampDb : 0.0, -30.0, 30.0);
     bandCount_ = newBandCount;
 
     for (int i = 0; i < bandCount_; ++i) {
         const auto& p = params.bands[i];
-        const double newFreq = std::clamp(p.frequency, 10.0, sampleRate_ * 0.499);
-        const double newQ = std::clamp(p.q, 0.05, 30.0);
+        const double safeFreq = std::isfinite(p.frequency) ? p.frequency : 1000.0;
+        const double safeQ = std::isfinite(p.q) ? p.q : 1.0;
+        const double newFreq = std::clamp(safeFreq, 10.0, sampleRate_ * 0.499);
+        const double newQ = std::clamp(safeQ, 0.05, 30.0);
         // Only DISCRETE changes (type/enable/mute, or a rate change) clear state
         // and recompute instantly: those cannot be coefficient-interpolated. A
         // freq/Q change is NOT treated as structural here — clearing state and
@@ -214,6 +238,7 @@ void ParametricEQ::applyParams(const EqParamSet& params) {
         // it with the filter state preserved, so freq/Q sweeps stay click-free.
         const bool discreteChanged =
             rateStale ||
+            nyquistModeChanged ||
             p.type != bands_[i].type ||
             p.enabled != bands_[i].enabled ||
             p.mute != bands_[i].mute;
@@ -223,7 +248,7 @@ void ParametricEQ::applyParams(const EqParamSet& params) {
             }
         }
         bands_[i].frequency = newFreq;              // smoothing target
-        bands_[i].targetGainDb = std::clamp(p.gainDb, -30.0, 30.0);
+        bands_[i].targetGainDb = std::clamp(std::isfinite(p.gainDb) ? p.gainDb : 0.0, -30.0, 30.0);
         bands_[i].q = newQ;                          // smoothing target
         bands_[i].type = p.type;
         bands_[i].enabled = p.enabled;
@@ -243,6 +268,7 @@ void ParametricEQ::applyParams(const EqParamSet& params) {
     } else if (turningOff) {
         beginDisableRamp();
     }
+    recomputeExactAutoHeadroom();
 }
 
 void ParametricEQ::reset() {
@@ -261,49 +287,115 @@ void ParametricEQ::reset() {
         bands_[i].smoothedQ = bands_[i].q;
         computeCoeffs(bands_[i], bands_[i].smoothedGainDb);
     }
+    recomputeExactAutoHeadroom();
 }
 
 
-void ParametricEQ::computeCoeffs(EQBandState& band, double gainDb) {
-    // Check if bypass optimization applies
-    if (!band.enabled || band.mute) {
-        band.bypass = true;
-        band.coeffs = {1.0, 0.0, 0.0, 0.0, 0.0};
-        return;
-    }
-
-    if (band.type == FilterType::Peaking || band.type == FilterType::LowShelf || band.type == FilterType::HighShelf) {
-        if (std::abs(gainDb) < 0.01) {
-            band.bypass = true;
-            band.coeffs = {1.0, 0.0, 0.0, 0.0, 0.0};
-            return;
-        }
-    }
-    band.bypass = false;
-
-    // Coefficients are derived from the per-block SMOOTHED freq/Q (not the raw
-    // targets) so freq/Q automation sweeps the biquad continuously instead of
-    // jumping. The smoother in process() advances these toward band.frequency/q.
-    const double f0 = std::clamp(band.smoothedFrequency, 10.0, sampleRate_ * 0.499);
-    const double w0 = 2.0 * M_PI * f0 / sampleRate_;
+void ParametricEQ::computeCoeffsForParams(double sampleRate, double rawFreq, double gainDb, double rawQ,
+                                          FilterType type, bool matchedNyquist, BiquadCoeffs& outCoeffs) {
+    const double f0 = std::clamp(rawFreq, 10.0, sampleRate * 0.499);
+    const double w0 = 2.0 * M_PI * f0 / sampleRate;
     const double cosW = std::cos(w0);
     const double sinW = std::sin(w0);
     const double A = std::pow(10.0, gainDb / 40.0);
-    const double q = std::max(band.smoothedQ, 0.05);
+    const double q = std::max(rawQ, 0.05);
+
+    // Vicanek Matched Peaking Biquad (exact DC, f0, and Nyquist analog magnitude
+    // match, with exact +g/-g reciprocal symmetry) for treble bands above 0.25*pi
+    // (6 kHz @ 48 kHz), eliminating bilinear cramping near Nyquist while keeping
+    // low/mid bands bit-exact RBJ.
+    if (matchedNyquist && type == FilterType::Peaking && w0 > 0.20 * M_PI && w0 < 0.998 * M_PI) {
+        const double G = std::pow(10.0, gainDb / 20.0);
+        const bool isCut = (gainDb < 0.0);
+        const double g = isCut ? (1.0 / G) : G; // always >= 1.0
+        const double sqrtG = std::sqrt(g);
+        const double qPole = q * sqrtG;
+        const double qInv = 1.0 / (2.0 * qPole);
+        const double r = std::exp(-qInv * w0);
+        double a1_m = 0.0;
+        if (qInv <= 1.0) {
+            a1_m = -2.0 * r * std::cos(std::sqrt(std::max(0.0, 1.0 - qInv * qInv)) * w0);
+        } else {
+            a1_m = -2.0 * r * std::cosh(std::sqrt(qInv * qInv - 1.0) * w0);
+        }
+        const double a2_m = r * r;
+
+        const double sinHalf = std::sin(0.5 * w0);
+        const double phi1 = sinHalf * sinHalf;
+        const double phi0 = 1.0 - phi1;
+        const double phi2 = 4.0 * phi0 * phi1;
+
+        const double A0 = (1.0 + a1_m + a2_m) * (1.0 + a1_m + a2_m);
+        const double A1 = (1.0 - a1_m + a2_m) * (1.0 - a1_m + a2_m);
+        const double A2 = -4.0 * a2_m;
+
+        // Analog constant-Q peaking magnitude squared at Nyquist (fn = pi / w0)
+        const double fn = M_PI / w0;
+        const double d2 = (1.0 - fn * fn) * (1.0 - fn * fn);
+        const double numNyq = d2 + (sqrtG * fn / q) * (sqrtG * fn / q);
+        const double denNyq = d2 + (fn / (sqrtG * q)) * (fn / (sqrtG * q));
+        const double magSqNyq = numNyq / std::max(denNyq, 1e-18);
+
+        const double B0 = A0;
+        const double B1 = A1 * magSqNyq;
+        const double R1 = (g * g) * (A0 * phi0 + A1 * phi1 + A2 * phi2);
+        const double B2 = (R1 - B0 * phi0 - B1 * phi1) / std::max(phi2, 1e-18);
+
+        const double sB0 = std::sqrt(std::max(B0, 0.0));
+        const double sB1 = std::sqrt(std::max(B1, 0.0));
+        const double W = 0.5 * (sB0 + sB1);
+        const double b1_m = 0.5 * (sB0 - sB1);
+        const double b0_m = 0.5 * (W + std::sqrt(std::max(0.0, W * W + B2)));
+        const double b2_m = W - b0_m;
+
+        BiquadCoeffs vic;
+        bool vicOk = false;
+        if (!isCut) {
+            vic = {b0_m, b1_m, b2_m, a1_m, a2_m};
+            vicOk = true;
+        } else if (std::abs(b0_m) > 1e-12) {
+            const double invB0 = 1.0 / b0_m;
+            vic = {invB0, a1_m * invB0, a2_m * invB0, b1_m * invB0, b2_m * invB0};
+            vicOk = true;
+        }
+        if (vicOk) {
+            if (w0 >= 0.30 * M_PI) {
+                outCoeffs = vic;
+                return;
+            }
+            // Smooth cosine blend across [0.20*pi, 0.30*pi] (4.8-7.2 kHz @ 48 kHz)
+            // so frequency sweeps across the boundary have zero magnitude/phase step
+            // while keeping <= 0.20*pi bit-exact RBJ.
+            const double alphaRbj = sinW / (2.0 * q);
+            const double invA0 = 1.0 / (1.0 + alphaRbj / A);
+            const BiquadCoeffs rbj = {
+                (1.0 + alphaRbj * A) * invA0,
+                (-2.0 * cosW) * invA0,
+                (1.0 - alphaRbj * A) * invA0,
+                (-2.0 * cosW) * invA0,
+                (1.0 - alphaRbj / A) * invA0
+            };
+            const double u = (w0 - 0.20 * M_PI) / (0.10 * M_PI);
+            const double mix = 0.5 - 0.5 * std::cos(M_PI * u);
+            const double invMix = 1.0 - mix;
+            outCoeffs.b0 = invMix * rbj.b0 + mix * vic.b0;
+            outCoeffs.b1 = invMix * rbj.b1 + mix * vic.b1;
+            outCoeffs.b2 = invMix * rbj.b2 + mix * vic.b2;
+            outCoeffs.a1 = invMix * rbj.a1 + mix * vic.a1;
+            outCoeffs.a2 = invMix * rbj.a2 + mix * vic.a2;
+            return;
+        }
+    }
+
     double alpha = sinW / (2.0 * q);
-    if (band.type == FilterType::Peaking && w0 > 0.25 * M_PI) {
-        // Nyquist bandwidth decramping in the upper octave (f0 > 0.125 * fs):
-        // Bilinear frequency warping compresses analog bandwidth near pi
-        // as sin(w0) -> 0. Compensate effective Q smoothly above 0.25*pi
-        // so 8 kHz - 20 kHz treble bands retain open, analog-like air
-        // while keeping lower/mid bands (< 6 kHz @ 48k) bit-exact RBJ.
+    if (!matchedNyquist && type == FilterType::Peaking && w0 > 0.25 * M_PI) {
         const double t = std::clamp((w0 - 0.25 * M_PI) / (0.75 * M_PI), 0.0, 1.0);
         alpha *= (1.0 + 0.65 * t * t);
     }
 
     double b0 = 1.0, b1 = 0.0, b2 = 0.0, a0 = 1.0, a1 = 0.0, a2 = 0.0;
 
-    switch (band.type) {
+    switch (type) {
         case FilterType::Peaking: {
             b0 = 1.0 + alpha * A;
             b1 = -2.0 * cosW;
@@ -385,11 +477,121 @@ void ParametricEQ::computeCoeffs(EQBandState& band, double gainDb) {
     }
 
     const double invA0 = 1.0 / a0;
-    band.coeffs.b0 = b0 * invA0;
-    band.coeffs.b1 = b1 * invA0;
-    band.coeffs.b2 = b2 * invA0;
-    band.coeffs.a1 = a1 * invA0;
-    band.coeffs.a2 = a2 * invA0;
+    outCoeffs.b0 = b0 * invA0;
+    outCoeffs.b1 = b1 * invA0;
+    outCoeffs.b2 = b2 * invA0;
+    outCoeffs.a1 = a1 * invA0;
+    outCoeffs.a2 = a2 * invA0;
+}
+
+void ParametricEQ::computeCoeffs(EQBandState& band, double gainDb) {
+    // Check if bypass optimization applies
+    if (!band.enabled || band.mute) {
+        band.bypass = true;
+        band.coeffs = {1.0, 0.0, 0.0, 0.0, 0.0};
+        return;
+    }
+
+    if (band.type == FilterType::Peaking || band.type == FilterType::LowShelf || band.type == FilterType::HighShelf) {
+        if (std::abs(gainDb) < 0.01) {
+            band.bypass = true;
+            band.coeffs = {1.0, 0.0, 0.0, 0.0, 0.0};
+            return;
+        }
+    }
+    band.bypass = false;
+
+    // Coefficients are derived from the per-block SMOOTHED freq/Q (not the raw
+    // targets) so freq/Q automation sweeps the biquad continuously instead of
+    // jumping. The smoother in process() advances these toward band.frequency/q.
+    computeCoeffsForParams(sampleRate_, band.smoothedFrequency, gainDb, band.smoothedQ,
+                           band.type, matchedNyquist_, band.coeffs);
+}
+
+void ParametricEQ::recomputeExactAutoHeadroom() {
+    if (!exactAutoHeadroom_ || bandCount_ < 5 || std::abs(targetPreampDb_) >= 1e-4) {
+        cachedExactAutoHeadroomDb_ = 0.0;
+        return;
+    }
+
+    bool hasSolo = false;
+    for (int b = 0; b < bandCount_; ++b) {
+        if (bands_[b].solo) {
+            hasSolo = true;
+            break;
+        }
+    }
+
+    // Precompute target biquad coefficients for active bands (stack-only, zero heap alloc)
+    struct EvalBand {
+        double B0, Bm1, Bm2;
+        double A0, Am1, Am2;
+        double freq;
+    };
+    EvalBand active[MAX_BANDS];
+    int activeCount = 0;
+    for (int b = 0; b < bandCount_; ++b) {
+        const auto& band = bands_[b];
+        if (!band.enabled || band.mute || (hasSolo && !band.solo)) continue;
+        const bool isGainFilter = (band.type == FilterType::Peaking ||
+                                   band.type == FilterType::LowShelf ||
+                                   band.type == FilterType::HighShelf);
+        if (isGainFilter && std::abs(band.targetGainDb) < 0.01) continue;
+
+        BiquadCoeffs c;
+        computeCoeffsForParams(sampleRate_, band.frequency, band.targetGainDb, band.q,
+                               band.type, matchedNyquist_, c);
+        EvalBand& eb = active[activeCount++];
+        eb.B0  = (c.b0 + c.b1 + c.b2) * (c.b0 + c.b1 + c.b2);
+        eb.Bm1 = -4.0 * (c.b0 * c.b1 + 4.0 * c.b0 * c.b2 + c.b1 * c.b2);
+        eb.Bm2 = 16.0 * c.b0 * c.b2;
+        eb.A0  = (1.0 + c.a1 + c.a2) * (1.0 + c.a1 + c.a2);
+        eb.Am1 = -4.0 * (c.a1 + 4.0 * c.a2 + c.a1 * c.a2);
+        eb.Am2 = 16.0 * c.a2;
+        eb.freq = band.frequency;
+    }
+
+    if (activeCount == 0) {
+        cachedExactAutoHeadroomDb_ = 0.0;
+        return;
+    }
+
+    auto evalCascadeDb = [&](double freqHz) -> double {
+        const double s = std::sin(M_PI * freqHz / sampleRate_);
+        const double phi = s * s;
+        const double phi2 = phi * phi;
+        double totalDb = 0.0;
+        for (int i = 0; i < activeCount; ++i) {
+            const auto& eb = active[i];
+            const double num = eb.B0 + eb.Bm1 * phi + eb.Bm2 * phi2;
+            const double den = eb.A0 + eb.Am1 * phi + eb.Am2 * phi2;
+            if (num > 1e-18 && den > 1e-18) {
+                totalDb += 10.0 * std::log10(num / den);
+            }
+        }
+        return totalDb;
+    };
+
+    double maxGainDb = 0.0;
+    const double fMin = 20.0;
+    const double fMax = std::max(fMin * 2.0, sampleRate_ * 0.495);
+    const double logRatio = std::log(fMax / fMin);
+    constexpr int kGridPoints = 128;
+    for (int k = 0; k < kGridPoints; ++k) {
+        const double f = fMin * std::exp(logRatio * static_cast<double>(k) / static_cast<double>(kGridPoints - 1));
+        const double gDb = evalCascadeDb(f);
+        if (gDb > maxGainDb) maxGainDb = gDb;
+    }
+    // Probe exact DC (0 Hz), Nyquist (0.5*fs), and each active band's center frequency
+    // so shelves and narrow high-Q peaks are never underestimated.
+    maxGainDb = std::max(maxGainDb, evalCascadeDb(0.0));
+    maxGainDb = std::max(maxGainDb, evalCascadeDb(sampleRate_ * 0.5));
+    for (int i = 0; i < activeCount; ++i) {
+        const double gDb = evalCascadeDb(active[i].freq);
+        if (gDb > maxGainDb) maxGainDb = gDb;
+    }
+
+    cachedExactAutoHeadroomDb_ = (maxGainDb > 0.05) ? -std::clamp(maxGainDb, 0.0, 24.0) : 0.0;
 }
 
 void ParametricEQ::process(const float* in, float* out, int frames, int channels) {
@@ -419,24 +621,25 @@ void ParametricEQ::processInterleaved(float* buffer, int frames, int channels) {
     // below); otherwise they track the user's requested values.
     double autoHeadroomDb = 0.0;
     if (!fadeOutActive_ && bandCount_ >= 5 && std::abs(targetPreampDb_) < 1e-4) {
-        double maxBoost = 0.0;
-        double sumPosSq = 0.0;
-        int posCount = 0;
-        for (int b = 0; b < bandCount_; ++b) {
-            if (bands_[b].enabled && !bands_[b].mute && bands_[b].targetGainDb > 0.5) {
-                const double g = bands_[b].targetGainDb;
-                if (g > maxBoost) maxBoost = g;
-                sumPosSq += g * g;
-                ++posCount;
+        if (exactAutoHeadroom_) {
+            autoHeadroomDb = cachedExactAutoHeadroomDb_;
+        } else {
+            double maxBoost = 0.0;
+            double sumPosSq = 0.0;
+            int posCount = 0;
+            for (int b = 0; b < bandCount_; ++b) {
+                if (bands_[b].enabled && !bands_[b].mute && bands_[b].targetGainDb > 0.5) {
+                    const double g = bands_[b].targetGainDb;
+                    if (g > maxBoost) maxBoost = g;
+                    sumPosSq += g * g;
+                    ++posCount;
+                }
             }
-        }
-        if (maxBoost > 1.5) {
-            // Crest-aware auto-headroom compensation: attenuate by 55% of excess
-            // peak boost (capped at -6.0 dB) so positive EQ presets do not drive
-            // the downstream true-peak limiter into broadband gain pumping.
-            const double rmsBoost = (posCount > 0) ? std::sqrt(sumPosSq / posCount) : maxBoost;
-            const double effectiveBoost = 0.65 * maxBoost + 0.35 * rmsBoost;
-            autoHeadroomDb = -std::clamp((effectiveBoost - 1.5) * 0.55, 0.0, 6.0);
+            if (maxBoost > 1.5) {
+                const double rmsBoost = (posCount > 0) ? std::sqrt(sumPosSq / posCount) : maxBoost;
+                const double effectiveBoost = 0.65 * maxBoost + 0.35 * rmsBoost;
+                autoHeadroomDb = -std::clamp((effectiveBoost - 1.5) * 0.55, 0.0, 6.0);
+            }
         }
     }
     autoHeadroomDb_.store(autoHeadroomDb, std::memory_order_relaxed);

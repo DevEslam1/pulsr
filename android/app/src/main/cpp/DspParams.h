@@ -50,6 +50,12 @@ struct EqParamSet {
         }
     }
     bool enabled = true;
+    // Exact cascaded transfer-function auto-headroom (evaluates max |H_total(e^jw)|
+    // across log-spaced frequencies on param updates) so overlapping boosts never
+    // pump the downstream limiter.
+    bool exactAutoHeadroom = true;
+    // Vicanek matched-biquad upper-octave Nyquist decramping for Peaking/HighShelf.
+    bool matchedNyquist = true;
 };
 
 enum class CrossfeedMode {
@@ -73,6 +79,9 @@ struct LimiterParamSet {
     double releaseMs = 50.0;
     bool truePeakMode = true;
     bool enabled = true;
+    // Automatic -1.0 dBTP ceiling on Bluetooth routes to prevent downstream
+    // AAC/SBC/LDAC codec inter-sample overshoot clipping.
+    bool bluetoothHeadroomGuard = true;
 };
 
 struct PreparedIr {
@@ -278,6 +287,10 @@ struct DitherParamSet {
     // re-quantises downstream). Set true only when the user enables Bluetooth
     // Hi-Res, so the quantisation error at the codec depth is decorrelated.
     bool bluetoothEnabled = false;
+    // Noise shaping mode: 0 = Flat TPDF, 1 = 2nd-order Lipshitz-Wannamaker
+    // E-weighted (rate-independent default), 2 = 9-tap F-weighted psychoacoustic
+    // (44.1/48 kHz, automatically falls back to 2nd-order above 64 kHz).
+    int shapingMode = 1;
 };
 
 struct BitPerfectParamSet {

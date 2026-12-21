@@ -127,6 +127,22 @@ class _YtmBrowseView extends StatelessWidget {
                 ],
               ),
               actions: [
+                IconButton(
+                  constraints: const BoxConstraints(
+                    minWidth: AppSpacing.minTouchTarget,
+                    minHeight: AppSpacing.minTouchTarget,
+                  ),
+                  icon: Icon(
+                    Icons.search_rounded,
+                    color: p.textPrimary,
+                    size: 22,
+                  ),
+                  tooltip: context.l10n.searchYtm,
+                  onPressed: () {
+                    PulsrHaptics.lightImpact();
+                    context.push('/ytm-search');
+                  },
+                ),
                 Container(
                   margin: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
                   decoration: BoxDecoration(
