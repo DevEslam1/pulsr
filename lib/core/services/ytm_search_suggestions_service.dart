@@ -176,14 +176,40 @@ class YtmSearchSuggestionsService {
       },
     };
 
-    final response = await _http
-        .post(uri, headers: _headers(), body: jsonEncode(payload))
-        .timeout(const Duration(seconds: 12));
-
-    if (response.statusCode != 200) {
+    http.Response response;
+    try {
+      response = await _http
+          .post(uri, headers: _headers(), body: jsonEncode(payload))
+          .timeout(const Duration(seconds: 12));
+    } catch (e, st) {
+      ErrorLogger.log(
+        'YTM filtered search request failed',
+        error: e,
+        stackTrace: st,
+        category: 'YtmSearchSuggestions',
+      );
       return const YtmFilteredSearchPage(items: []);
     }
-    final decoded = jsonDecode(response.body);
+
+    if (response.statusCode != 200) {
+      ErrorLogger.log(
+        'YTM filtered search returned HTTP ${response.statusCode}',
+        category: 'YtmSearchSuggestions',
+      );
+      return const YtmFilteredSearchPage(items: []);
+    }
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } catch (e, st) {
+      ErrorLogger.log(
+        'YTM filtered search returned malformed JSON',
+        error: e,
+        stackTrace: st,
+        category: 'YtmSearchSuggestions',
+      );
+      return const YtmFilteredSearchPage(items: []);
+    }
     if (decoded is! Map<String, dynamic>) {
       return const YtmFilteredSearchPage(items: []);
     }

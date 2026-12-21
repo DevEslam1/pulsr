@@ -125,8 +125,8 @@ class DiscordRpcService {
   static const String defaultGatewayUrl =
       'wss://gateway.discord.gg/?v=9&encoding=json';
   static const String fallbackArtUrl =
-      'https://raw.githubusercontent.com/pulsr-audio/pulsr/main/assets/app_icon/app_icon_plus.png';
-  static const String githubRepoUrl = 'https://github.com/pulsr-audio/pulsr';
+      'https://raw.githubusercontent.com/DevEslam1/pulsr/master/assets/app_icon/app_icon_plus.png';
+  static const String githubRepoUrl = 'https://github.com/DevEslam1/pulsr';
   static const int maxAssetCacheEntries = 256;
   static const Duration httpTimeout = Duration(seconds: 10);
   static const int maxReconnectAttempts = 8;

@@ -128,7 +128,8 @@ class YtmBrowseDiskCache {
             },
         ],
       };
-      final temp = File('${file.path}.tmp');
+      final uniqueSuffix = DateTime.now().microsecondsSinceEpoch;
+      final temp = File('${file.path}.$uniqueSuffix.tmp');
       await temp.writeAsString(jsonEncode(payload), flush: true);
       await temp.rename(file.path);
     } catch (e, st) {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -118,7 +119,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         return;
       }
 
-      if (Platform.isAndroid && mounted) {
+      if (!kIsWeb && Platform.isAndroid && mounted) {
         await _requestNotificationPermission();
       }
 

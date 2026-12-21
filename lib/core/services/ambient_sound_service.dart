@@ -289,7 +289,14 @@ class AmbientSoundService extends ChangeNotifier {
           if (!identical(_players[entry.key], entry.value)) continue;
           unawaited(entry.value
               .setVolume(_effectiveVolume(entry.key))
-              .catchError((Object _) {}));
+              .catchError((Object e, StackTrace st) {
+            ErrorLogger.log(
+              'Ambient duck volume update failed for ${entry.key.name}',
+              error: e,
+              stackTrace: st,
+              category: 'AmbientSound',
+            );
+          }));
         }
       });
     } catch (_) {
@@ -302,7 +309,14 @@ class AmbientSoundService extends ChangeNotifier {
     for (final entry in _players.entries.toList()) {
       unawaited(entry.value
           .setVolume(_effectiveVolume(entry.key))
-          .catchError((Object _) {}));
+          .catchError((Object e, StackTrace st) {
+        ErrorLogger.log(
+          'Ambient master volume update failed for ${entry.key.name}',
+          error: e,
+          stackTrace: st,
+          category: 'AmbientSound',
+        );
+      }));
     }
     notifyListeners();
     _persist();
@@ -406,8 +420,16 @@ class AmbientSoundService extends ChangeNotifier {
         if (!identical(_players[e.key], e.value)) continue;
         final goal = target == 0 ? 0.0 : _effectiveVolume(e.key);
         final v = starts[e.key]! + (goal - starts[e.key]!) * t;
-        unawaited(
-            e.value.setVolume(v.clamp(0.0, 1.0)).catchError((Object _) {}));
+        unawaited(e.value.setVolume(v.clamp(0.0, 1.0)).catchError(
+          (Object err, StackTrace st) {
+            ErrorLogger.log(
+              'Ambient fade step failed for ${e.key.name}',
+              error: err,
+              stackTrace: st,
+              category: 'AmbientSound',
+            );
+          },
+        ));
       }
       await Future<void>.delayed(stepDelay);
     }

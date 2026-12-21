@@ -54,7 +54,7 @@ struct EqParamSet {
     // across log-spaced frequencies on param updates) so overlapping boosts never
     // pump the downstream limiter.
     bool exactAutoHeadroom = true;
-    // Vicanek matched-biquad upper-octave Nyquist decramping for Peaking/HighShelf.
+    // Vicanek matched-biquad upper-octave Nyquist decramping for Peaking filters.
     bool matchedNyquist = true;
 };
 
@@ -345,6 +345,9 @@ struct PreparedArbitraryEqFilter {
     std::vector<float> firFilter;
     bool linearPhase = false;
     double sampleRate = 48000.0;
+    // Precomputed partitioned-tail FFT spectrum (TAIL_PARTS * PART_BINS)
+    // calculated on the control thread so applyParams() executes zero FFTs on RT.
+    std::vector<FftUtil::Complex> tailSpec = {};
 };
 
 struct ArbitraryEqParamSet {

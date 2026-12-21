@@ -511,7 +511,7 @@ void ArbitraryResponseEq::applyParams(const ArbitraryEqParamSet& params) {
             if (params.preparedFilter != preparedFilterRef_) {
                 if (hasResponse_) {
                     std::copy(firFilter_.begin(), firFilter_.end(), oldFirFilter_.begin());
-            std::copy(tailSpec_.begin(), tailSpec_.end(), oldTailSpec_.begin());
+                    std::copy(tailSpec_.begin(), tailSpec_.end(), oldTailSpec_.begin());
                     filterCrossfadeProgress_ = 0.0f;
                     oldLinearPhase_ = linearPhase_;
                 } else {
@@ -535,7 +535,13 @@ void ArbitraryResponseEq::applyParams(const ArbitraryEqParamSet& params) {
                 }
                 hasResponse_ = true;
                 firSynthesizedRate_ = params.preparedFilter->sampleRate;
-                rebuildTailSpectrum(firFilter_, tailSpec_);
+                if (params.preparedFilter->tailSpec.size() == tailSpec_.size()) {
+                    std::copy(params.preparedFilter->tailSpec.begin(),
+                              params.preparedFilter->tailSpec.end(),
+                              tailSpec_.begin());
+                } else {
+                    rebuildTailSpectrum(firFilter_, tailSpec_);
+                }
                 if (hasFdlHistory_) {
                     const int latest = (fdlIdx_ + TAIL_PARTS - 1) % TAIL_PARTS;
                     computeTailBlockFromFdl(tailSpec_, latest, tailOutL_, tailOutR_);
@@ -734,6 +740,30 @@ void ArbitraryResponseEq::clearPartitionState() {
     fdlIdx_ = 0;
     partPos_ = 0;
     hasFdlHistory_ = false;
+}
+
+std::vector<FftUtil::Complex> ArbitraryResponseEq::buildTailSpectrum(
+    const std::vector<float>& kernel) {
+    std::vector<FftUtil::Complex> outSpec(static_cast<size_t>(TAIL_PARTS) * PART_BINS);
+    std::vector<FftUtil::Complex> scratch(PART_FFT);
+    for (int p = 0; p < TAIL_PARTS; ++p) {
+        const int base = HEAD_TAPS + p * PART_SIZE;
+        for (int i = 0; i < PART_SIZE; ++i) {
+            const float sample = (static_cast<size_t>(base + i) < kernel.size())
+                ? kernel[static_cast<size_t>(base + i)]
+                : 0.0f;
+            scratch[i] = FftUtil::Complex(sample, 0.0f);
+        }
+        for (int i = PART_SIZE; i < PART_FFT; ++i) {
+            scratch[i] = FftUtil::Complex(0.0f, 0.0f);
+        }
+        FftUtil::fft(scratch, false);
+        FftUtil::Complex* dst = &outSpec[static_cast<size_t>(p) * PART_BINS];
+        for (int k = 0; k < PART_BINS; ++k) {
+            dst[k] = scratch[k];
+        }
+    }
+    return outSpec;
 }
 
 void ArbitraryResponseEq::rebuildTailSpectrum(const std::vector<float>& kernel,

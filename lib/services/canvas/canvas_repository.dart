@@ -111,9 +111,6 @@ class CanvasRepository {
       }
 
       // 3. Query sources in order
-      if (await NetworkAccessGuard.isBlocked(category: 'CanvasRepository')) {
-        return null;
-      }
 
       CanvasArtwork? hit;
 

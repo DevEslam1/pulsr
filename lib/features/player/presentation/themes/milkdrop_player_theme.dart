@@ -637,9 +637,10 @@ class _MilkdropLiveCanvasState extends State<_MilkdropLiveCanvas>
     final bool allowMotion = PulsrMotion.shouldAnimate(context);
     final bool forceCanvas = _isStaticMode || !allowMotion;
 
-    return ValueListenableBuilder<bool>(
-      valueListenable: GpuBudget.enabled,
-      builder: (context, isGpuSaver, _) {
+    return ListenableBuilder(
+      listenable: AppBlur.blurListenable,
+      builder: (context, _) {
+        final isGpuSaver = GpuBudget.isGpuSaverActive;
         return ValueListenableBuilder<List<double>>(
           valueListenable: _bandsNotifier,
           builder: (context, bands, _) {

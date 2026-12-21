@@ -140,6 +140,7 @@ class MediaScannerService {
   }
 
   Future<bool> checkPermission() async {
+    if (kIsWeb) return true;
     try {
       if (Platform.isAndroid) {
         final audio = await Permission.audio.status;
@@ -159,6 +160,7 @@ class MediaScannerService {
   }
 
   Future<bool> requestPermission() async {
+    if (kIsWeb) return true;
     try {
       if (Platform.isAndroid) {
         final audioStatus = await Permission.audio.request();
@@ -703,7 +705,7 @@ class MediaScannerService {
   /// Must run on the main isolate (uses a platform channel); the bulk scan runs
   /// in a background isolate and therefore cannot do this inline.
   Future<void> enrichAudioQuality(int songId, String path) async {
-    if (!Platform.isAndroid) return;
+    if (kIsWeb || !Platform.isAndroid) return;
     if (path.isEmpty ||
         path.startsWith('http') ||
         path.startsWith('ytmusic://')) {
@@ -808,7 +810,7 @@ class MediaScannerService {
   /// yet have codec information. Batched and committed in single transactions (I6).
   @visibleForTesting
   void scheduleAudioQualityEnrichment() {
-    if (!Platform.isAndroid || _isEnrichingQuality) return;
+    if (kIsWeb || !Platform.isAndroid || _isEnrichingQuality) return;
     _isEnrichingQuality = true;
     unawaited(() async {
       const channel = MethodChannel(PulsrChannels.tagEditor);

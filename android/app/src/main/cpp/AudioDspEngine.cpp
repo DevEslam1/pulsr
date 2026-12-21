@@ -406,9 +406,10 @@ void AudioDspEngine::ensureArbitraryEqPrepared(DspParamSnapshot& snap) {
     if (!nodes || nodes->empty()) return;
     auto fir = ArbitraryResponseEq::synthesizeFirKernel(
         *nodes, eq.linearPhase, snap.sampleRate);
+    auto tailSpec = ArbitraryResponseEq::buildTailSpectrum(fir);
     eq.preparedFilter = std::make_shared<const PreparedArbitraryEqFilter>(
         PreparedArbitraryEqFilter{
-            nodes, std::move(fir), eq.linearPhase, snap.sampleRate
+            nodes, std::move(fir), eq.linearPhase, snap.sampleRate, std::move(tailSpec)
         });
 }
 

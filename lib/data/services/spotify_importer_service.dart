@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show Value, InsertMode;
 import 'package:http/http.dart' as http;
 import 'package:injectable/injectable.dart';
 import '../../core/di/injection.dart';
+import '../../core/network/network_access_guard.dart';
 import '../../core/services/ytm_service.dart';
 import '../../core/utils/error_logger.dart';
 import '../../domain/models/ytm_track.dart';
@@ -142,6 +143,9 @@ class SpotifyImporterService {
   /// Fetches track listing and metadata from Spotify's public embed page and oEmbed.
   Future<({String title, List<SpotifyImportTrack> tracks, bool truncated})>
       fetchPlaylistTracks(String playlistId) async {
+    if (await NetworkAccessGuard.isBlocked(category: 'SpotifyImporter')) {
+      throw Exception('Network access is disabled in Pure / Offline-only mode.');
+    }
     final embedUrl =
         Uri.parse('https://open.spotify.com/embed/playlist/$playlistId');
     http.Response response;

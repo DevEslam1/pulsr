@@ -68,7 +68,6 @@ abstract class AppBlur {
   static bool canBlur(BuildContext context, {bool enableBlur = true}) {
     if (!enableBlur ||
         !GpuBudget.shouldUseLiveBlur ||
-        GpuBudget.isGpuSaverActive ||
         isBlurDisabled) {
       return false;
     }

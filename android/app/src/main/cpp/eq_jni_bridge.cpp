@@ -1365,11 +1365,13 @@ Java_com_pulsr_music_AudioEffectsPlugin_nativeLoadArbitraryEq(
             auto parsed = std::make_shared<const std::vector<std::pair<double, double>>>(nodes);
             const double targetSr = getEffectiveSampleRate();
             auto fir = ArbitraryResponseEq::synthesizeFirKernel(nodes, linearPhase == JNI_TRUE, targetSr);
+            auto tailSpec = ArbitraryResponseEq::buildTailSpectrum(fir);
             auto prep = std::make_shared<const PreparedArbitraryEqFilter>(PreparedArbitraryEqFilter{
                 parsed,
                 std::move(fir),
                 linearPhase == JNI_TRUE,
-                targetSr
+                targetSr,
+                std::move(tailSpec)
             });
             AudioDspEngine::instance().updateParams([=](DspParamSnapshot& snap) {
                 snap.arbitraryEq.graphicEqString = content;

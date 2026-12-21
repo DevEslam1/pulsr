@@ -89,6 +89,11 @@ public:
         bool linearPhase,
         double sampleRate);
 
+    /// Precomputes the partitioned overlap-save tail FFT spectrum off-RT so
+    /// applyParams() only copies prepared bins on the real-time audio thread.
+    static std::vector<FftUtil::Complex> buildTailSpectrum(
+        const std::vector<float>& kernel);
+
     void process(float* L, float* R, int frames);
     void processInterleaved(float* buffer, int frames, int channels = 2);
 

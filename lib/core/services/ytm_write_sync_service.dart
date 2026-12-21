@@ -225,7 +225,13 @@ class YtmWriteSyncService {
       if (trackingUrl == null || trackingUrl.isEmpty) return;
 
       final uri = Uri.tryParse(trackingUrl);
-      if (uri == null) return;
+      if (uri == null || !_isAllowedTrackingUri(uri)) {
+        ErrorLogger.log(
+          'Blocked untrusted YTM playback tracking URL host: ${uri?.host}',
+          category: 'YtmWriteSync',
+        );
+        return;
+      }
       final pingUri = uri.replace(
         queryParameters: {
           ...uri.queryParameters,
@@ -238,9 +244,11 @@ class YtmWriteSyncService {
       );
       final headers = await _buildAuthHeaders();
       if (headers == null) return;
-      await _http
-          .get(pingUri, headers: headers)
-          .timeout(const Duration(seconds: 8));
+      final req = http.Request('GET', pingUri)
+        ..followRedirects = false
+        ..headers.addAll(headers);
+      final streamed = await _http.send(req).timeout(const Duration(seconds: 8));
+      await streamed.stream.drain<void>();
     } catch (e, st) {
       ErrorLogger.log(
         'Non-critical YTM watch history report failed for $cleanId',
@@ -269,10 +277,23 @@ class YtmWriteSyncService {
     };
   }
 
+  static bool _isAllowedTrackingUri(Uri uri) {
+    if (uri.scheme != 'https') return false;
+    final host = uri.host.toLowerCase();
+    if (host.isEmpty) return false;
+    return host == 'youtube.com' ||
+        host.endsWith('.youtube.com') ||
+        host == 'googlevideo.com' ||
+        host.endsWith('.googlevideo.com') ||
+        host == 'google.com' ||
+        host.endsWith('.google.com');
+  }
+
   Future<Map<String, dynamic>?> _postAuthorized(
     String endpoint,
-    Map<String, dynamic> body,
-  ) async {
+    Map<String, dynamic> body, {
+    bool isRetry = false,
+  }) async {
     final headers = await _buildAuthHeaders();
     if (headers == null) {
       throw const YtmException(
@@ -291,6 +312,12 @@ class YtmWriteSyncService {
           .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 401) {
+        if (!isRetry && _account.isOAuthSession) {
+          final refreshed = await YtmOAuthService.shared.ensureFresh(force: true);
+          if (refreshed) {
+            return _postAuthorized(endpoint, body, isRetry: true);
+          }
+        }
         throw const YtmException(
           'YTM_AUTH_EXPIRED',
           'YouTube Music session expired. Please sign in again.',
@@ -304,6 +331,9 @@ class YtmWriteSyncService {
         return null;
       }
 
+      if (response.statusCode == 204 || response.body.trim().isEmpty) {
+        return const <String, dynamic>{};
+      }
       final decoded = jsonDecode(response.body);
       return decoded is Map<String, dynamic> ? decoded : null;
     } catch (e, st) {

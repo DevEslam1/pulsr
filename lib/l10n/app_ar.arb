@@ -4559,7 +4559,7 @@
   "featureInfoGaplessTitle": "تشغيل دون فواصل",
   "featureInfoGaplessSubtitle": "ConcatenatingAudioSource، بلا فجوة",
   "featureInfoGaplessDescription": "يربط المقاطع المتتالية بدقة العينة دون صمت. مثالي للألبومات الحية. متبادل الاستبعاد مع Crossfade — تفعيل أحدهما يفرض إيقاف الآخر.",
-  "featureInfoCrossfadeTitle": "Crossfade",
+  "featureInfoCrossfadeTitle": "التداخل الصوتي (Crossfade)",
   "featureInfoCrossfadeSubtitle": "تلاشٍ متداخل بمشغلين من 0–12 s",
   "featureInfoCrossfadeDescription": "يخفت المقطع الحالي بينما يظهر التالي عبر ExoPlayer مزدوج. يتطلب تعطيل Gapless (لا يمكن أن يكون دون فواصل ومتخافتًا في آن واحد).",
   "featureInfoReplayGainTitle": "تطبيع ReplayGain",
@@ -4604,7 +4604,7 @@
   "conflictWithAllDspBypassDsp": "كل DSP عند تفعيل \"تجاوز DSP\"",
   "conflictWithBitPerfect": "تجاوز Bit-Perfect",
   "conflictWithEqReplayGainEffectsCrossfade": "EQ / ReplayGain / التأثيرات / Crossfade",
-  "conflictWithCrossfade": "Crossfade (>0 s)",
+  "conflictWithCrossfade": "التداخل الصوتي (>0 ث)",
   "conflictWithGapless": "دون فواصل",
   "conflictWithResampler": "تجاوز Bit-Perfect / مباشر",
   "conflictWithVirtualizer": "تجاوز Bit-Perfect، Spatializer عتادي",
@@ -4818,7 +4818,7 @@
   "partyLeave": "مغادرة الجلسة",
   "partyUnableReconnect": "تعذر إعادة الاتصال بالجلسة. تحقق من اتصالك.",
   "partyShareText": "انضم إلى جلسة الاستماع على Pulsr: {link}",
-  "partyShareSubject": "Pulsr Party {code}",
+  "partyShareSubject": "جلسة استماع Pulsr {code}",
   "radioDuplicateUrl": "يوجد بالفعل محطة بهذا الرابط.",
   "lyricsTrackChanged": "تغيّر المقطع المشغّل. أعد فتح محرر الكلمات لهذا المقطع.",
   "lyricsTranslationUnavailable": "الترجمة غير متاحة الآن.",
@@ -5480,7 +5480,7 @@
   "@autoEqLabel": {
     "description": "Tab and badge label for the AutoEq headphone-profile feature"
   },
-  "outputBluetooth": "Bluetooth",
+  "outputBluetooth": "بلوتوث",
   "@outputBluetooth": {
     "description": "Output device category label"
   },

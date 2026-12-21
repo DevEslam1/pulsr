@@ -121,18 +121,31 @@ class UpdateInfo {
     String? sha256;
     final assets = json['assets'] as List<dynamic>?;
     if (assets != null) {
+      final uploadedApks = <Map<String, dynamic>>[];
       for (final asset in assets) {
         if (asset is Map<String, dynamic>) {
-          final name = asset['name'] as String? ?? '';
+          final name = (asset['name'] as String? ?? '').toLowerCase();
           final state = asset['state'] as String? ?? '';
-          if (name.toLowerCase().endsWith('.apk') && state == 'uploaded') {
-            apkUrl = asset['browser_download_url'] as String?;
-            sha256 = _normalizeSha256(
-              (asset['digest'] as String?) ?? (asset['sha256'] as String?),
-            );
-            break;
+          if (name.endsWith('.apk') && state == 'uploaded') {
+            uploadedApks.add(asset);
           }
         }
+      }
+      if (uploadedApks.isNotEmpty) {
+        int rankApk(Map<String, dynamic> a) {
+          final n = (a['name'] as String? ?? '').toLowerCase();
+          if (n.contains('arm64-v8a') || n.contains('arm64')) return 0;
+          if (n.contains('universal')) return 1;
+          if (n.contains('armeabi-v7a')) return 2;
+          if (n.contains('x86_64')) return 3;
+          return 4;
+        }
+        uploadedApks.sort((a, b) => rankApk(a).compareTo(rankApk(b)));
+        final best = uploadedApks.first;
+        apkUrl = best['browser_download_url'] as String?;
+        sha256 = _normalizeSha256(
+          (best['digest'] as String?) ?? (best['sha256'] as String?),
+        );
       }
     }
 

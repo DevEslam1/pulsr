@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
+import '../../../../../core/constants/app_blur.dart';
 import '../../../../../core/performance/gpu_budget.dart';
 import '../../../../../domain/models/milkdrop_preset.dart';
 
@@ -42,10 +43,11 @@ class MilkdropRenderer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: GpuBudget.enabled,
-      builder: (context, isGpuSaver, _) {
-        final useFallback = forceCanvasFallback || shader == null || isGpuSaver;
+    return ListenableBuilder(
+      listenable: AppBlur.blurListenable,
+      builder: (context, _) {
+        final useFallback =
+            forceCanvasFallback || shader == null || GpuBudget.isGpuSaverActive;
         return RepaintBoundary(
           child: CustomPaint(
             size: Size.infinite,

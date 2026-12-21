@@ -894,7 +894,7 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
             <a id="joinBtn" href="{{.IntentURI}}" class="btn">Join Party in Pulsr</a>
             <p class="footer-note">
                 Didn’t open automatically? Tap the button above.<br>
-                Don't have Pulsr yet? <a href="https://github.com/pulsr-audio/pulsr/releases" target="_blank" rel="noopener">Download it here</a>.
+                Don't have Pulsr yet? <a href="https://github.com/DevEslam1/pulsr/releases" target="_blank" rel="noopener">Download it here</a>.
             </p>
             <script>
                 var intentUri = {{.IntentURI}};
@@ -1001,6 +1001,11 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 // WebSocket Handler
 
 func handleWebSocket(w http.ResponseWriter, r *http.Request) {
+	if !readLimiter.Allow(clientIP(r)) {
+		http.Error(w, "rate limited", http.StatusTooManyRequests)
+		return
+	}
+
 	wsWG.Add(1)
 	defer wsWG.Done()
 

@@ -101,6 +101,7 @@ function(pulsr_add_test name)
 endfunction()
 
 pulsr_add_test(test_native_all ${DSP_SRCS})
+pulsr_add_test(test_audiophile_upgrades ${DSP_SRCS})
 pulsr_add_test(test_dsp_stress ${DSP_SRCS})
 pulsr_add_test(test_bypass_transparency ${DSP_SRCS})
 pulsr_add_test(test_transport_gain ${DSP_SRCS})

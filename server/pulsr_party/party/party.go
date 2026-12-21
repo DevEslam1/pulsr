@@ -37,6 +37,7 @@ type Track struct {
 	ThumbnailUrl *string `json:"thumbnailUrl,omitempty"`
 	DurationMs   *int64  `json:"durationMs,omitempty"`
 	FromAutoplay bool    `json:"fromAutoplay"`
+	IsLocalOnly  bool    `json:"isLocalOnly,omitempty"`
 }
 
 func TrackFromWire(raw map[string]interface{}) *Track {
@@ -76,6 +77,7 @@ func TrackFromWire(raw map[string]interface{}) *Track {
 	}
 
 	fromAutoplay, _ := raw["fromAutoplay"].(bool)
+	isLocalOnly, _ := raw["isLocalOnly"].(bool)
 
 	return &Track{
 		VideoId:      vid,
@@ -84,6 +86,7 @@ func TrackFromWire(raw map[string]interface{}) *Track {
 		ThumbnailUrl: thumbPtr,
 		DurationMs:   durPtr,
 		FromAutoplay: fromAutoplay,
+		IsLocalOnly:  isLocalOnly,
 	}
 }
 

@@ -72,6 +72,7 @@ class WidgetService {
   final Queue<SongsTableData> _pendingArtworkQueue = Queue<SongsTableData>();
 
   Future<void> _ensureAppGroup() async {
+    if (kIsWeb) return;
     if (Platform.isIOS) {
       if (_appGroupConfigured) return;
       try {

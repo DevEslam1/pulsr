@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/constants/channels.dart';
 import '../../../../core/motion/pulsr_motion.dart';
+import '../../../../core/constants/app_blur.dart';
 import '../../../../core/performance/gpu_budget.dart';
 import '../../../../core/theme/aura_theme.dart';
 import '../../../../core/utils/error_logger.dart';
@@ -566,9 +567,10 @@ class AudioVisualizerState extends State<AudioVisualizer>
     final activeColor = widget.color ?? p.accent;
 
     return ExcludeSemantics(
-      child: ValueListenableBuilder<bool>(
-        valueListenable: GpuBudget.enabled,
-        builder: (context, isGpuSaver, _) {
+      child: ListenableBuilder(
+        listenable: AppBlur.blurListenable,
+        builder: (context, _) {
+          final isGpuSaver = GpuBudget.isGpuSaverActive;
           // GPU budget mode: heavy GPU styles fall back to cheap bars.
           final effectiveStyle = isGpuSaver &&
                   (widget.style == VisualizerStyle.milkdrop ||
