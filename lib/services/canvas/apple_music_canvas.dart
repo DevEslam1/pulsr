@@ -460,7 +460,10 @@ class AppleMusicCanvas {
         final sec = int.tryParse(match.group(1)!);
         if (sec != null) return DateTime.fromMillisecondsSinceEpoch(sec * 1000);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to parse Apple Music JWT expiry',
+          error: e, stackTrace: st, category: 'AppleMusicCanvas');
+    }
     return null;
   }
 
@@ -487,7 +490,10 @@ class AppleMusicCanvas {
           _tokenExpiresAt = null;
         }
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Apple Music canvas authorized request failed',
+          error: e, stackTrace: st, category: 'AppleMusicCanvas');
+    }
     return null;
   }
 }

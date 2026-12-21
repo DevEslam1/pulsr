@@ -231,7 +231,10 @@ extension PlayerDspEqExtension on PlayerDspController {
       List<double> targetFreqs = EqPreset.centerFrequencies;
       try {
         targetFreqs = _audioHandler.activeFrequencies;
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to read active EQ frequencies; using defaults',
+            error: e, stackTrace: st, category: 'PlayerDspController');
+      }
       final sourceGains = isParametric
           ? profile.gainsFromFilters(centers: targetFreqs)
           : profile.gains;
@@ -277,7 +280,10 @@ extension PlayerDspEqExtension on PlayerDspController {
       List<double> targetFreqs = EqPreset.centerFrequencies;
       try {
         targetFreqs = _audioHandler.activeFrequencies;
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to read active EQ frequencies; using defaults',
+            error: e, stackTrace: st, category: 'PlayerDspController');
+      }
       return applyDspEffect(
         featureName: 'Headphone Profile',
         requiresGuard: false,

@@ -171,7 +171,10 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
           error: e, stackTrace: st, category: 'Shell');
       try {
         widget.navigationShell.goBranch(0);
-      } catch (_) {}
+      } catch (fallbackError, fallbackSt) {
+        ErrorLogger.log('Fallback navigation to Home branch failed',
+            error: fallbackError, stackTrace: fallbackSt, category: 'Shell');
+      }
     }
     if (isSameTab && mounted) {
       BranchScrollBus.instance.scrollActiveBranchToTop(
@@ -256,7 +259,10 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
             error: e, stackTrace: st, category: 'Shell');
         try {
           widget.navigationShell.goBranch(0);
-        } catch (_) {}
+        } catch (fallbackError, fallbackSt) {
+          ErrorLogger.log('Fallback back-navigation to Home branch failed',
+              error: fallbackError, stackTrace: fallbackSt, category: 'Shell');
+        }
       }
       setState(() {});
       return;
@@ -271,7 +277,10 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _tabHistory.addLast(0);
       try {
         widget.navigationShell.goBranch(0);
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to return to Home branch',
+            error: e, stackTrace: st, category: 'Shell');
+      }
       setState(() {});
       return;
     }

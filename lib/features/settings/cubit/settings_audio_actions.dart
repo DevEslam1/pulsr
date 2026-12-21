@@ -943,7 +943,10 @@ mixin SettingsAudioActions on PulsrCubit<SettingsState> {
         await prefs.setBool(PrefsKeys.bypassDspOnBitPerfect, prevBypass);
         await prefs.setBool(PrefsKeys.followTrackSampleRate, prevFollowRate);
         await _pushBitPerfectBypass(false);
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to revert bit-perfect preferences',
+            error: e, stackTrace: st, category: 'SettingsAudio');
+      }
       if (!isClosed) {
         final reason = _hiResAudioService.lastBitPerfectFailureReason;
         final base = AudioConflicts.bitPerfectReasonMessage(reason) ??

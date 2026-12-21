@@ -391,7 +391,9 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                         bitPerfectSpatializerBlocked = false
                     }
                 }
-            } catch (_: Throwable) {}
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed to update spatializer state: ${t.message}", t)
+            }
         }
         return systemAudioEffectsController?.applyPolicy(systemEffectsPolicy, bypass)
     }

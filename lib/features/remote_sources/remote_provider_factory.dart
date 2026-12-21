@@ -4,7 +4,7 @@
 //
 // Screens and the main agent's playback wiring take a
 // [RemoteProviderFactory] instead of constructing providers themselves, which
-// keeps the SMB/WebDAV/FTP switch in a single spot and lets tests inject a fake.
+// keeps the SMB/WebDAV/FTP/Subsonic/UPnP switch in a single spot and lets tests inject a fake.
 import '../../domain/interfaces/remote_fs_provider.dart';
 import '../../domain/models/remote_source.dart';
 import 'ftp_fs_provider.dart';

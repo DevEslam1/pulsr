@@ -490,7 +490,14 @@ class DownloadRepositoryImpl implements IDownloadRepository {
         if (completer != null && !completer.isCompleted) {
           try {
             await completer.future.timeout(const Duration(seconds: 10));
-          } catch (_) {}
+          } catch (e, st) {
+            ErrorLogger.log(
+              'Timed out waiting for cancelled download task $videoId',
+              error: e,
+              stackTrace: st,
+              category: 'DownloadRepository',
+            );
+          }
         }
         final filePath =
             task?.filePath ?? _ytDownloadService.getDownloadedPath(videoId);
@@ -508,7 +515,14 @@ class DownloadRepositoryImpl implements IDownloadRepository {
                 }
               }
             }
-          } catch (_) {}
+          } catch (e, st) {
+            ErrorLogger.log(
+              'Failed to check active write status for $filePath',
+              error: e,
+              stackTrace: st,
+              category: 'DownloadRepository',
+            );
+          }
         }
       }
 
@@ -527,7 +541,14 @@ class DownloadRepositoryImpl implements IDownloadRepository {
           await _ytDownloadService.deleteArtifactsFor(videoId);
           await _ytDownloadService.cleanOrphanPartFiles(
               protectedVideoIds: _tasks.keys.toSet());
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log(
+            'Failed to clean up download artifacts for $videoId',
+            error: e,
+            stackTrace: st,
+            category: 'DownloadRepository',
+          );
+        }
       }
 
       await _libraryMaintenance.removeDownloadedArtifacts(

@@ -181,7 +181,10 @@ extension PlayerDspEffectsExtension on PlayerDspController {
             if (_audioHandler.equalizerManager.isMultibandCompressorEnabled) {
               _multibandCompressorRestore = true;
             }
-          } catch (_) {}
+          } catch (e, st) {
+            ErrorLogger.log('Failed to read MBC state for bypass snapshot',
+                error: e, stackTrace: st, category: 'PlayerDspController');
+          }
           _emit(state.copyWith(
             dsp: state.dsp.copyWith(
               isSpatializerEnabled: false,
@@ -233,7 +236,10 @@ extension PlayerDspEffectsExtension on PlayerDspController {
           await _audioHandler.setBassBoost(0.0);
           try {
             await _audioHandler.equalizerManager.setMultibandCompressor(false);
-          } catch (_) {}
+          } catch (e, st) {
+            ErrorLogger.log('Failed to disable MBC during master bypass',
+                error: e, stackTrace: st, category: 'PlayerDspController');
+          }
         } else {
           final snap = _dspSnapshot;
           if (snap != null && snap.isDspEffectsActive) {

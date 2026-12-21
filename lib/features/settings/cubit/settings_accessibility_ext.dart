@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/prefs_keys.dart';
 import '../../../core/performance/gpu_budget.dart';
 import '../../../core/services/sound_feedback_service.dart';
+import '../../../core/utils/error_logger.dart';
 import '../../../core/utils/pulsr_haptics.dart';
 import 'settings_cubit.dart';
 import 'settings_state.dart';
@@ -40,14 +41,20 @@ extension SettingsAccessibilityX on SettingsCubit {
     try {
       final prefs = await SharedPreferences.getInstance();
       GpuBudget.setEnabled(prefs.getBool(_keyReduceMotion) ?? false);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to restore GPU budget preference',
+          error: e, stackTrace: st, category: 'Settings');
+    }
   }
 
   static Future<void> restoreHaptics() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       PulsrHaptics.setEnabled(prefs.getBool(PrefsKeys.hapticsEnabled) ?? true);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to restore haptics preference',
+          error: e, stackTrace: st, category: 'Settings');
+    }
   }
 
   Future<void> setVisualDensityMode(VisualDensityMode mode) async {

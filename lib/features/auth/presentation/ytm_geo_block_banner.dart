@@ -50,7 +50,10 @@ extension _YtmGeoBlockBanner on _YtmWebLoginSheetState {
         domain: '.youtube.com',
         path: '/',
       );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to set PREF region cookie',
+          error: e, stackTrace: st, category: 'YtmWebLogin');
+    }
     await _navigateTo('https://music.youtube.com/?gl=EG&hl=en');
   }
 

@@ -4,8 +4,8 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=bitchord
-ExecStart=/opt/bitchord-jam/server
+User=pulsr
+ExecStart=/opt/pulsr-jam/server
 Restart=always
 RestartSec=2
 

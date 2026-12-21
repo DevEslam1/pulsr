@@ -265,7 +265,14 @@ class SearchCubit extends PulsrCubit<SearchState> {
             _playedSongCache[song.id] = song;
             hadLegacyEntries = true;
           }
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log(
+            'Failed to migrate legacy played search entry',
+            error: e,
+            stackTrace: st,
+            category: 'SearchCubit',
+          );
+        }
       }
       if (hadLegacyEntries && !isClosed) {
         unawaited(_persistSearchPlayedIds());
@@ -317,7 +324,14 @@ class SearchCubit extends PulsrCubit<SearchState> {
             unawaited(_persistSearchPlayedIds());
           }
         });
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log(
+          'Failed to reconcile played search songs',
+          error: e,
+          stackTrace: st,
+          category: 'SearchCubit',
+        );
+      }
     }
 
     if (isClosed) return;
@@ -782,7 +796,14 @@ class SearchCubit extends PulsrCubit<SearchState> {
         if (libSongs.isNotEmpty) {
           return libSongs;
         }
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log(
+          'Fuzzy search fallback library fetch failed',
+          error: e,
+          stackTrace: st,
+          category: 'SearchCubit',
+        );
+      }
     }
 
     final anchors = _fuzzyAnchorsFor(normalizedQ);
@@ -802,7 +823,14 @@ class SearchCubit extends PulsrCubit<SearchState> {
             merged.putIfAbsent(song.id, () => song);
           }
         });
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log(
+          'Fuzzy anchor search query failed',
+          error: e,
+          stackTrace: st,
+          category: 'SearchCubit',
+        );
+      }
     }));
     return merged.values.take(_searchLimit).toList();
   }
@@ -874,7 +902,14 @@ class SearchCubit extends PulsrCubit<SearchState> {
       albumResults.value = List.unmodifiable(
         scoredAlbums.take(20).map((e) => e.$2),
       );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Direct artist/album entity search failed',
+        error: e,
+        stackTrace: st,
+        category: 'SearchCubit',
+      );
+    }
   }
 
   void _failSearch(int generation, Object error, StackTrace stackTrace) {

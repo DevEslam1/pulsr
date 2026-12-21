@@ -525,7 +525,10 @@ class ListenTogetherService {
       if (generation != _connectGeneration) {
         try {
           channel.sink.close();
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to close stale Party WebSocket',
+              error: e, stackTrace: st, category: 'PARTY');
+        }
         return;
       }
       _reconnectAttempts = 0;

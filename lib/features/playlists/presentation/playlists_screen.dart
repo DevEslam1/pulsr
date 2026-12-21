@@ -1276,7 +1276,14 @@ class _OnlinePlaylistsContent extends StatelessWidget {
           .getPlaylistTracks(entry.id, limit: kYtmMaxPlaylistTracks)
           .timeout(const Duration(seconds: 120));
       if (fullTracks.isNotEmpty) tracks = fullTracks;
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to fetch full online playlist tracks; falling back to cached preview',
+        error: e,
+        stackTrace: st,
+        category: 'PlaylistsScreen',
+      );
+    }
     if (!context.mounted) return;
 
     final songs = tracks.map((t) => t.toSongData()).toList();

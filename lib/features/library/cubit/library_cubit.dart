@@ -373,7 +373,14 @@ class LibraryCubit extends PulsrCubit<LibraryState> {
     final store = getIt<SongRatingStore>();
     try {
       await store.ready;
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'SongRatingStore failed to initialize before loading ratings',
+        error: e,
+        stackTrace: st,
+        category: 'LibraryCubit',
+      );
+    }
 
     final ratings = <int, int>{};
     for (final s in songs) {

@@ -774,14 +774,20 @@ class SettingsCubit extends PulsrCubit<SettingsState>
     // can never block the SharedPreferences cleanup.
     try {
       await _secureStorage.delete(key: 'xdm_backend_token_secure');
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to purge legacy secure backend token',
+          error: e, stackTrace: st, category: 'Settings');
+    }
     try {
       await prefs.remove(PrefsKeys.ytdlpBackendToken);
       await prefs.remove(PrefsKeys.ytdlpBackendEnabled);
       await prefs.remove(PrefsKeys.ytdlpBackendUrl);
       await prefs.remove(PrefsKeys.extractorEngine);
       await prefs.remove(PrefsKeys.syncCookiesToBackend);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to purge legacy yt-dlp prefs',
+          error: e, stackTrace: st, category: 'Settings');
+    }
 
     final proxyBypassHosts =
         prefs.getString(_keyProxyBypassHosts) ?? 'localhost, 127.0.0.1';

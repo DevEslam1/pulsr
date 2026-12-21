@@ -84,9 +84,9 @@ What it does:
 
 ---
 
-## 4. UAC2 hardware volume — pending
+## 4. UAC2 hardware volume — control plane implemented; hardware verification pending
 
-Not implemented in this pass. The correct UAC2 request shape is:
+Implemented in the control plane (`android/app/src/main/cpp/Uac2Volume.{h,cpp}`, `lib/data/audio/audio_handler.dart:1555-1852`, `test_uac2_volume.cpp`), while physical UAC2 DAC attestation (keys/display/mute/quantization) remains pending. The UAC2 request shape is:
 
 | Field | Volume | Mute |
 |---|---|---|

@@ -123,7 +123,14 @@ class _AddStationDialogState extends State<_AddStationDialog> {
       if (picked != null && mounted) {
         setState(() => _artworkUrl = picked.path);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to pick custom radio station artwork',
+        error: e,
+        stackTrace: st,
+        category: 'Radio',
+      );
+    }
   }
 
   String? _validateUrl(String raw) {

@@ -507,7 +507,14 @@ class TagEditorCubit extends PulsrCubit<TagEditorState> {
             }
             return;
           }
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log(
+            'Failed to inspect selected artwork size',
+            error: e,
+            stackTrace: st,
+            category: 'TagEditorCubit',
+          );
+        }
         _pushHistory('artwork');
         _userEditedFields.add('artwork');
         safeEmit(state.copyWith(
@@ -693,7 +700,14 @@ class TagEditorCubit extends PulsrCubit<TagEditorState> {
           if (m.releaseYear != null && m.releaseYear!.isNotEmpty) {
             years.add(m.releaseYear!);
           }
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log(
+            'Failed to read metadata for batch track',
+            error: e,
+            stackTrace: st,
+            category: 'TagEditorCubit',
+          );
+        }
       }
       if (isClosed) return resolved;
       String? unanimous(List<String> values) {
@@ -814,7 +828,14 @@ class TagEditorCubit extends PulsrCubit<TagEditorState> {
           prefs = await SharedPreferences.getInstance();
           pendingPaths = state.batchSongs.map((s) => s.path).toList();
           await _writeBatchCheckpoint(prefs, pendingPaths);
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log(
+            'Failed to persist initial batch tag-edit checkpoint',
+            error: e,
+            stackTrace: st,
+            category: 'TagEditorCubit',
+          );
+        }
 
         var lastEmitTime = DateTime.now();
         for (int i = 0; i < total; i++) {
@@ -916,7 +937,14 @@ class TagEditorCubit extends PulsrCubit<TagEditorState> {
               // can offer to retry the remainder instead of just informing.
               await _writeBatchCheckpoint(prefs, pendingPaths);
             }
-          } catch (_) {}
+          } catch (e, st) {
+            ErrorLogger.log(
+              'Failed to update batch tag-edit checkpoint',
+              error: e,
+              stackTrace: st,
+              category: 'TagEditorCubit',
+            );
+          }
         }
         // Invalidate only the lyrics caches for the tagged files; a full
         // clearCache() also wiped every other song's cached lyrics + disk

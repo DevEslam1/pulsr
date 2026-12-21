@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/utils/error_logger.dart';
 
 /// Holds a single A→B loop region and decides when a position tick
 /// must wrap back to A.
@@ -179,7 +180,10 @@ class AbLoopManager {
       _enabled = (entry['enabled'] as bool?) ?? false;
       _resetWrapLatch();
       _emit();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to restore A-B loop state',
+          error: e, stackTrace: st, category: 'AbLoopManager');
+    }
   }
 
   /// Persists the current loop (or its absence) for the scoped song.
@@ -205,7 +209,10 @@ class AbLoopManager {
       }
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(prefsKey, jsonEncode(_memoryCache!));
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to persist A-B loop state',
+          error: e, stackTrace: st, category: 'AbLoopManager');
+    }
   }
 
   /// Removes the persisted entry for the scoped (or given) song, e.g. on
@@ -219,7 +226,10 @@ class AbLoopManager {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(prefsKey, jsonEncode(_memoryCache!));
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to clear persisted A-B loop state',
+          error: e, stackTrace: st, category: 'AbLoopManager');
+    }
   }
 
   void dispose() => _changeSubject.close();

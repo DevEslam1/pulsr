@@ -14,6 +14,7 @@ import '../../../core/services/cloud_sync_service.dart';
 import '../../../core/services/ytm_account_service.dart';
 import '../../../core/theme/aura_theme.dart';
 import '../../../core/utils/adaptive.dart';
+import '../../../core/utils/error_logger.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/pulsr_bottom_sheet.dart';
 import '../../../core/widgets/pulsr_progress.dart';
@@ -36,7 +37,10 @@ class AuthSheet extends StatefulWidget {
           if (getIt.isRegistered<AuthCubit>()) {
             resolvedCubit = getIt<AuthCubit>();
           }
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to resolve AuthCubit from DI',
+              error: e, stackTrace: st, category: 'Auth');
+        }
       }
     }
 

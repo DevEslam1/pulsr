@@ -59,13 +59,22 @@ class CapturedSheetContext {
     YtmDownloadCubit? downloadCubit;
     try {
       playerCubit = sheetContext.read<PlayerCubit?>();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('PlayerCubit unavailable in CapturedSheetContext',
+          error: e, stackTrace: st, category: 'Sheet');
+    }
     try {
       libraryCubit = sheetContext.read<LibraryCubit?>();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('LibraryCubit unavailable in CapturedSheetContext',
+          error: e, stackTrace: st, category: 'Sheet');
+    }
     try {
       downloadCubit = sheetContext.read<YtmDownloadCubit?>();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('YtmDownloadCubit unavailable in CapturedSheetContext',
+          error: e, stackTrace: st, category: 'Sheet');
+    }
 
     return CapturedSheetContext._(
       parentContext: parentContext,

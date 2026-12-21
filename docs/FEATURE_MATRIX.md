@@ -28,18 +28,18 @@
 | DoP carriers | 176.4 / 352.8 / 705.6 kHz | `lib/data/audio/dop_encoder.dart` |
 | USB wire formats | S16_LE / S24_3LE / S32_LE | `UsbAudioSink.h` |
 | AAudio encodings | 16-bit / float / 24-packed / 32-bit | `AAudioAudioSink.java` |
-| Now Playing themes | 11 | `theme_registry.dart` |
+| Now Playing themes | 8 | `theme_registry.dart` |
 | Visualizer styles | 8 + Off | `audio_visualizer.dart` |
 | Quran surahs bundled | 114 | `lib/data/quran/quran_uthmani_text.dart` |
 | Quran reciter styles | 5 | `lib/domain/models/quran_mode_profile.dart` |
 | Smart-playlist fields | 16 fields × 8 operators | `lib/domain/models/smart_playlist_criteria.dart` |
 | Queue slots | 3 | `lib/features/queue/` |
-| Remote source protocols | WebDAV, FTP, SMB (SMB Android-only) | `remote_provider_factory.dart` |
+| Remote source protocols | WebDAV, FTP, SMB (SMB Android-only), Subsonic, UPnP | `remote_provider_factory.dart` |
 | Radio station cap | 500 user stations; 40 curated on demand | `radio_station_store.dart` |
 | Party protocol frames | 13 frame types, 15 actions, 12 host-gated | `server/pulsr_party/protocol/protocol.go` |
 | Party room size | 2–10, default 5 | `server/pulsr_party/config.go`, `party.go` |
 | Locales | English, Arabic, Spanish | `lib/l10n/app_*.arb` |
-| Test files | 908 `*_test.dart` | `test/` |
+| Test files | 961 `*_test.dart` | `test/` |
 
 ---
 
@@ -179,7 +179,7 @@
 - Three persisted queue slots with drag reorder, add-next/add-last and save-as-playlist.
 - CUE sheet playback for single-file album images.
 - Internet radio: 40 curated stations imported on demand, 500-station user cap, live radio-browser directory across three mirrors and M3U import.
-- Remote sources: WebDAV, FTP and SMB (Android-only), with byte-range reads, local cache index, local HTTP stream server and 100-source cap.
+- Remote sources: WebDAV, FTP, SMB (Android-only), Subsonic and UPnP, with byte-range reads, local cache index, local HTTP stream server and 100-source cap.
 - DLNA/UPnP casting: SSDP discovery, AVTransport control, position polling and local media HTTP server. Google Cast discovery over mDNS.
 
 ---

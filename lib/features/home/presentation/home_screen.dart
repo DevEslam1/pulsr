@@ -16,6 +16,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/performance/gpu_budget.dart';
 import '../../../core/theme/aura_theme.dart';
 import '../../../core/utils/adaptive.dart';
+import '../../../core/utils/error_logger.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/pulsr_bottom_sheet.dart';
 import '../../../core/widgets/pulsr_dock_tracker.dart';
@@ -244,7 +245,14 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
       if (saved == SourceScope.online.name) {
         restored = SourceScope.online;
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to restore home source scope preference',
+        error: e,
+        stackTrace: st,
+        category: 'HomeScreen',
+      );
+    }
     if (!mounted) return;
     setState(() {
       _scope = restored;
@@ -282,7 +290,14 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
       if (mounted && _notificationDenied != denied) {
         setState(() => _notificationDenied = denied);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to refresh notification permission state',
+        error: e,
+        stackTrace: st,
+        category: 'HomeScreen',
+      );
+    }
   }
 
   @override

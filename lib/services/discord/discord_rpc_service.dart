@@ -37,11 +37,56 @@ class DiscordSuperProperties {
   static const String releaseChannel = 'googleRelease';
   static const String userAgent = 'Discord-Android/314013;RNA';
 
+  static String? _deviceVendorId;
+  static String? _clientUuid;
+  static String? _clientLaunchId;
+
+  static String generateUuidV4([math.Random? random]) {
+    final rng = random ?? _safeSecureRandom();
+    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    String hex(int b) => b.toRadixString(16).padLeft(2, '0');
+    final h = bytes.map(hex).join();
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-'
+        '${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20, 32)}';
+  }
+
+  static math.Random _safeSecureRandom() {
+    try {
+      return math.Random.secure();
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Random.secure unavailable for Discord UUID generation',
+        error: e,
+        stackTrace: st,
+        category: 'DiscordRPC',
+      );
+      return math.Random();
+    }
+  }
+
+  static void configure({
+    String? vendorId,
+    String? clientUuid,
+    String? launchId,
+  }) {
+    if (vendorId != null && vendorId.isNotEmpty) _deviceVendorId = vendorId;
+    if (clientUuid != null && clientUuid.isNotEmpty) _clientUuid = clientUuid;
+    if (launchId != null && launchId.isNotEmpty) _clientLaunchId = launchId;
+  }
+
   static Map<String, dynamic> createProperties({
     String? vendorId,
     String? clientUuid,
     String? launchId,
   }) {
+    final resolvedVendorId =
+        vendorId ?? (_deviceVendorId ??= generateUuidV4());
+    final resolvedClientUuid =
+        clientUuid ?? (_clientUuid ??= generateUuidV4());
+    final resolvedLaunchId =
+        launchId ?? (_clientLaunchId ??= generateUuidV4());
     return {
       'os': 'Android',
       'browser': 'Discord Android',
@@ -49,9 +94,9 @@ class DiscordSuperProperties {
       'system_locale': 'en-US',
       'client_version': clientVersion,
       'release_channel': releaseChannel,
-      'device_vendor_id': vendorId ?? '3a87fbb0-4d98-4c12-921a-6df2b672cb7b',
-      'client_uuid': clientUuid ?? '6a27e31c-d784-469b-8255-bfadfc821c33',
-      'client_launch_id': launchId ?? '8b417e04-d531-4876-b659-1e35a092823a',
+      'device_vendor_id': resolvedVendorId,
+      'client_uuid': resolvedClientUuid,
+      'client_launch_id': resolvedLaunchId,
       'os_version': '14',
       'os_sdk_version': '34',
       'client_build_number': clientBuildNumber,
@@ -256,6 +301,21 @@ class DiscordRpcService {
     _token = secureToken ?? '';
     _applicationId =
         prefs.getString(PrefsKeys.discordApplicationId) ?? defaultApplicationId;
+    var vendorId = prefs.getString('discord_device_vendor_id');
+    if (vendorId == null || vendorId.isEmpty) {
+      vendorId = DiscordSuperProperties.generateUuidV4();
+      await prefs.setString('discord_device_vendor_id', vendorId);
+    }
+    var clientUuid = prefs.getString('discord_client_uuid');
+    if (clientUuid == null || clientUuid.isEmpty) {
+      clientUuid = DiscordSuperProperties.generateUuidV4();
+      await prefs.setString('discord_client_uuid', clientUuid);
+    }
+    DiscordSuperProperties.configure(
+      vendorId: vendorId,
+      clientUuid: clientUuid,
+      launchId: DiscordSuperProperties.generateUuidV4(),
+    );
 
     if (!_isNetworkBlocked && _token.isNotEmpty) {
       unawaited(fetchUserInfo());

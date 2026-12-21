@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/motion/pulsr_motion.dart';
 import '../../../core/services/radio_station_store.dart';
 import '../../../core/theme/aura_theme.dart';
+import '../../../core/utils/error_logger.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/pulsr_haptics.dart';
 import '../../../core/utils/search_algorithm_utils.dart';

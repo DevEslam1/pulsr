@@ -112,10 +112,16 @@ class CanvasCache {
         // Touch file to refresh last accessed time for LRU
         try {
           await file.setLastModified(DateTime.now());
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Canvas cache LRU touch failed',
+              error: e, stackTrace: st, category: 'CanvasCache');
+        }
         return file.path;
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Canvas cache lookup failed',
+          error: e, stackTrace: st, category: 'CanvasCache');
+    }
     return null;
   }
 
@@ -283,7 +289,10 @@ class CanvasCache {
             item.file.deleteSync();
             totalSize -= size;
           }
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Canvas cache file delete failed during eviction',
+              error: e, stackTrace: st, category: 'CanvasCache');
+        }
         if (totalSize <= _maxDiskBytes) break;
       }
     } catch (e, st) {
