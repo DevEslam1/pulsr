@@ -249,7 +249,10 @@ class _OnlinePlaylistDetailScreenState
         ids.add(_cachePlaylistId);
         await prefs.setStringList(_renamedOnlinePrefsKey, ids);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to persist renamed online playlist ID',
+          error: e, stackTrace: st, category: 'OnlinePlaylistDetail');
+    }
   }
 
   Future<void> _loadCachedPlaylist() async {
@@ -475,7 +478,10 @@ class _OnlinePlaylistDetailScreenState
               artworkUrl: resolvedArtwork,
               tracks: orderedTracks,
             );
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to cache refreshed online playlist tracks',
+            error: e, stackTrace: st, category: 'OnlinePlaylistDetail');
+      }
       _warmStreamHead();
     } catch (e) {
       if (_disposed || !mounted || gen != _fetchGen) return;
@@ -914,7 +920,10 @@ class _OnlinePlaylistDetailScreenState
               artworkUrl: _artworkUrl,
               tracks: _tracks,
             );
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to persist reordered online playlist tracks',
+            error: e, stackTrace: st, category: 'OnlinePlaylistDetail');
+      }
     }
   }
 

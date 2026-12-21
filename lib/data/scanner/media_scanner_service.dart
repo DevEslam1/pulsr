@@ -298,7 +298,10 @@ class MediaScannerService {
         if (parent <= 0) break;
         dir = dir.substring(0, parent);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed checking .nomedia marker during scan',
+          error: e, stackTrace: st, category: 'MediaScanner');
+    }
     return false;
   }
 

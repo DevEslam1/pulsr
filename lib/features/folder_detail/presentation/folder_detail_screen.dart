@@ -17,6 +17,7 @@ import '../../../core/responsive/breakpoints.dart';
 import '../../../core/responsive/detail_scaffold.dart';
 import '../../../core/responsive/pulsr_layout_metrics.dart';
 import '../../../core/theme/aura_theme.dart';
+import '../../../core/utils/error_logger.dart';
 import '../../../core/utils/adaptive.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/async_state_builder.dart';
@@ -182,7 +183,10 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
     LibraryCubit? libraryCubit;
     try {
       libraryCubit = context.read<LibraryCubit>();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('LibraryCubit unavailable in FolderDetailScreen',
+          error: e, stackTrace: st, category: 'FolderDetail');
+    }
 
     Result<void> result;
     try {
@@ -259,7 +263,10 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
       LibraryCubit? libraryCubit;
       try {
         libraryCubit = context.read<LibraryCubit>();
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('LibraryCubit unavailable for folder favorite toggle',
+            error: e, stackTrace: st, category: 'FolderDetail');
+      }
       if (libraryCubit == null) return;
 
       final allFavorited = _isAllFavorited(songs);
@@ -896,7 +903,10 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
           return true;
         }
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to inspect folder favorite state',
+          error: e, stackTrace: st, category: 'FolderDetail');
+    }
     return false;
   }
 

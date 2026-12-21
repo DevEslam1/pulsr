@@ -369,4 +369,31 @@ void main() {
     expect(redacted, contains('token=[REDACTED_SECRET]'));
     expect(redacted, contains('[REDACTED_IP]'));
   });
+
+  test('redaction canary strips synthetic token, password, and cookie values',
+      () async {
+    const tokenCanary = 'canary_tok_9f8e7d6c5b4a';
+    const passwordCanary = 'canary_pwd_1a2b3c4d5e6f';
+    const cookieCanary = 'canary_sid_77889900aabb';
+
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'api_token': tokenCanary,
+      'account_password': passwordCanary,
+      'session_cookie': 'SID=$cookieCanary; path=/',
+    });
+    prefs = await SharedPreferences.getInstance();
+    DiagnosticsLogBuffer.add(
+      'auth check token=$tokenCanary password=$passwordCanary cookie=$cookieCanary',
+      level: 'WARN',
+      category: 'Auth',
+    );
+
+    final bundle = await buildService().build();
+    final serialized = jsonEncode(bundle.toJson());
+
+    expect(serialized.contains(tokenCanary), isFalse);
+    expect(serialized.contains(passwordCanary), isFalse);
+    expect(serialized.contains(cookieCanary), isFalse);
+    expect(serialized, contains('[REDACTED'));
+  });
 }

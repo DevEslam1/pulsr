@@ -470,7 +470,10 @@ class WidgetService {
         _touchArtworkPathLru(songId, cachedPath);
         try {
           await f.setLastModified(DateTime.now());
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Widget artwork LRU touch failed',
+              error: e, stackTrace: st, category: 'WidgetService');
+        }
         return cachedPath;
       }
       _artworkCache.remove(songId);

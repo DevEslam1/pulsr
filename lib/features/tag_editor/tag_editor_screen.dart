@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/di/injection.dart';
 import '../../core/services/metadata_search_service.dart';
 import '../../core/theme/aura_theme.dart';
+import '../../core/utils/error_logger.dart';
 import '../../core/utils/l10n_extensions.dart';
 import '../../core/widgets/pulsr_back_button.dart';
 import '../../core/widgets/pulsr_bottom_sheet.dart';
@@ -113,14 +114,20 @@ class _TagEditorViewState extends State<_TagEditorView> {
           ],
         );
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to check interrupted batch tag-edit checkpoint',
+          error: e, stackTrace: st, category: 'TagEditor');
+    }
   }
 
   Future<void> _dismissInterruptedBatch() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await TagEditorCubit.clearBatchCheckpoint(prefs);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to clear interrupted batch tag-edit checkpoint',
+          error: e, stackTrace: st, category: 'TagEditor');
+    }
   }
 
   /// Resolves checkpoint paths back to library rows, preserving their order.

@@ -430,13 +430,23 @@ class _ExtrasScreenState extends State<ExtrasScreen> {
       }
       if (!getIt.isRegistered<AnnouncementSettings>()) {
         try {
-          getIt.registerSingleton<AnnouncementSettings>(announcements);
-        } catch (_) {}
+          if (!getIt.isRegistered<AnnouncementSettings>()) {
+            getIt.registerSingleton<AnnouncementSettings>(announcements);
+          }
+        } catch (e, st) {
+          ErrorLogger.log('Failed to register AnnouncementSettings singleton',
+              error: e, stackTrace: st, category: 'Extras');
+        }
       }
       if (!getIt.isRegistered<MethodChannelTtsEngine>()) {
         try {
-          getIt.registerSingleton<MethodChannelTtsEngine>(engine);
-        } catch (_) {}
+          if (!getIt.isRegistered<MethodChannelTtsEngine>()) {
+            getIt.registerSingleton<MethodChannelTtsEngine>(engine);
+          }
+        } catch (e, st) {
+          ErrorLogger.log('Failed to register MethodChannelTtsEngine singleton',
+              error: e, stackTrace: st, category: 'Extras');
+        }
       }
       if (!mounted) return;
       setState(() {
@@ -458,8 +468,13 @@ class _ExtrasScreenState extends State<ExtrasScreen> {
       if (!mounted) return;
       if (!getIt.isRegistered<AssistantSettings>()) {
         try {
-          getIt.registerSingleton<AssistantSettings>(assistant);
-        } catch (_) {}
+          if (!getIt.isRegistered<AssistantSettings>()) {
+            getIt.registerSingleton<AssistantSettings>(assistant);
+          }
+        } catch (e, st) {
+          ErrorLogger.log('Failed to register AssistantSettings singleton',
+              error: e, stackTrace: st, category: 'Extras');
+        }
       }
       final suggestionSync = getIt.isRegistered<AssistantSuggestionSync>()
           ? getIt<AssistantSuggestionSync>()

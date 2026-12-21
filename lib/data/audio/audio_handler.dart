@@ -521,7 +521,10 @@ class PulsrAudioHandler extends BaseAudioHandler
       for (final player in muted) {
         try {
           await player.dspSetTransitionMuted(false);
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to unmute player after transition',
+              error: e, stackTrace: st, category: 'AudioHandler');
+        }
       }
       released.complete();
     }
@@ -681,7 +684,10 @@ class PulsrAudioHandler extends BaseAudioHandler
       unawaited(AudioEffectsChannel()
           .setLiveStreamBypass(SongSource.isLive(song.source))
           .catchError((_) {}));
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to update live stream bypass flag',
+          error: e, stackTrace: st, category: 'AudioHandler');
+    }
     // Always re-sync output/Direct-USB/hardware volume on track change so a
     // newly opened or reconfigured Bit-Perfect/Direct-USB sink never starts at
     // full scale (1.0) waiting for a physical volume key press.
@@ -1007,7 +1013,10 @@ class PulsrAudioHandler extends BaseAudioHandler
       if (service == null) return;
       final info = service.currentOutputInfo;
       if (info != null) _equalizerManager.isBluetoothRoute = info.isBluetooth;
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to sync Bluetooth route state to EQ manager',
+          error: e, stackTrace: st, category: 'AudioHandler');
+    }
   }
 
   /// Refreshes the cached output info from native, then mirrors the route.
@@ -1204,7 +1213,10 @@ class PulsrAudioHandler extends BaseAudioHandler
         sampleRate: info.sampleRate,
         bitDepth: info.bitDepth,
       );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to update output format metadata',
+          error: e, stackTrace: st, category: 'AudioHandler');
+    }
   }
 
   factory PulsrAudioHandler(
@@ -1460,7 +1472,10 @@ class PulsrAudioHandler extends BaseAudioHandler
           _lastDirectUsbVolume = -1.0;
           try {
             await AudioEffectsChannel().setDirectUsbVolume(1.0);
-          } catch (_) {}
+          } catch (e, st) {
+            ErrorLogger.log('Failed to reset Direct USB volume to unity',
+                error: e, stackTrace: st, category: 'AudioHandler');
+          }
         }
         await restorePersistedSpeed();
         final skip = silenceSkipController.enabled;

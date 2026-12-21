@@ -325,7 +325,10 @@ class CanvasCache {
           if (e is File) await e.delete();
         }
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Canvas disk cache clear failed',
+          error: e, stackTrace: st, category: 'CanvasCache');
+    }
   }
 }
 

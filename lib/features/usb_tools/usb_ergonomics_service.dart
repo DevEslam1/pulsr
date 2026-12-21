@@ -601,6 +601,10 @@ class UsbErgonomicsService extends ChangeNotifier {
     );
   }
 
-  static Future<Object?> _invokeOnChannel(MethodCall call) =>
-      channel.invokeMethod<Object?>(call.method, call.arguments);
+  static Future<Object?> _invokeOnChannel(MethodCall call) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return null;
+    }
+    return channel.invokeMethod<Object?>(call.method, call.arguments);
+  }
 }

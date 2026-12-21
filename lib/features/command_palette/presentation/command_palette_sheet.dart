@@ -223,12 +223,18 @@ class _CommandPaletteSheetState extends State<CommandPaletteSheet> {
     PlayerCubit? playerCubit;
     try {
       playerCubit = BlocProvider.of<PlayerCubit>(context, listen: false);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('PlayerCubit unavailable in CommandPalette context',
+          error: e, stackTrace: st, category: 'CommandPalette');
+    }
     if (playerCubit == null && widget.appContext != null) {
       try {
         playerCubit =
             BlocProvider.of<PlayerCubit>(widget.appContext!, listen: false);
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('PlayerCubit unavailable in CommandPalette appContext',
+            error: e, stackTrace: st, category: 'CommandPalette');
+      }
     }
     if (playerCubit != null) {
       _playerState ??= playerCubit.state;

@@ -29,7 +29,10 @@ class ArtworkUriResolver {
         try {
           final f = File(evictedUri.toFilePath());
           if (f.existsSync()) f.delete().ignore();
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to delete evicted artwork temp file',
+              error: e, stackTrace: st, category: 'ArtworkUriResolver');
+        }
       }
     }
     map[key] = value;
@@ -66,7 +69,10 @@ class ArtworkUriResolver {
       _cachedArtworkUris.clear();
       _cachedAlbumArtUris.clear();
       _cachedArtistArtUris.clear();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to clear in-memory artwork caches',
+          error: e, stackTrace: st, category: 'ArtworkUriResolver');
+    }
   }
 
   static Uri? getCachedArtworkUri(int songId) => _cachedArtworkUris[songId];

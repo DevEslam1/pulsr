@@ -546,7 +546,10 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
         if (await file.exists()) {
           await file.delete();
         }
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to delete temp playlist detail export',
+            error: e, stackTrace: st, category: 'PlaylistDetail');
+      }
     }
   }
 
@@ -578,7 +581,10 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       } finally {
         try {
           if (await bundle.exists()) await bundle.delete();
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to delete temp playlist detail bundle',
+              error: e, stackTrace: st, category: 'PlaylistDetail');
+        }
       }
     } catch (_) {
       return false;

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/prefs_keys.dart';
+import '../../../../core/utils/error_logger.dart';
 import 'stacked_bottom_dock.dart';
 
 export 'stacked_bottom_dock.dart' show DockStackMode;
@@ -43,7 +44,10 @@ class DockStyleController {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(PrefsKeys.dockStackMode, next.name);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to persist dock style preference',
+          error: e, stackTrace: st, category: 'Shell');
+    }
   }
 
   @visibleForTesting

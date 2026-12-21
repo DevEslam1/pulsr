@@ -836,7 +836,10 @@ class EqualizerManager {
       } else {
         unawaited(prefs.remove(PrefsKeys.eqHeadphoneProfileId));
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to clear persisted headphone profile ID',
+          error: e, stackTrace: st, category: 'EqualizerManager');
+    }
   }
 
   /// Switches the active band plan to [count] bands (10, 32 or 64),
@@ -976,7 +979,10 @@ class EqualizerManager {
             await _disableFirCorrection(persist: false);
           }
         }
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to restore EQ band state before sync',
+            error: e, stackTrace: st, category: 'EqualizerManager');
+      }
       _syncPipeline();
       ErrorLogger.log(
         'Failed to toggle equalizer state ($enabled)',
@@ -2428,7 +2434,10 @@ class EqualizerManager {
       _pendingBandGains.clear();
       try {
         await _flushBandGains(pending);
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to flush pending EQ band gains on dispose',
+            error: e, stackTrace: st, category: 'EqualizerManager');
+      }
     }
     // Await the persisted write so the last edit survives an immediate exit;
     // fall back to the synchronous fan-out when prefs are unavailable.

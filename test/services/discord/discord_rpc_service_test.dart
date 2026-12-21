@@ -61,6 +61,39 @@ void main() {
       expect(map['os'], 'Android');
       expect(map['browser'], 'Discord Android');
     });
+
+    test('generateUuidV4 produces unique RFC 4122 v4 identifiers', () {
+      final uuidV4 = RegExp(
+        r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+      );
+      final first = DiscordSuperProperties.generateUuidV4();
+      final second = DiscordSuperProperties.generateUuidV4();
+      expect(uuidV4.hasMatch(first), isTrue);
+      expect(uuidV4.hasMatch(second), isTrue);
+      expect(first, isNot(equals(second)));
+    });
+
+    test('configure updates createProperties and base64 output', () {
+      const vendor = '11111111-1111-4111-8111-111111111111';
+      const client = '22222222-2222-4222-8222-222222222222';
+      const launch = '33333333-3333-4333-8333-333333333333';
+      DiscordSuperProperties.configure(
+        vendorId: vendor,
+        clientUuid: client,
+        launchId: launch,
+      );
+      final props = DiscordSuperProperties.createProperties();
+      expect(props['device_vendor_id'], vendor);
+      expect(props['client_uuid'], client);
+      expect(props['client_launch_id'], launch);
+
+      final decoded = jsonDecode(
+        utf8.decode(base64.decode(DiscordSuperProperties.getBase64())),
+      ) as Map<String, dynamic>;
+      expect(decoded['device_vendor_id'], vendor);
+      expect(decoded['client_uuid'], client);
+      expect(decoded['client_launch_id'], launch);
+    });
   });
 
   group('DiscordUser', () {

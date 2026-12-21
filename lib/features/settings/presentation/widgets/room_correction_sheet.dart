@@ -145,12 +145,18 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
     try {
       _player?.stop();
       _player?.dispose();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Room correction player dispose failed',
+          error: e, stackTrace: st, category: 'RoomCorrection');
+    }
     _player = null;
     if (_service.isCapturing) {
       try {
         _service.stopCapture();
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Room correction stopCapture failed in dispose',
+            error: e, stackTrace: st, category: 'RoomCorrection');
+      }
     }
     super.dispose();
   }
@@ -162,11 +168,17 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
     try {
       await _player?.stop();
       await _player?.dispose();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Room correction player stop/dispose failed on cancel',
+          error: e, stackTrace: st, category: 'RoomCorrection');
+    }
     _player = null;
     try {
       await _service.stopCapture();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Room correction stopCapture failed on cancel',
+          error: e, stackTrace: st, category: 'RoomCorrection');
+    }
     if (mounted) {
       setState(() {
         _phase = _RcPhase.idle;

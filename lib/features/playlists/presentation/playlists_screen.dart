@@ -296,7 +296,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
         if (sharedBundle) {
           try {
             if (await file.exists()) await file.delete();
-          } catch (_) {}
+          } catch (e, st) {
+            ErrorLogger.log('Failed to delete temp playlist export file',
+                error: e, stackTrace: st, category: 'PlaylistsScreen');
+          }
           return;
         }
         try {
@@ -309,7 +312,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
         } finally {
           try {
             if (await file.exists()) await file.delete();
-          } catch (_) {}
+          } catch (e, st) {
+            ErrorLogger.log('Failed to clean up shared playlist export file',
+                error: e, stackTrace: st, category: 'PlaylistsScreen');
+          }
         }
       } else {
         final savedPath =
@@ -409,7 +415,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
       } finally {
         try {
           if (await bundle.exists()) await bundle.delete();
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to delete temp playlist bundle',
+              error: e, stackTrace: st, category: 'PlaylistsScreen');
+        }
       }
     } catch (_) {
       return false;

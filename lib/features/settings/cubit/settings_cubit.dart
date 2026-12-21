@@ -1266,7 +1266,10 @@ class SettingsCubit extends PulsrCubit<SettingsState>
             isHiResOrBitPerfect: requestedBitPerfect,
           );
           safeEmit(state.copyWith(systemEffectsStatus: status));
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to apply system effects policy on load',
+              error: e, stackTrace: st, category: 'Settings');
+        }
         if (requestedStrictBitPerfect || requestedBitPerfect) {
           await setFloatOutputEnabled(true);
         }
@@ -1684,7 +1687,10 @@ class SettingsCubit extends PulsrCubit<SettingsState>
         systemNavigationBarIconBrightness:
             isLight ? Brightness.dark : Brightness.light,
       ));
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to update system UI overlay style',
+          error: e, stackTrace: st, category: 'Settings');
+    }
   }
 
   Future<void> setLanguage(String languageCode) async {

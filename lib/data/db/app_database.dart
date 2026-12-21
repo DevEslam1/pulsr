@@ -426,7 +426,10 @@ class AppDatabase extends _$AppDatabase {
                 await customStatement(
                     'UPDATE songs SET replay_gain_track = replay_gain WHERE replay_gain IS NOT NULL;');
               }
-            } catch (_) {}
+            } catch (e, st) {
+              ErrorLogger.log('Migration v7 replay_gain_track backfill failed',
+                  error: e, stackTrace: st, category: 'AppDatabase');
+            }
           }
           if (from < 8) {
             if (!await hasColumn('songs', 'loudness_range')) {
@@ -486,7 +489,10 @@ class AppDatabase extends _$AppDatabase {
                   'UPDATE playlists SET updated_at = $now WHERE updated_at <= 0;');
               await customStatement(
                   'UPDATE playlist_entries SET added_at = $now WHERE added_at <= 0;');
-            } catch (_) {}
+            } catch (e, st) {
+              ErrorLogger.log('Migration playlist_entries.added_at backfill failed',
+                  error: e, stackTrace: st, category: 'AppDatabase');
+            }
           }
           if (from == 12) {
             // Drop the dead `pending_download_path` column. Drift recreates the

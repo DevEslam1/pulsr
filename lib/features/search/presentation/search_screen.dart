@@ -14,6 +14,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/errors/error_message_resolver.dart';
 import '../../../core/theme/aura_theme.dart';
+import '../../../core/utils/error_logger.dart';
 import '../../../core/utils/adaptive.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/cached_artwork.dart';
@@ -479,7 +480,10 @@ class _SearchViewState extends State<_SearchView> {
         context.push('/artist?id=${cubitMatch.id}', extra: cubitMatch);
         return;
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Direct artist search navigation lookup failed',
+          error: e, stackTrace: st, category: 'SearchScreen');
+    }
     try {
       final lib = context.read<LibraryCubit>().state.artists;
       final match = lib.cast<dynamic>().firstWhere(
@@ -507,7 +511,10 @@ class _SearchViewState extends State<_SearchView> {
         context.push('/album?id=${cubitMatch.id}', extra: cubitMatch);
         return;
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Direct album search navigation lookup failed',
+          error: e, stackTrace: st, category: 'SearchScreen');
+    }
     try {
       final lib = context.read<LibraryCubit>().state.albums;
       final match = lib.cast<dynamic>().firstWhere(
