@@ -132,16 +132,17 @@ class QueueScreen extends StatelessWidget {
                           final all = songsRes.fold<List<SongsTableData>?>(
                               (l) => null, (r) => r);
                           if (all == null) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                  content:
-                                      Text(context.l10n.somethingWentWrong)),
+                            PulsrToast.show(
+                              context,
+                              message: context.l10n.somethingWentWrong,
+                              isError: true,
                             );
                             break;
                           }
                           if (all.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(context.l10n.autoDjEmpty)),
+                            PulsrToast.show(
+                              context,
+                              message: context.l10n.autoDjEmpty,
                             );
                             break;
                           }
@@ -152,16 +153,17 @@ class QueueScreen extends StatelessWidget {
                                   limit: 10, excludeIds: exclude);
                           if (!context.mounted) break;
                           if (dj.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(context.l10n.autoDjEmpty)),
+                            PulsrToast.show(
+                              context,
+                              message: context.l10n.autoDjEmpty,
                             );
                           } else {
                             await cubit.addAllToQueue(dj);
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                    content: Text(
-                                        context.l10n.autoDjAdded(dj.length))),
+                              PulsrToast.show(
+                                context,
+                                message: context.l10n.autoDjAdded(dj.length),
+                                isSuccess: true,
                               );
                             }
                           }
@@ -190,10 +192,11 @@ class QueueScreen extends StatelessWidget {
                             await result.fold(
                               (failure) async {
                                 if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                        content: Text(
-                                            '${context.l10n.saveFailed}: ${failure.message}')),
+                                  PulsrToast.show(
+                                    context,
+                                    message:
+                                        '${context.l10n.saveFailed}: ${failure.message}',
+                                    isError: true,
                                   );
                                 }
                               },
@@ -205,17 +208,18 @@ class QueueScreen extends StatelessWidget {
                                 if (!context.mounted) return;
                                 addResult.fold(
                                   (failure) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                          content: Text(
-                                              '${context.l10n.saveFailed}: ${failure.message}')),
+                                    PulsrToast.show(
+                                      context,
+                                      message:
+                                          '${context.l10n.saveFailed}: ${failure.message}',
+                                      isError: true,
                                     );
                                   },
                                   (_) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                          content:
-                                              Text(context.l10n.queueSaved)),
+                                    PulsrToast.show(
+                                      context,
+                                      message: context.l10n.queueSaved,
+                                      isSuccess: true,
                                     );
                                   },
                                 );

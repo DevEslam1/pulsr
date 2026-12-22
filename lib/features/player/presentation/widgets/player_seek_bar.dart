@@ -32,7 +32,7 @@ class PlayerSeekBar extends StatefulWidget {
   final Duration? position;
   final Duration duration;
   final ValueChanged<Duration> onSeek;
-  final Color activeColor;
+  final Color? activeColor;
   final int? songId;
   final String? filePath;
   final String? semanticLabel;
@@ -57,7 +57,7 @@ class PlayerSeekBar extends StatefulWidget {
     this.position,
     required this.duration,
     required this.onSeek,
-    this.activeColor = Colors.white,
+    this.activeColor,
     this.songId,
     this.filePath,
     this.semanticLabel,
@@ -233,7 +233,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                   onSeek: widget.onSeek,
                   samples: samples,
                   enabled: !isBuffering,
-                  activeColor: widget.activeColor,
+                  activeColor: widget.activeColor ?? context.palette.accent,
                   height: widget.waveformHeight ?? 44.0,
                   semanticLabel: widget.semanticLabel,
                   loopPointA: widget.loopPointA,
@@ -339,7 +339,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
               end: AlignmentDirectional.centerEnd,
               colors: [
                 Color.alphaBlend(
-                  widget.activeColor.withValues(alpha: p.isDark ? 0.12 : 0.08),
+                  (widget.activeColor ?? p.accent).withValues(alpha: p.isDark ? 0.12 : 0.08),
                   p.surfaceContainerHigh.withValues(alpha: 0.72),
                 ),
                 p.surfaceContainer.withValues(alpha: 0.50),
@@ -347,7 +347,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
             ),
             borderRadius: AppRadii.r12All,
             border: Border.all(
-              color: widget.activeColor.withValues(alpha: 0.22),
+              color: (widget.activeColor ?? p.accent).withValues(alpha: 0.22),
               width: 0.8,
             ),
           ),
@@ -359,7 +359,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                   vertical: 2.0,
                 ),
                 decoration: BoxDecoration(
-                  color: widget.activeColor.withValues(alpha: 0.16),
+                  color: (widget.activeColor ?? p.accent).withValues(alpha: 0.16),
                   borderRadius: AppRadii.r6All,
                 ),
                 child: Row(
@@ -370,7 +370,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                           ? Icons.repeat_one_rounded
                           : Icons.skip_next_rounded,
                       size: 13,
-                      color: widget.activeColor,
+                      color: (widget.activeColor ?? p.accent),
                     ),
                     const SizedBox(width: 3),
                     Text(
@@ -378,7 +378,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                           ? context.l10n.repeatOne
                           : context.l10n.upNext,
                       style: TextStyle(
-                        color: widget.activeColor,
+                        color: (widget.activeColor ?? p.accent),
                         fontSize: AppFontSize.caption,
                         fontWeight: FontWeight.w800,
                         letterSpacing: AppTracking.overline,
@@ -519,7 +519,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                               semanticLabel: semanticLabel,
                               semanticFormatterCallback: (val) =>
                                   labelFor(Duration(milliseconds: val.round())),
-                              activeColor: widget.activeColor,
+                              activeColor: (widget.activeColor ?? p.accent),
                               inactiveColor: p.isDark
                                   ? (sliderStyle == PlayerSliderStyle.capsule
                                       ? p.textPrimary.withValues(alpha: 0.22)
@@ -627,7 +627,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                                     color: p.surfaceContainerHighest,
                                     borderRadius: AppRadii.r12All,
                                     border: Border.all(
-                                      color: widget.activeColor
+                                      color: (widget.activeColor ?? p.accent)
                                           .withValues(alpha: 0.45),
                                       width: 1.0,
                                     ),
@@ -670,7 +670,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                       duration: context.motionMs(120),
                       style: TextStyle(
                         color:
-                            isDragging ? widget.activeColor : p.textSecondary,
+                            isDragging ? (widget.activeColor ?? p.accent) : p.textSecondary,
                         fontSize: AppFontSize.label,
                         fontWeight:
                             isDragging ? FontWeight.w700 : FontWeight.w600,

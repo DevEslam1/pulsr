@@ -17,6 +17,7 @@ import '../../core/di/injection.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/theme/aura_theme.dart';
 import '../../core/utils/error_logger.dart';
+import '../../core/widgets/pulsr_back_button.dart';
 import '../../core/widgets/pulsr_empty_state.dart';
 import '../../core/widgets/pulsr_progress.dart';
 import '../settings/cubit/settings_cubit.dart';
@@ -344,6 +345,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: const PulsrBackButton(),
         title: Text(DiagnosticsStrings.screenTitle),
         actions: <Widget>[
           IconButton(
@@ -394,7 +396,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
         const SizedBox(height: AppSpacing.sm),
         _LogCard(lines: bundle.logLines),
         const SizedBox(height: AppSpacing.md),
-        if (_busy) const LinearProgressIndicator(minHeight: 2),
+        if (_busy) PulsrProgressBar.indeterminate(height: 2),
         _A11yButton(
           label: DiagnosticsStrings.exportAction,
           enabled: !_busy,

@@ -122,7 +122,7 @@ class _YtmArtistDetailScreenState extends State<YtmArtistDetailScreen> {
     final art = _artist?.artworkUrl ?? widget.initialArtworkUrl;
 
     return Scaffold(
-      backgroundColor: p.surface,
+      backgroundColor: p.bg,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(

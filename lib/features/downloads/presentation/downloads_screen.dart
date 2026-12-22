@@ -11,6 +11,7 @@ import '../../../../core/widgets/pulsr_empty_state.dart';
 import '../../../../core/widgets/pulsr_back_button.dart';
 import '../../../../core/widgets/pulsr_dialog.dart';
 import '../../../../core/widgets/pulsr_page_pop_scope.dart';
+import '../../../../core/widgets/pulsr_progress.dart';
 import '../../../../core/widgets/pulsr_toast.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../../data/db/app_database.dart';
@@ -439,15 +440,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                                       ),
                                       child: Row(
                                         children: [
-                                          SizedBox(
-                                            width: 14,
-                                            height: 14,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              valueColor:
-                                                  AlwaysStoppedAnimation<Color>(
-                                                      p.accent),
-                                            ),
+                                          PulsrProgressBar.circular(
+                                            size: 14,
+                                            strokeWidth: 2,
+                                            color: p.accent,
                                           ),
                                           const SizedBox(width: AppSpacing.xs),
                                           Expanded(
@@ -623,15 +619,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                                     ),
                                     child: Row(
                                       children: [
-                                        SizedBox(
-                                          width: 14,
-                                          height: 14,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            valueColor:
-                                                AlwaysStoppedAnimation<Color>(
-                                                    p.accent),
-                                          ),
+                                        PulsrProgressBar.circular(
+                                          size: 14,
+                                          strokeWidth: 2,
+                                          color: p.accent,
                                         ),
                                         const SizedBox(width: AppSpacing.xs),
                                         Expanded(

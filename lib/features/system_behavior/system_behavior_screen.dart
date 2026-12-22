@@ -19,6 +19,7 @@ import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/theme/aura_theme.dart';
 import '../../core/utils/platform_capabilities.dart';
+import '../../core/widgets/pulsr_back_button.dart';
 import '../../core/widgets/pulsr_switch.dart';
 import '../settings/presentation/widgets/settings_slider_row.dart';
 import 'system_behavior_settings.dart';
@@ -49,7 +50,10 @@ class _SystemBehaviorScreenState extends State<SystemBehaviorScreen> {
   Widget build(BuildContext context) {
     final bool android = PlatformCapabilities.isAndroid;
     return Scaffold(
-      appBar: AppBar(title: Text(SystemBehaviorStrings.screenTitle)),
+      appBar: AppBar(
+        leading: const PulsrBackButton(),
+        title: Text(SystemBehaviorStrings.screenTitle),
+      ),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: widget.settings,

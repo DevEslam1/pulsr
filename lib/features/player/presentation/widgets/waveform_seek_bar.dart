@@ -29,7 +29,7 @@ class WaveformSeekBar extends StatefulWidget {
   final Duration duration;
   final ValueChanged<Duration> onSeek;
   final List<double> samples;
-  final Color activeColor;
+  final Color? activeColor;
   final Color? inactiveColor;
   final double height;
   final List<Duration>? chapterMarkers;
@@ -49,7 +49,7 @@ class WaveformSeekBar extends StatefulWidget {
     required this.duration,
     required this.onSeek,
     required this.samples,
-    this.activeColor = Colors.white,
+    this.activeColor,
     this.inactiveColor,
     this.height = 44.0,
     this.chapterMarkers,
@@ -179,6 +179,7 @@ class _WaveformSeekBarState extends State<WaveformSeekBar> {
     final int totalCount = widget.samples.length;
     final window = _visibleWindow(totalCount);
     final p = context.palette;
+    final Color effectiveActiveColor = widget.activeColor ?? p.accent;
     final Color inactiveColor = widget.inactiveColor ??
         (p.isDark
             ? (p.isHighContrast
@@ -419,7 +420,7 @@ class _WaveformSeekBarState extends State<WaveformSeekBar> {
                                     painter: _WaveformPainter(
                                       samples: widget.samples,
                                       progress: progressPercent,
-                                      activeColor: widget.activeColor,
+                                      activeColor: effectiveActiveColor,
                                       inactiveColor: inactiveColor,
                                       chapterMarkers: widget.chapterMarkers,
                                       duration: widget.duration,

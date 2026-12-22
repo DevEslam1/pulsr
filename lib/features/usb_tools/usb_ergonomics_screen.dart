@@ -18,6 +18,7 @@ import '../../core/constants/app_radii.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/theme/aura_theme.dart';
+import '../../core/widgets/pulsr_back_button.dart';
 import '../../core/widgets/pulsr_empty_state.dart';
 import '../../core/widgets/pulsr_progress.dart';
 import 'usb_ergonomics_service.dart';
@@ -190,6 +191,7 @@ class _UsbErgonomicsScreenState extends State<UsbErgonomicsScreen> {
     final state = _service.state;
     return Scaffold(
       appBar: AppBar(
+        leading: const PulsrBackButton(),
         title: Text(UsbErgonomicsStrings.screenTitle),
         actions: <Widget>[
           _SemIconButton(

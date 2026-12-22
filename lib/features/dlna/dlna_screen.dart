@@ -15,6 +15,7 @@ import '../../core/theme/aura_theme.dart';
 import '../../core/utils/error_logger.dart';
 import '../../core/utils/l10n_extensions.dart';
 import '../../core/utils/safe_file_path.dart';
+import '../../core/widgets/pulsr_back_button.dart';
 import '../../core/widgets/pulsr_progress.dart';
 import '../../data/audio/audio_handler.dart';
 import 'dlna_renderer_service.dart';
@@ -231,6 +232,7 @@ class _DlnaScreenState extends State<DlnaScreen> {
     return Scaffold(
       backgroundColor: palette.bg,
       appBar: AppBar(
+        leading: const PulsrBackButton(),
         backgroundColor: palette.bg,
         title: Text(
           DlnaStrings.title,

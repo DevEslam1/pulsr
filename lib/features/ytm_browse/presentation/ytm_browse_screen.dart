@@ -80,7 +80,7 @@ class _YtmBrowseView extends StatelessWidget {
 
         return PulsrPagePopScope(
           child: Scaffold(
-            backgroundColor: p.surface,
+            backgroundColor: p.bg,
             appBar: AppBar(
               backgroundColor: p.surface,
               surfaceTintColor: Colors.transparent,
@@ -764,7 +764,7 @@ class _BrowseTrackCard extends StatelessWidget {
             BoxShadow(
               color: isActive
                   ? p.accent.withValues(alpha: p.isDark ? 0.22 : 0.12)
-                  : Colors.black.withValues(alpha: p.isDark ? 0.22 : 0.05),
+                  : AppColors.scrimAt(p.isDark ? 0.22 : 0.05),
               blurRadius: isActive ? 14 : 10,
               offset: const Offset(0, 3),
             ),
@@ -905,13 +905,7 @@ class _BrowseTrackCard extends StatelessWidget {
                               : (isActive
                                   ? Icons.graphic_eq_rounded
                                   : Icons.play_arrow_rounded),
-                          color: isActive
-                              ? (ThemeData.estimateBrightnessForColor(
-                                          p.accent) ==
-                                      Brightness.dark
-                                  ? Colors.white
-                                  : Colors.black)
-                              : Colors.white,
+                          color: isActive ? p.onAccent : Colors.white,
                           size: 18,
                         ),
                       ),

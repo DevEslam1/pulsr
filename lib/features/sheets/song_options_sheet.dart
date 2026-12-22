@@ -652,9 +652,7 @@ class _SongOptionsSheetState extends State<SongOptionsSheet> {
                       border: Border.all(
                         color: isActive
                             ? p.favorite.withValues(alpha: 0.45)
-                            : (p.isDark
-                                ? Colors.white.withValues(alpha: 0.08)
-                                : p.hairline),
+                            : p.hairline,
                         width: 1,
                       ),
                     ),

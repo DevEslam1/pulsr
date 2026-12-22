@@ -264,7 +264,9 @@ class _UsbRateSwitchDialogState extends State<UsbRateSwitchDialog> {
                         onPressed: _confirm,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.dacGold,
-                          foregroundColor: Colors.black,
+                          foregroundColor: p.isHighContrast
+                              ? p.onAccent
+                              : AppColors.inkSlate,
                           padding: const EdgeInsets.symmetric(
                               vertical: AppSpacing.sm),
                           elevation: 0,

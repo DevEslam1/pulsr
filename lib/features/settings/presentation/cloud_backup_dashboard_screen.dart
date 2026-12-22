@@ -134,7 +134,7 @@ class CloudBackupDashboardScreenState
 
     return PulsrPagePopScope(
       child: Scaffold(
-        backgroundColor: p.surface,
+        backgroundColor: p.bg,
         appBar: AppBar(
           backgroundColor: p.surface,
           elevation: 0,

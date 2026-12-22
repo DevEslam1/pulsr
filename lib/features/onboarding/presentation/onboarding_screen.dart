@@ -25,6 +25,7 @@ import '../../../core/utils/error_logger.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/pulsr_haptics.dart';
 import '../../../core/widgets/gestures_sheet.dart';
+import '../../../core/widgets/pulsr_back_button.dart';
 import '../../../core/widgets/pulsr_dialog.dart';
 import '../../../core/widgets/pulsr_pressable.dart';
 import '../../../core/widgets/pulsr_progress.dart';
@@ -694,23 +695,19 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                             child: Row(
                               children: [
                                 if (_currentPage > 0) ...[
-                                  SizedBox(
-                                    width: AppSpacing.minTouchTarget,
-                                    height: AppSpacing.minTouchTarget,
-                                    child: IconButton.outlined(
-                                      tooltip: context.l10n.previous,
-                                      style: IconButton.styleFrom(
-                                        foregroundColor: p.textPrimary,
-                                        side: BorderSide(color: p.hairline),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: AppRadii.r16All,
+                                  DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      border: Border.all(color: p.hairline),
+                                      borderRadius: AppRadii.r16All,
+                                    ),
+                                    child: IgnorePointer(
+                                      ignoring: _isLoading,
+                                      child: Opacity(
+                                        opacity: _isLoading ? 0.38 : 1.0,
+                                        child: PulsrBackButton(
+                                          onPressed: _previousPage,
+                                          size: 20,
                                         ),
-                                      ),
-                                      onPressed:
-                                          _isLoading ? null : _previousPage,
-                                      icon: Icon(
-                                        Icons.adaptive.arrow_back_rounded,
-                                        size: 20,
                                       ),
                                     ),
                                   ),

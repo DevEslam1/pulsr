@@ -35,8 +35,7 @@ class PlayerPlayHandle extends StatelessWidget {
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: (p.isDark ? Colors.white : Colors.black)
-                  .withValues(alpha: 0.24),
+              color: p.textTertiary.withValues(alpha: 0.24),
               borderRadius: AppRadii.r2All,
             ),
           ),

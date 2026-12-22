@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/aura_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/pulsr_back_button.dart';
 import 'party_sheet.dart';
 
 /// Full-screen home for Pulsr Party.
@@ -28,6 +29,7 @@ class PartyScreen extends StatelessWidget {
       // The body carries its own title row; the app bar exists for the back
       // affordance and desktop Escape handling.
       appBar: AppBar(
+        leading: const PulsrBackButton(),
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,

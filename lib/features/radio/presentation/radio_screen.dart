@@ -14,6 +14,7 @@ import '../../../core/widgets/pulsr_page_pop_scope.dart';
 import '../../../core/widgets/pulsr_bottom_sheet.dart';
 import '../../../core/widgets/pulsr_dialog.dart';
 import '../../../core/widgets/pulsr_empty_state.dart';
+import '../../../core/widgets/pulsr_progress.dart';
 import '../../../core/widgets/pulsr_toast.dart';
 import '../../../domain/models/radio_station.dart';
 import '../../player/cubit/player_cubit.dart';
@@ -718,13 +719,10 @@ class _RadioScreenState extends State<RadioScreen> {
                             ? context.l10n.pause
                             : context.l10n.radioPlay,
                     icon: isBuffering
-                        ? SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              color: p.accent,
-                            ),
+                        ? PulsrProgressBar.circular(
+                            size: 22,
+                            strokeWidth: 2.2,
+                            color: p.accent,
                           )
                         : Icon(
                             hasError
@@ -1103,7 +1101,10 @@ class _RadioScreenState extends State<RadioScreen> {
                       child: Semantics(
                         liveRegion: true,
                         label: context.l10n.pageLoadingProgress,
-                        child: const CircularProgressIndicator(),
+                        child: PulsrProgressBar.circular(
+                          size: 36,
+                          strokeWidth: 3.0,
+                        ),
                       ),
                     );
                   }

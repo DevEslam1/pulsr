@@ -125,7 +125,7 @@ class _YtmAlbumDetailScreenState extends State<YtmAlbumDetailScreen> {
     final art = _album?.artworkUrl ?? widget.initialArtworkUrl;
 
     return Scaffold(
-      backgroundColor: p.surface,
+      backgroundColor: p.bg,
       appBar: AppBar(
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,

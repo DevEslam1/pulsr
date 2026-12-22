@@ -12,6 +12,7 @@ import '../../core/utils/l10n_extensions.dart';
 import '../../core/widgets/pulsr_back_button.dart';
 import '../../core/widgets/pulsr_bottom_sheet.dart';
 import '../../core/widgets/pulsr_dialog.dart';
+import '../../core/widgets/pulsr_progress.dart';
 import '../../data/db/app_database.dart';
 import '../../data/scanner/media_scanner_service.dart';
 import 'artwork_picker.dart';
@@ -294,7 +295,7 @@ class _TagEditorViewState extends State<_TagEditorView> {
                   backgroundColor: p.error,
                   action: SnackBarAction(
                     label: context.l10n.retry,
-                    textColor: Colors.white,
+                    textColor: p.onError,
                     onPressed: () {
                       if (!mounted) return;
                       context.read<TagEditorCubit>().saveTags();
@@ -377,7 +378,7 @@ class _TagEditorViewState extends State<_TagEditorView> {
               onExit: () => _confirmExit(context, cubit),
             ),
             body: isLoading
-                ? Center(child: CircularProgressIndicator(color: p.accent))
+                ? Center(child: PulsrProgressBar.circular(color: p.accent))
                 : _TagEditorBody(
                     state: state,
                     cubit: cubit,

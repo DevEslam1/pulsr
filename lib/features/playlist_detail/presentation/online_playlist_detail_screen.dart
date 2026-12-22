@@ -1427,7 +1427,7 @@ class _OnlinePlaylistDetailScreenState
 
     return PulsrPagePopScope(
       child: Scaffold(
-        backgroundColor: p.surface,
+        backgroundColor: p.bg,
         appBar: AppBar(
           leading: _isReordering
               ? IconButton(

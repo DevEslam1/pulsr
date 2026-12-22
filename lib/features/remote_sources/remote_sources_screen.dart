@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/errors/app_error_base.dart';
 import '../../core/theme/aura_theme.dart';
 import '../../core/utils/error_logger.dart';
+import '../../core/widgets/pulsr_back_button.dart';
 import '../../core/widgets/pulsr_bottom_sheet.dart';
 import '../../core/widgets/pulsr_dialog.dart';
 import '../../core/widgets/pulsr_progress.dart';
@@ -424,6 +425,7 @@ class _RemoteSourcesScreenState extends State<RemoteSourcesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: const PulsrBackButton(),
         title: Text(RemoteSourcesStrings.title),
         actions: [
           IconButton(
