@@ -84,11 +84,67 @@ void buildSectionsFromNums(const std::vector<double>& nums,
         out.push_back(s);
     }
 }
+
+// Exact bilinear s-plane frequency re-warping of a normalized biquad section
+// (a0 = 1) from refRate to targetRate via the Constantinides first-order
+// allpass substitution:
+//   s = 2*Fs_ref*(z - 1)/(z + 1) = 2*Fs_new*(w - 1)/(w + 1)
+//   z^-1 = (alpha + w^-1) / (1 + alpha * w^-1),  alpha = (k - 1) / (k + 1),
+//   where k = Fs_ref / Fs_new.
+// Preserves DC gain, Nyquist gain, stability, and exact analog prototype shape
+// at any target sample rate.
+ViperDdc::Section warpSectionBilinear(const ViperDdc::Section& src,
+                                      double refRate,
+                                      double targetRate) {
+    if (std::abs(targetRate - refRate) <= 1.0) {
+        return src;
+    }
+
+    const double k = refRate / targetRate;
+    const double alpha = (k - 1.0) / (k + 1.0);
+    const double alpha2 = alpha * alpha;
+    const double onePlusAlpha2 = 1.0 + alpha2;
+    const double twoAlpha = 2.0 * alpha;
+
+    const double b0 = src.b0;
+    const double b1 = src.b1;
+    const double b2 = src.b2;
+    const double a1 = src.a1;
+    const double a2 = src.a2;
+
+    const double B0 = b0 + b1 * alpha + b2 * alpha2;
+    const double B1 = twoAlpha * (b0 + b2) + b1 * onePlusAlpha2;
+    const double B2 = b0 * alpha2 + b1 * alpha + b2;
+
+    const double A0 = 1.0 + a1 * alpha + a2 * alpha2;
+    const double A1 = twoAlpha * (1.0 + a2) + a1 * onePlusAlpha2;
+    const double A2 = alpha2 + a1 * alpha + a2;
+
+    ViperDdc::Section out;
+    if (!std::isfinite(A0) || std::abs(A0) <= 1e-18) {
+        return out; // Identity passthrough fallback
+    }
+
+    const double invA0 = 1.0 / A0;
+    out.b0 = B0 * invA0;
+    out.b1 = B1 * invA0;
+    out.b2 = B2 * invA0;
+    out.a1 = A1 * invA0;
+    out.a2 = A2 * invA0;
+
+    if (!std::isfinite(out.b0) || !std::isfinite(out.b1) || !std::isfinite(out.b2) ||
+        !std::isfinite(out.a1) || !std::isfinite(out.a2) ||
+        std::abs(out.a2) >= 1.0 || std::abs(out.a1) >= 1.0 + out.a2) {
+        return ViperDdc::Section{}; // Identity passthrough fallback
+    }
+    return out;
+}
 } // namespace
 
 ViperDdc::ViperDdc() {
     sections441_.reserve(MAX_SECTIONS);
     sections480_.reserve(MAX_SECTIONS);
+    warpedSections_.reserve(MAX_SECTIONS);
     activeSections_.reserve(MAX_SECTIONS);
     crossfadeSections_.reserve(MAX_SECTIONS);
     setSampleRate(48000.0);
@@ -217,18 +273,38 @@ bool ViperDdc::loadVdcString(const std::string& vdcContent) {
 }
 
 void ViperDdc::updateActiveSections() {
-    // If the sample rate is closer to 44.1k (or multiple like 88.2k, 176.4k), use sections441_
-    // Otherwise use sections480_ (48k, 96k, 192k)
+    // If the sample rate is closer to 44.1k (or multiple like 88.2k, 176.4k, 352.8k), use sections441_
+    // Otherwise use sections480_ (48k, 96k, 192k, 384k).
+    // When sampleRate_ differs from refRate (44100 or 48000) by > 1 Hz, apply exact
+    // bilinear s-plane frequency re-warping so center frequencies stay accurate at hi-res rates.
     long sr = static_cast<long>(sampleRate_);
     bool is441Family = (sr % 44100 == 0) || (std::abs(sampleRate_ - 44100.0) < std::abs(sampleRate_ - 48000.0));
 
-    const std::vector<Section>* target = nullptr;
+    const std::vector<Section>* rawTarget = nullptr;
+    double refRate = 48000.0;
     if (is441Family && !sections441_.empty()) {
-        target = &sections441_;
+        rawTarget = &sections441_;
+        refRate = 44100.0;
     } else if (!sections480_.empty()) {
-        target = &sections480_;
+        rawTarget = &sections480_;
+        refRate = 48000.0;
     } else if (!sections441_.empty()) {
-        target = &sections441_;
+        rawTarget = &sections441_;
+        refRate = 44100.0;
+    }
+
+    const std::vector<Section>* target = nullptr;
+    if (rawTarget) {
+        if (std::abs(sampleRate_ - refRate) > 1.0) {
+            warpedSections_.clear();
+            const size_t n = std::min(rawTarget->size(), static_cast<size_t>(MAX_SECTIONS));
+            for (size_t s = 0; s < n; ++s) {
+                warpedSections_.push_back(warpSectionBilinear((*rawTarget)[s], refRate, sampleRate_));
+            }
+            target = &warpedSections_;
+        } else {
+            target = rawTarget;
+        }
     }
 
     if (target && !activeSections_.empty() && target->size() == activeSections_.size()) {

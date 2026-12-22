@@ -94,6 +94,7 @@ void MultibandCompressor::updateCoefficients() {
         attackCoeff_[b] = std::exp(-1.0 / (attSec * sampleRate_));
         releaseCoeff_[b] = std::exp(-1.0 / (relSec * sampleRate_));
     }
+    rmsCoeff_ = std::exp(-1.0 / (0.010 * sampleRate_)); // 10 ms RMS integration window
     // Makeup gain follows user changes and fades out when a band/stage is
     // disabled; a fixed 20 ms ramp avoids both parameter zipper noise and the
     // level jump caused by dropping makeup instantly on bypass.
@@ -117,6 +118,7 @@ void MultibandCompressor::reset() {
     allpassOddHighPath_.reset();
     smoothedEnabledMix_ = enabled_ ? 1.0f : 0.0f;
     for (int b = 0; b < NUM_BANDS; ++b) {
+        rmsEnergy_[b] = 0.0;
         envelope_[b] = 0.0;          // linear amplitude envelope, starts at silence
         smoothedGainDb_[b] = 0.0;
         smoothedMakeupDb_[b] = 0.0;
@@ -142,15 +144,15 @@ double MultibandCompressor::computeBandGain(int band, double envDb) {
 
     const double T = bp.thresholdDb;
     const double R = bp.ratio;
-    const double W = std::max(bp.kneeDb, 0.0);
+    const double W = (bp.kneeDb > 0.001) ? bp.kneeDb : kDefaultSoftKneeDb;
 
     double targetGainDb = 0.0;
-    if (W > 0.001 && envDb > (T - W * 0.5) && envDb < (T + W * 0.5)) {
-        // Soft knee region
+    if (envDb > (T - W * 0.5) && envDb < (T + W * 0.5)) {
+        // Smooth quadratic soft-knee region (C1 continuous at both boundaries)
         const double delta = envDb - T + W * 0.5;
         targetGainDb = (1.0 / R - 1.0) * (delta * delta) / (2.0 * W);
     } else if (envDb >= (T + W * 0.5)) {
-        // Fully above threshold
+        // Fully above knee
         targetGainDb = (T + (envDb - T) / R) - envDb;
     } else {
         targetGainDb = 0.0;
@@ -267,15 +269,24 @@ void MultibandCompressor::processInterleaved(float* buffer, int frames, int chan
             }
         }
 
-        // 2. Process dynamic compression per band (linked across active channels)
+        // 2. Process dynamic compression per band (stereo-linked peak/RMS hybrid detector)
+        const double invChannels = 1.0 / static_cast<double>(activeChannels);
         for (int b = 0; b < NUM_BANDS; ++b) {
             for (int i = 0; i < chunkFrames; ++i) {
                 double peak = 0.0;
+                double sumSq = 0.0;
                 for (int ch = 0; ch < activeChannels; ++ch) {
-                    const double mag = std::abs(static_cast<double>(bandBuffer_[b][ch][i]));
+                    const double sample = static_cast<double>(bandBuffer_[b][ch][i]);
+                    const double mag = std::abs(sample);
                     if (mag > peak) peak = mag;
+                    sumSq += sample * sample;
                 }
-                const double envDb = (peak > 1e-6) ? (20.0 * std::log10(peak)) : -120.0;
+                const double meanSq = sumSq * invChannels;
+                rmsEnergy_[b] = rmsCoeff_ * rmsEnergy_[b] + (1.0 - rmsCoeff_) * meanSq;
+                if (rmsEnergy_[b] < 1e-24) rmsEnergy_[b] = 0.0;
+                const double rms = std::sqrt(rmsEnergy_[b]);
+                const double detector = 0.35 * peak + 0.65 * rms;
+                const double envDb = (detector > 1e-6) ? (20.0 * std::log10(detector)) : -120.0;
                 const double targetGainDb = computeBandGain(b, envDb);
 
                 const double coeff = (targetGainDb < smoothedGainDb_[b]) ? attackCoeff_[b] : releaseCoeff_[b];

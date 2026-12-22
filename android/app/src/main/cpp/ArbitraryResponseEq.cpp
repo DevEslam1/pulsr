@@ -86,7 +86,7 @@ ArbitraryResponseEq::ArbitraryResponseEq() {
     firFilter_[0] = 1.0f; // Passthrough impulse
     oldFirFilter_.assign(FIR_TAPS, 0.0f);
     oldFirFilter_[0] = 1.0f;
-    spectrumScratch_.assign(FFT_SIZE, FftUtil::Complex(0.0f, 0.0f));
+    spectrumScratch_.assign(SYNTH_FFT_SIZE, FftUtil::Complex(0.0f, 0.0f));
     tailSpec_.assign(static_cast<size_t>(TAIL_PARTS) * PART_BINS, FftUtil::Complex(0.0f, 0.0f));
     oldTailSpec_.assign(static_cast<size_t>(TAIL_PARTS) * PART_BINS, FftUtil::Complex(0.0f, 0.0f));
     fdlL_.assign(static_cast<size_t>(TAIL_PARTS) * PART_BINS, FftUtil::Complex(0.0f, 0.0f));
@@ -277,13 +277,13 @@ std::vector<float> ArbitraryResponseEq::synthesizeFirKernel(
         return filter;
     }
 
-    std::vector<FftUtil::Complex> spectrum(FFT_SIZE);
-    const int half = FFT_SIZE / 2;
+    std::vector<FftUtil::Complex> spectrum(SYNTH_FFT_SIZE);
+    const int half = SYNTH_FFT_SIZE / 2;
 
     if (linearPhase) {
         const double delay = static_cast<double>(FIR_TAPS - 1) * 0.5;
         for (int k = 0; k <= half; ++k) {
-            double f = static_cast<double>(k) * sampleRate / static_cast<double>(FFT_SIZE);
+            double f = static_cast<double>(k) * sampleRate / static_cast<double>(SYNTH_FFT_SIZE);
             double gainDb = clampGainDb(interpolateGain(nodes, f));
             float mag = static_cast<float>(std::pow(10.0, gainDb / 20.0));
             if (!std::isfinite(mag)) mag = 1.0f;
@@ -291,13 +291,13 @@ std::vector<float> ArbitraryResponseEq::synthesizeFirKernel(
             if (k == half) {
                 spectrum[k] = FftUtil::Complex(mag, 0.0f);
             } else {
-                double phase = 2.0 * M_PI * static_cast<double>(k) * delay / static_cast<double>(FFT_SIZE);
+                double phase = 2.0 * M_PI * static_cast<double>(k) * delay / static_cast<double>(SYNTH_FFT_SIZE);
                 spectrum[k] = FftUtil::Complex(
                     mag * static_cast<float>(std::cos(phase)),
                     mag * static_cast<float>(std::sin(phase))
                 );
                 if (k > 0) {
-                    spectrum[FFT_SIZE - k] = std::conj(spectrum[k]);
+                    spectrum[SYNTH_FFT_SIZE - k] = std::conj(spectrum[k]);
                 }
             }
         }
@@ -311,14 +311,14 @@ std::vector<float> ArbitraryResponseEq::synthesizeFirKernel(
         }
     } else {
         for (int k = 0; k <= half; ++k) {
-            double f = static_cast<double>(k) * sampleRate / static_cast<double>(FFT_SIZE);
+            double f = static_cast<double>(k) * sampleRate / static_cast<double>(SYNTH_FFT_SIZE);
             double gainDb = clampGainDb(interpolateGain(nodes, f));
             double mag = std::pow(10.0, gainDb / 20.0);
             if (!std::isfinite(mag) || mag < 1e-9) mag = 1e-9;
             float logMag = static_cast<float>(std::log(mag));
             spectrum[k] = FftUtil::Complex(logMag, 0.0f);
             if (k > 0 && k < half) {
-                spectrum[FFT_SIZE - k] = FftUtil::Complex(logMag, 0.0f);
+                spectrum[SYNTH_FFT_SIZE - k] = FftUtil::Complex(logMag, 0.0f);
             }
         }
 
@@ -329,18 +329,19 @@ std::vector<float> ArbitraryResponseEq::synthesizeFirKernel(
             spectrum[n] = FftUtil::Complex(spectrum[n].real() * 2.0f, 0.0f);
         }
         spectrum[half] = FftUtil::Complex(spectrum[half].real(), 0.0f);
-        for (int n = half + 1; n < FFT_SIZE; ++n) {
+        for (int n = half + 1; n < SYNTH_FFT_SIZE; ++n) {
             spectrum[n] = FftUtil::Complex(0.0f, 0.0f);
         }
 
         FftUtil::fft(spectrum, false);
 
-        for (int k = 0; k < FFT_SIZE; ++k) {
+        for (int k = 0; k < SYNTH_FFT_SIZE; ++k) {
             float re = spectrum[k].real();
             float im = spectrum[k].imag();
             if (re > 80.0f) re = 80.0f;
             if (re < -80.0f) re = -80.0f;
             float mag = std::exp(re);
+            if (!std::isfinite(mag)) mag = 1.0f;
             spectrum[k] = FftUtil::Complex(mag * std::cos(im), mag * std::sin(im));
         }
 
@@ -388,11 +389,11 @@ void ArbitraryResponseEq::synthesizeLinearPhaseFir() {
     // first FIR_TAPS samples form a complete symmetric kernel (h[m]==h[N-1-m]),
     // giving exact linear phase at the cost of an FIR_TAPS/2 group delay.
     const double delay = static_cast<double>(FIR_TAPS - 1) * 0.5;
-    const int half = FFT_SIZE / 2;
+    const int half = SYNTH_FFT_SIZE / 2;
 
     FftUtil::Complex* spectrum = spectrumScratch_.data();
     for (int k = 0; k <= half; ++k) {
-        double f = static_cast<double>(k) * sampleRate_ / static_cast<double>(FFT_SIZE);
+        double f = static_cast<double>(k) * sampleRate_ / static_cast<double>(SYNTH_FFT_SIZE);
         double gainDb = clampGainDb(interpolateGain(nodes_, f));
         float mag = static_cast<float>(std::pow(10.0, gainDb / 20.0));
         if (!std::isfinite(mag)) mag = 1.0f;
@@ -403,13 +404,13 @@ void ArbitraryResponseEq::synthesizeLinearPhaseFir() {
         } else {
             // FftUtil's inverse transform computes h[n] = (1/N) Σ X[k] e^{-j2πkn/N},
             // so a POSITIVE phase term e^{+j2πkd/N} places the impulse at n = d.
-            double phase = 2.0 * M_PI * static_cast<double>(k) * delay / static_cast<double>(FFT_SIZE);
+            double phase = 2.0 * M_PI * static_cast<double>(k) * delay / static_cast<double>(SYNTH_FFT_SIZE);
             spectrum[k] = FftUtil::Complex(
                 mag * static_cast<float>(std::cos(phase)),
                 mag * static_cast<float>(std::sin(phase))
             );
             if (k > 0) {
-                spectrum[FFT_SIZE - k] = std::conj(spectrum[k]);
+                spectrum[SYNTH_FFT_SIZE - k] = std::conj(spectrum[k]);
             }
         }
     }
@@ -435,12 +436,12 @@ void ArbitraryResponseEq::synthesizeMinPhaseFir() {
     //   6. IFFT  -> causal, front-loaded impulse response; keep the first FIR_TAPS
     // This matches |H| exactly (|H_min| == |H|) but removes the linear-phase
     // pre-ringing and the FIR_TAPS/2 latency of the symmetric kernel.
-    const int half = FFT_SIZE / 2;
+    const int half = SYNTH_FFT_SIZE / 2;
     FftUtil::Complex* spectrum = spectrumScratch_.data();
 
-    // Step 1: even-symmetric log-magnitude across all FFT_SIZE bins.
+    // Step 1: even-symmetric log-magnitude across all SYNTH_FFT_SIZE bins.
     for (int k = 0; k <= half; ++k) {
-        double f = static_cast<double>(k) * sampleRate_ / static_cast<double>(FFT_SIZE);
+        double f = static_cast<double>(k) * sampleRate_ / static_cast<double>(SYNTH_FFT_SIZE);
         double gainDb = clampGainDb(interpolateGain(nodes_, f));
         double mag = std::pow(10.0, gainDb / 20.0);
         // Gains are clamped to ±30 dB so mag never approaches 0, but floor it
@@ -449,7 +450,7 @@ void ArbitraryResponseEq::synthesizeMinPhaseFir() {
         float logMag = static_cast<float>(std::log(mag));
         spectrum[k] = FftUtil::Complex(logMag, 0.0f);
         if (k > 0 && k < half) {
-            spectrum[FFT_SIZE - k] = FftUtil::Complex(logMag, 0.0f);
+            spectrum[SYNTH_FFT_SIZE - k] = FftUtil::Complex(logMag, 0.0f);
         }
     }
 
@@ -463,7 +464,7 @@ void ArbitraryResponseEq::synthesizeMinPhaseFir() {
         spectrum[n] = FftUtil::Complex(spectrum[n].real() * 2.0f, 0.0f);
     }
     spectrum[half] = FftUtil::Complex(spectrum[half].real(), 0.0f);
-    for (int n = half + 1; n < FFT_SIZE; ++n) {
+    for (int n = half + 1; n < SYNTH_FFT_SIZE; ++n) {
         spectrum[n] = FftUtil::Complex(0.0f, 0.0f);
     }
 
@@ -472,7 +473,7 @@ void ArbitraryResponseEq::synthesizeMinPhaseFir() {
 
     // Step 5: exponentiate. Re stays log|H| so exp(Re) restores the magnitude;
     // Im carries the minimum phase. Hermitian symmetry is preserved by exp().
-    for (int k = 0; k < FFT_SIZE; ++k) {
+    for (int k = 0; k < SYNTH_FFT_SIZE; ++k) {
         float re = spectrum[k].real();
         float im = spectrum[k].imag();
         if (re > 80.0f) re = 80.0f;

@@ -25,28 +25,67 @@ void DsdDecoder::generateFilters() {
     // Stage 2 FIR cutoff/transition band is identical for every DSD rate.
     const double stage1Rate =
         (44100.0 * static_cast<double>(dsdRate_)) / static_cast<double>(cicDecimFactor_);
-    // Anti-aliasing cutoff at 0.42 * targetRate_ relative to stage1Rate, clamped up to 0.48 (Nyquist headroom)
-    const double cutoff = std::clamp((0.42 * static_cast<double>(targetRate_)) / stage1Rate, 0.01, 0.48);
+    // Scarlet Book SACD ultrasonic filter: cap Stage-2 cutoff at <= 50 kHz for
+    // high-rate PCM (>= 176.4 kHz) so DSD sigma-delta noise above 50 kHz is
+    // strongly attenuated; keep 0.42 * targetRate_ for lower PCM rates.
+    double cutoffHz = 0.42 * static_cast<double>(targetRate_);
+    if (targetRate_ >= 176400) {
+        cutoffHz = std::min(cutoffHz, 50000.0);
+    }
+    const double cutoff = std::clamp(cutoffHz / stage1Rate, 0.01, 0.48);
 
-    double sum = 0.0;
-    for (int i = 0; i < DECIMATION_TAPS; ++i) {
-        int n = i - DECIMATION_HALF;
-        double val = 0.0;
-        if (n == 0) {
-            val = 2.0 * cutoff;
-        } else {
-            val = std::sin(2.0 * M_PI * cutoff * n) / (M_PI * n);
+    // Frequency-sampled linear-phase design with inverse-CIC sinc^3 droop
+    // compensation across the passband [0, cutoff], followed by a 4-term
+    // Blackman-Harris window (> 92 dB stopband attenuation).
+    constexpr int kGridHalf = 2048;
+    constexpr int kCicOrder = 3;
+    const double R = static_cast<double>(cicDecimFactor_);
+    std::vector<double> targetMag(kGridHalf + 1, 0.0);
+    int maxPassBin = 0;
+    for (int k = 0; k <= kGridHalf; ++k) {
+        const double f = 0.5 * static_cast<double>(k) / static_cast<double>(kGridHalf);
+        if (f <= cutoff) {
+            double cicMag = 1.0;
+            if (f > 1e-12) {
+                const double num = std::sin(M_PI * f);
+                const double den = R * std::sin(M_PI * f / R);
+                if (std::abs(den) > 1e-15) {
+                    const double ratio = std::abs(num / den);
+                    cicMag = std::pow(ratio, static_cast<double>(kCicOrder));
+                }
+            }
+            targetMag[k] = 1.0 / std::max(cicMag, 0.25);
+            maxPassBin = k;
         }
+    }
+
+    // Symmetric cosine-sum IDFT (computed on half-kernel, mirrored for exact linear phase)
+    double sum = 0.0;
+    for (int i = 0; i <= DECIMATION_HALF; ++i) {
+        const int n = i - DECIMATION_HALF;
+        double acc = 0.5 * targetMag[0];
+        for (int k = 1; k <= maxPassBin && k < kGridHalf; ++k) {
+            acc += targetMag[k] * std::cos(M_PI * static_cast<double>(k * n) / static_cast<double>(kGridHalf));
+        }
+        if (maxPassBin == kGridHalf) {
+            acc += 0.5 * targetMag[kGridHalf] * ((n & 1) ? -1.0 : 1.0);
+        }
+        const double hIdeal = acc / static_cast<double>(kGridHalf);
 
         // 4-term Blackman-Harris window for > 92 dB stopband attenuation
-        double w = 2.0 * M_PI * i / (DECIMATION_TAPS - 1);
-        double win = 0.35875 - 0.48829 * std::cos(w) + 0.14128 * std::cos(2.0 * w) - 0.01168 * std::cos(3.0 * w);
-        decimationCoeffs_[i] = static_cast<float>(val * win);
+        const double w = 2.0 * M_PI * static_cast<double>(i) / static_cast<double>(DECIMATION_TAPS - 1);
+        const double win = 0.35875 - 0.48829 * std::cos(w) + 0.14128 * std::cos(2.0 * w) - 0.01168 * std::cos(3.0 * w);
+        const float coeff = static_cast<float>(hIdeal * win);
+        decimationCoeffs_[i] = coeff;
+        decimationCoeffs_[DECIMATION_TAPS - 1 - i] = coeff;
+    }
+
+    for (int i = 0; i < DECIMATION_TAPS; ++i) {
         sum += decimationCoeffs_[i];
     }
 
     if (std::abs(sum) > 1e-6) {
-        float invSum = static_cast<float>(1.0 / sum);
+        const float invSum = static_cast<float>(1.0 / sum);
         for (int i = 0; i < DECIMATION_TAPS; ++i) {
             decimationCoeffs_[i] *= invSum;
         }
@@ -80,8 +119,8 @@ void DsdDecoder::reset() {
     std::memset(stage2RingL_, 0, sizeof(stage2RingL_));
     std::memset(stage2RingR_, 0, sizeof(stage2RingR_));
     stage2WriteIdx_ = 0;
-    prevDecimOutL_ = 0.0f;
-    prevDecimOutR_ = 0.0f;
+    std::memset(interpHistL_, 0, sizeof(interpHistL_));
+    std::memset(interpHistR_, 0, sizeof(interpHistR_));
     phaseAcc_ = 0.0;
 
     dcPrevInL_ = 0.0f;
@@ -254,13 +293,8 @@ int DsdDecoder::decodeDsdBytes(const uint8_t* dsdL, const uint8_t* dsdR, int byt
                 const float cicOutR =
                     std::clamp(static_cast<float>(c3R) * cicNormScale, -2.0f, 2.0f);
 
-                // Always push the CIC sample into the Stage 2 ring; it is the
-                // interpolation source and the FIR window history.
-                // Item 6: the slot about to be overwritten is tap 0 of the
-                // PREVIOUS inter-sample window (see the prevOut correction
-                // below), so capture it before the store clobbers it.
-                const float stage2OverwrittenL = stage2RingL_[stage2WriteIdx_];
-                const float stage2OverwrittenR = stage2RingR_[stage2WriteIdx_];
+                // Push the CIC sample into the doubled Stage 2 ring for
+                // contiguous SIMD FIR reads without modulo indexing.
                 stage2RingL_[stage2WriteIdx_] = cicOutL;
                 stage2RingL_[stage2WriteIdx_ + DECIMATION_TAPS] = cicOutL;
                 stage2RingR_[stage2WriteIdx_] = cicOutR;
@@ -270,39 +304,49 @@ int DsdDecoder::decodeDsdBytes(const uint8_t* dsdL, const uint8_t* dsdR, int byt
                 const float* bufR = &stage2RingR_[stage2WriteIdx_ + 1];
                 stage2WriteIdx_ = (stage2WriteIdx_ + 1) % DECIMATION_TAPS;
 
-                // Skip the expensive Stage 2 FIR on CIC samples that cannot
-                // produce an output sample. When one is due, compute the two
-                // bounding CIC samples needed for interpolation.
+                // Evaluate Stage-2 FIR into the 4-sample Catmull-Rom history
+                // [y[m-3], y[m-2], y[m-1], y[m]] (zero allocations).
+                float decimationOutL = 0.0f;
+                float decimationOutR = 0.0f;
+                convolveStage2(bufL, bufR, decimationOutL, decimationOutR);
+                if (!std::isfinite(decimationOutL) || std::abs(decimationOutL) < 1e-30f) decimationOutL = 0.0f;
+                if (!std::isfinite(decimationOutR) || std::abs(decimationOutR) < 1e-30f) decimationOutR = 0.0f;
+
+                interpHistL_[0] = interpHistL_[1];
+                interpHistL_[1] = interpHistL_[2];
+                interpHistL_[2] = interpHistL_[3];
+                interpHistL_[3] = decimationOutL;
+
+                interpHistR_[0] = interpHistR_[1];
+                interpHistR_[1] = interpHistR_[2];
+                interpHistR_[2] = interpHistR_[3];
+                interpHistR_[3] = decimationOutR;
+
                 phaseAcc_ += static_cast<double>(cicDecimFactor_);
                 if (phaseAcc_ >= decimationRatio_) {
-                    float prevOutL = 0.0f;
-                    float prevOutR = 0.0f;
-                    float decimationOutL = 0.0f;
-                    float decimationOutR = 0.0f;
-                    convolveStage2(bufL - 1, bufR - 1, prevOutL, prevOutR);
-                    // Item 6: bufL - 1 aliases slot stage2WriteIdx_, which the store
-                    // above just replaced with THIS CIC sample, so that window's
-                    // oldest tap used the just-written value instead of the one it
-                    // is supposed to end one sample before. Only tap 0 differs, so
-                    // restore it in place: add (old - new) * coeff[0]. No window
-                    // copy, no allocation.
-                    prevOutL += (stage2OverwrittenL - cicOutL) * reversedDecimationCoeffs_[0];
-                    prevOutR += (stage2OverwrittenR - cicOutR) * reversedDecimationCoeffs_[0];
-                    convolveStage2(bufL, bufR, decimationOutL, decimationOutR);
-                    if (std::abs(prevOutL) < 1e-30f) prevOutL = 0.0f;
-                    if (std::abs(prevOutR) < 1e-30f) prevOutR = 0.0f;
-                    if (std::abs(decimationOutL) < 1e-30f) decimationOutL = 0.0f;
-                    if (std::abs(decimationOutR) < 1e-30f) decimationOutR = 0.0f;
+                    // Catmull-Rom / cubic Hermite coefficients over interval [y1, y2]
+                    const float p0L = interpHistL_[0], p1L = interpHistL_[1];
+                    const float p2L = interpHistL_[2], p3L = interpHistL_[3];
+                    const float a0L = -0.5f * p0L + 1.5f * p1L - 1.5f * p2L + 0.5f * p3L;
+                    const float a1L = p0L - 2.5f * p1L + 2.0f * p2L - 0.5f * p3L;
+                    const float a2L = -0.5f * p0L + 0.5f * p2L;
+                    const float a3L = p1L;
+
+                    const float p0R = interpHistR_[0], p1R = interpHistR_[1];
+                    const float p2R = interpHistR_[2], p3R = interpHistR_[3];
+                    const float a0R = -0.5f * p0R + 1.5f * p1R - 1.5f * p2R + 0.5f * p3R;
+                    const float a1R = p0R - 2.5f * p1R + 2.0f * p2R - 0.5f * p3R;
+                    const float a2R = -0.5f * p0R + 0.5f * p2R;
+                    const float a3R = p1R;
 
                     while (phaseAcc_ >= decimationRatio_ && outFrames < maxPcmFrames) {
                         phaseAcc_ -= decimationRatio_;
 
-                        const float frac = 1.0f - static_cast<float>(
-                            phaseAcc_ / static_cast<double>(cicDecimFactor_));
-                        const float interpL =
-                            prevOutL + frac * (decimationOutL - prevOutL);
-                        const float interpR =
-                            prevOutR + frac * (decimationOutR - prevOutR);
+                        const float frac = std::clamp(
+                            1.0f - static_cast<float>(phaseAcc_ / static_cast<double>(cicDecimFactor_)),
+                            0.0f, 1.0f);
+                        const float interpL = ((a0L * frac + a1L) * frac + a2L) * frac + a3L;
+                        const float interpR = ((a0R * frac + a1R) * frac + a2R) * frac + a3R;
 
                         // --- STAGE 4: 5Hz DC Blocker Highpass Filter ---
                         // y[n] = x[n] - x[n-1] + R * y[n-1]
@@ -323,9 +367,6 @@ int DsdDecoder::decodeDsdBytes(const uint8_t* dsdL, const uint8_t* dsdR, int byt
                         pcmOutInterleaved[outFrames * 2 + 1] = std::clamp(dcOutR, -1.0f, 1.0f);
                         outFrames++;
                     }
-
-                    prevDecimOutL_ = decimationOutL;
-                    prevDecimOutR_ = decimationOutR;
                 }
             }
         }

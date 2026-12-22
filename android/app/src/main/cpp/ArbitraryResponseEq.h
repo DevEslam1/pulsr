@@ -16,6 +16,10 @@ public:
     // several dB at 20 Hz). FIR_TAPS stays a multiple of 8 for the SIMD stride.
     static constexpr int FIR_TAPS = 4096;
     static constexpr int FFT_SIZE = FIR_TAPS * 2; // 8192
+    // 2x oversampled synthesis grid (16384-pt FFT): ~2.93 Hz bins at 48 kHz and
+    // ~5.86 Hz bins at 96 kHz, drastically reducing real-cepstrum wrap-around
+    // aliasing in minimum-phase mode while keeping FIR_TAPS / latency unchanged.
+    static constexpr int SYNTH_FFT_SIZE = FIR_TAPS * 4; // 16384
     static constexpr int MAX_NODES = 1024;
 
     // Zero-latency hybrid partitioned convolution geometry:

@@ -106,7 +106,10 @@ private:
     // Earliest output index of a peak the current attack ramp must cover. When
     // a newer, lower target arrives while already attacking, the deadline is
     // kept so the earlier peak cannot slip over the ceiling.
+    int64_t attackStartIdx_ = 0;
     int64_t attackDeadlineIdx_ = 0;
+    float attackStartEnv_ = 1.0f;
+    float attackTargetGain_ = 1.0f;
     bool attackActive_ = false;
     std::atomic<float> gainReductionDb_{0.0f};
 
@@ -145,7 +148,10 @@ private:
         sampleCount_ = 0;
         envelope_ = 1.0f;
         minGain_ = 1.0f;
+        attackStartIdx_ = 0;
         attackDeadlineIdx_ = 0;
+        attackStartEnv_ = 1.0f;
+        attackTargetGain_ = 1.0f;
         attackActive_ = false;
         avgEnergy_ = 0.0f;
         transientWeight_ = 0.0f;

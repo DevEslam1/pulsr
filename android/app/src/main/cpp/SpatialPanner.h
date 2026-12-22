@@ -27,6 +27,8 @@ public:
     void processInterleaved(float* buffer, int frames, int channels = 2);
 
 private:
+    static void computePanGains(double balance, float& outL, float& outR);
+
     double sampleRate_ = 48000.0;
     double targetBalance_ = 0.0;
     double smoothedBalance_ = 0.0;

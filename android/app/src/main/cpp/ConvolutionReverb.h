@@ -65,6 +65,7 @@ public:
 
     bool loadCustomIR(const float* irInterleaved, int frames, int channels, double irSampleRate = 0.0);
     std::shared_ptr<const PreparedIr> getPreparedIr() const { return preparedIr_; }
+    bool isTrueStereo() const { return trueStereoIr_ != nullptr; }
     ReverbPreset getPreset() const { return preset_; }
 
     int getReverbLatencyFrames() const {
@@ -251,8 +252,31 @@ private:
     double rawCustomSampleRate_ = 48000.0;
     double crossChannel_ = 0.0;
 
+    // True-Stereo 4-channel impulse response matrix (LL, LR, RL, RR):
+    // outL = inL * LL + inR * RL, outR = inL * LR + inR * RR
+    struct TrueStereoIr {
+        int totalTaps = 0;
+        int numPartitions = 0;
+        int createdSampleRate = 0;
+        std::vector<float> irLL;
+        std::vector<float> irLR;
+        std::vector<float> irRL;
+        std::vector<float> irRR;
+        std::vector<std::vector<FftUtil::Complex>> irFreqLL;
+        std::vector<std::vector<FftUtil::Complex>> irFreqLR;
+        std::vector<std::vector<FftUtil::Complex>> irFreqRL;
+        std::vector<std::vector<FftUtil::Complex>> irFreqRR;
+    };
+    static std::shared_ptr<const TrueStereoIr> createTrueStereoIr(
+        double sourceRate, const float* irInterleaved, int frames, double targetRate);
+    std::shared_ptr<const TrueStereoIr> trueStereoIr_;
+
+    void accumulateComplexSpectrum(const std::vector<FftUtil::Complex>& inFreq,
+                                   const std::vector<FftUtil::Complex>& irBlock,
+                                   std::vector<FftUtil::Complex>& accum);
     void processLeftChannelPartition(int numPartitions);
     void processRightChannelPartition(int numPartitions);
+    void processTrueStereoPartition(int numPartitions);
 
     // FIX M-14: recompute the reported reverb latency (native frames), including
     // SR scaling and the wet-path resampler group delay for the >48kHz path.

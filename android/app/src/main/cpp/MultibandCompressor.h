@@ -87,8 +87,11 @@ private:
     LinkwitzRiley4 allpassOddHighPath_;         // allpass @ f0, applied to the odd high half
 
     // Per-band ballistics
+    static constexpr double kDefaultSoftKneeDb = 6.0;
     double attackCoeff_[NUM_BANDS] = {};
     double releaseCoeff_[NUM_BANDS] = {};
+    double rmsCoeff_ = 0.0;
+    double rmsEnergy_[NUM_BANDS] = {};     // stereo-linked mean-square energy for peak/RMS hybrid detection
     double envelope_[NUM_BANDS] = {};      // linear amplitude envelope per band (attack/release smoothed)
     double smoothedGainDb_[NUM_BANDS] = {};
     double smoothedMakeupDb_[NUM_BANDS] = {};

@@ -22,6 +22,7 @@ void StereoWidth::setSampleRate(double sampleRate) {
     if (sampleRate < 8000.0) sampleRate = 8000.0;
     if (sampleRate > 768000.0) sampleRate = 768000.0;
     sampleRate_ = sampleRate;
+    corrCoeff_ = std::exp(-1.0 / (0.050 * sampleRate_));
     updateCrossovers();
 }
 
@@ -62,11 +63,113 @@ void StereoWidth::reset() {
     smoothedLowWidth_ = targetLowWidth_;
     smoothedMidWidth_ = targetMidWidth_;
     smoothedHighWidth_ = targetHighWidth_;
+    corrLR_ = 0.0;
+    corrLL_ = 0.0;
+    corrRR_ = 0.0;
+    smoothedCorrGuard_ = 1.0;
     for (int p = 0; p < MAX_PAIRS; ++p) {
         crossoverLow_[p].reset();
         crossoverHigh_[p].reset();
         lowBandAllpass_[p].reset();
     }
+}
+
+float StereoWidth::computeSafeWidthPlanar(const float* L, const float* R, int frames, float w) {
+    const double blockAlpha = 1.0 - std::exp(-static_cast<double>(frames) / (0.050 * sampleRate_));
+    double sumLR = 0.0;
+    double sumLL = 0.0;
+    double sumRR = 0.0;
+    for (int i = 0; i < frames; ++i) {
+        const double l = std::isfinite(L[i]) ? static_cast<double>(L[i]) : 0.0;
+        const double r = std::isfinite(R[i]) ? static_cast<double>(R[i]) : 0.0;
+        sumLR += l * r;
+        sumLL += l * l;
+        sumRR += r * r;
+    }
+    const double invFrames = 1.0 / static_cast<double>(frames);
+    corrLR_ += blockAlpha * (sumLR * invFrames - corrLR_);
+    corrLL_ += blockAlpha * (sumLL * invFrames - corrLL_);
+    corrRR_ += blockAlpha * (sumRR * invFrames - corrRR_);
+    if (corrLL_ < 1e-24) corrLL_ = 0.0;
+    if (corrRR_ < 1e-24) corrRR_ = 0.0;
+    if (std::abs(corrLR_) < 1e-24) corrLR_ = 0.0;
+
+    if (w <= 1.0f) {
+        const double guardAlpha = 1.0 - std::exp(-static_cast<double>(frames) / (0.025 * sampleRate_));
+        smoothedCorrGuard_ += guardAlpha * (1.0 - smoothedCorrGuard_);
+        return w;
+    }
+
+    const double denom = std::sqrt(corrLL_ * corrRR_) + 1e-12;
+    const double corr = std::clamp(corrLR_ / denom, -1.0, 1.0);
+    double targetGuard = 1.0;
+    if (corr < -0.2) {
+        targetGuard = std::clamp((corr + 0.8) / 0.6, 0.0, 1.0);
+    }
+    const double guardAlpha = 1.0 - std::exp(-static_cast<double>(frames) / (0.025 * sampleRate_));
+    smoothedCorrGuard_ += guardAlpha * (targetGuard - smoothedCorrGuard_);
+    return static_cast<float>(1.0 + (static_cast<double>(w) - 1.0) * smoothedCorrGuard_);
+}
+
+float StereoWidth::computeSafeWidthInterleaved(const float* buffer, int frames, int channels, float w) {
+    const double blockAlpha = 1.0 - std::exp(-static_cast<double>(frames) / (0.050 * sampleRate_));
+    double sumLR = 0.0;
+    double sumLL = 0.0;
+    double sumRR = 0.0;
+    for (int i = 0; i < frames; ++i) {
+        const float rawL = buffer[i * channels];
+        const float rawR = buffer[i * channels + 1];
+        const double l = std::isfinite(rawL) ? static_cast<double>(rawL) : 0.0;
+        const double r = std::isfinite(rawR) ? static_cast<double>(rawR) : 0.0;
+        sumLR += l * r;
+        sumLL += l * l;
+        sumRR += r * r;
+    }
+    const double invFrames = 1.0 / static_cast<double>(frames);
+    corrLR_ += blockAlpha * (sumLR * invFrames - corrLR_);
+    corrLL_ += blockAlpha * (sumLL * invFrames - corrLL_);
+    corrRR_ += blockAlpha * (sumRR * invFrames - corrRR_);
+    if (corrLL_ < 1e-24) corrLL_ = 0.0;
+    if (corrRR_ < 1e-24) corrRR_ = 0.0;
+    if (std::abs(corrLR_) < 1e-24) corrLR_ = 0.0;
+
+    if (w <= 1.0f) {
+        const double guardAlpha = 1.0 - std::exp(-static_cast<double>(frames) / (0.025 * sampleRate_));
+        smoothedCorrGuard_ += guardAlpha * (1.0 - smoothedCorrGuard_);
+        return w;
+    }
+
+    const double denom = std::sqrt(corrLL_ * corrRR_) + 1e-12;
+    const double corr = std::clamp(corrLR_ / denom, -1.0, 1.0);
+    double targetGuard = 1.0;
+    if (corr < -0.2) {
+        targetGuard = std::clamp((corr + 0.8) / 0.6, 0.0, 1.0);
+    }
+    const double guardAlpha = 1.0 - std::exp(-static_cast<double>(frames) / (0.025 * sampleRate_));
+    smoothedCorrGuard_ += guardAlpha * (targetGuard - smoothedCorrGuard_);
+    return static_cast<float>(1.0 + (static_cast<double>(w) - 1.0) * smoothedCorrGuard_);
+}
+
+double StereoWidth::updateCorrelationGuardSample(double l, double r, double width) {
+    const double oneMinus = 1.0 - corrCoeff_;
+    corrLR_ = corrCoeff_ * corrLR_ + oneMinus * (l * r);
+    corrLL_ = corrCoeff_ * corrLL_ + oneMinus * (l * l);
+    corrRR_ = corrCoeff_ * corrRR_ + oneMinus * (r * r);
+    if (corrLL_ < 1e-24) corrLL_ = 0.0;
+    if (corrRR_ < 1e-24) corrRR_ = 0.0;
+    if (std::abs(corrLR_) < 1e-24) corrLR_ = 0.0;
+
+    const double denom = std::sqrt(corrLL_ * corrRR_) + 1e-12;
+    const double corr = std::clamp(corrLR_ / denom, -1.0, 1.0);
+    double targetGuard = 1.0;
+    if (corr < -0.2) {
+        targetGuard = std::clamp((corr + 0.8) / 0.6, 0.0, 1.0);
+    }
+    smoothedCorrGuard_ += 0.002 * (targetGuard - smoothedCorrGuard_);
+    if (width <= 1.0) {
+        return width;
+    }
+    return 1.0 + (width - 1.0) * smoothedCorrGuard_;
 }
 
 void StereoWidth::process(float* L, float* R, int frames) {
@@ -93,7 +196,7 @@ void StereoWidth::process(float* L, float* R, int frames) {
         const float wStart = static_cast<float>(prevWidth);
         const float wEnd = static_cast<float>(smoothedWidth_);
         if (std::abs(wEnd - wStart) < 1e-6f) {
-            const float w = wEnd;
+            const float w = (wEnd > 1.0f) ? computeSafeWidthPlanar(L, R, frames, wEnd) : wEnd;
             int i = 0;
 #if defined(PULSR_HAS_NEON)
             for (; i + 4 <= frames; i += 4) {
@@ -199,24 +302,28 @@ void StereoWidth::process(float* L, float* R, int frames) {
         lowL = apLpL + apHpL;
         lowR = apLpR + apHpR;
 
-        // 3. Process each band with its dedicated stereo width
+        // 3. Process each band with its dedicated stereo width (guarded when > 1.0)
+        const double guardLow = updateCorrelationGuardSample(inL, inR, wLow);
+        const double guardMid = (wMid > 1.0) ? (1.0 + (wMid - 1.0) * smoothedCorrGuard_) : wMid;
+        const double guardHigh = (wHigh > 1.0) ? (1.0 + (wHigh - 1.0) * smoothedCorrGuard_) : wHigh;
+
         // Low band (defaults to mono when wLow == 0.0)
         const double mLow = 0.5 * (lowL + lowR);
         const double sLow = 0.5 * (lowL - lowR);
-        const double outLowL = mLow + wLow * sLow;
-        const double outLowR = mLow - wLow * sLow;
+        const double outLowL = mLow + guardLow * sLow;
+        const double outLowR = mLow - guardLow * sLow;
 
         // Mid band
         const double mMid = 0.5 * (midL + midR);
         const double sMid = 0.5 * (midL - midR);
-        const double outMidL = mMid + wMid * sMid;
-        const double outMidR = mMid - wMid * sMid;
+        const double outMidL = mMid + guardMid * sMid;
+        const double outMidR = mMid - guardMid * sMid;
 
         // High band
         const double mHigh = 0.5 * (highL + highR);
         const double sHigh = 0.5 * (highL - highR);
-        const double outHighL = mHigh + wHigh * sHigh;
-        const double outHighR = mHigh - wHigh * sHigh;
+        const double outHighL = mHigh + guardHigh * sHigh;
+        const double outHighR = mHigh - guardHigh * sHigh;
 
         // 4. Sum bands back together
         L[i] = static_cast<float>(outLowL + outMidL + outHighL);
@@ -255,7 +362,7 @@ void StereoWidth::processInterleaved(float* buffer, int frames, int channels) {
         const bool isSteady = std::abs(wEnd - wStart) < 1e-6f;
         if (channels == 2) {
             if (isSteady) {
-                const float w = wEnd;
+                const float w = (wEnd > 1.0f) ? computeSafeWidthInterleaved(buffer, frames, channels, wEnd) : wEnd;
                 int i = 0;
 #if defined(PULSR_HAS_NEON)
                 for (; i + 4 <= frames; i += 4) {
@@ -373,20 +480,26 @@ void StereoWidth::processInterleaved(float* buffer, int frames, int channels) {
             lowL = apLpL + apHpL;
             lowR = apLpR + apHpR;
 
+            const double guardLow = (p == 0)
+                ? updateCorrelationGuardSample(inL, inR, wLow)
+                : ((wLow > 1.0) ? (1.0 + (wLow - 1.0) * smoothedCorrGuard_) : wLow);
+            const double guardMid = (wMid > 1.0) ? (1.0 + (wMid - 1.0) * smoothedCorrGuard_) : wMid;
+            const double guardHigh = (wHigh > 1.0) ? (1.0 + (wHigh - 1.0) * smoothedCorrGuard_) : wHigh;
+
             const double mLow = 0.5 * (lowL + lowR);
             const double sLow = 0.5 * (lowL - lowR);
-            const double outLowL = mLow + wLow * sLow;
-            const double outLowR = mLow - wLow * sLow;
+            const double outLowL = mLow + guardLow * sLow;
+            const double outLowR = mLow - guardLow * sLow;
 
             const double mMid = 0.5 * (midL + midR);
             const double sMid = 0.5 * (midL - midR);
-            const double outMidL = mMid + wMid * sMid;
-            const double outMidR = mMid - wMid * sMid;
+            const double outMidL = mMid + guardMid * sMid;
+            const double outMidR = mMid - guardMid * sMid;
 
             const double mHigh = 0.5 * (highL + highR);
             const double sHigh = 0.5 * (highL - highR);
-            const double outHighL = mHigh + wHigh * sHigh;
-            const double outHighR = mHigh - wHigh * sHigh;
+            const double outHighL = mHigh + guardHigh * sHigh;
+            const double outHighR = mHigh - guardHigh * sHigh;
 
             buffer[i * channels + ch] = static_cast<float>(outLowL + outMidL + outHighL);
             buffer[i * channels + ch + 1] = static_cast<float>(outLowR + outMidR + outHighR);

@@ -204,7 +204,10 @@ void LookaheadLimiter::reset() {
     writeIdx_ = 0;
     envelope_ = 1.0f;
     minGain_ = 1.0f;
+    attackStartIdx_ = 0;
     attackDeadlineIdx_ = 0;
+    attackStartEnv_ = 1.0f;
+    attackTargetGain_ = 1.0f;
     attackActive_ = false;
     dequeHead_ = 0;
     dequeTail_ = 0;
@@ -361,30 +364,36 @@ void LookaheadLimiter::process(float* L, float* R, int frames) {
         }
         const float effectiveReleaseCoeff = (1.0f - transientWeight_) * slowReleaseCoeff_ + transientWeight_ * fastReleaseCoeff_;
 
-        // Instantaneous attack to target minimum gain, smooth exponential release when lookahead window clears
+        // Raised-cosine / Hann-shaped attack to target minimum gain eliminates
+        // corner-derivative IMD harmonics while strictly guaranteeing the gain
+        // reaches <= targetGain before the peak arrives at readIdx.
         if (targetGain < envelope_) {
-            // Ramp exactly until the min-gain peak reaches readIdx. The
-            // previous max(1/lookahead, delta/lookahead) always chose the
-            // 1/lookahead floor, slamming small reductions in <1 ms.
             const int64_t currentIdx = sampleCount_ - 1;
             const int64_t minGainSampleIdx = getMinGainSampleIndex();
             const int64_t deadline = minGainSampleIdx + lookaheadSamples_;
             if (!attackActive_ || attackDeadlineIdx_ <= currentIdx) {
-                // First attack, or the previous deadline has already passed:
-                // schedule the ramp against the current peak.
                 attackActive_ = true;
+                attackStartIdx_ = currentIdx;
                 attackDeadlineIdx_ = deadline;
+                attackStartEnv_ = envelope_;
+                attackTargetGain_ = targetGain;
             } else {
-                // A newer peak lowered the target while an earlier peak is
-                // still pending. Keep the earlier deadline so the earlier peak
-                // cannot slip over the ceiling.
+                // Keep the earliest pending peak deadline so an earlier peak
+                // cannot slip over the ceiling; lower target monotonically.
                 attackDeadlineIdx_ = std::min(attackDeadlineIdx_, deadline);
+                if (targetGain < attackTargetGain_) {
+                    attackTargetGain_ = targetGain;
+                }
             }
-            const int64_t remainingSamples = std::max<int64_t>(
-                1, attackDeadlineIdx_ - currentIdx);
-            const float attackStep =
-                (envelope_ - targetGain) / static_cast<float>(remainingSamples);
-            envelope_ = std::max(targetGain, envelope_ - attackStep);
+            const int64_t totalSamples = std::max<int64_t>(
+                1, attackDeadlineIdx_ - attackStartIdx_);
+            const int64_t elapsed = std::clamp<int64_t>(
+                currentIdx - attackStartIdx_ + 1, 1, totalSamples);
+            const float u = static_cast<float>(elapsed) / static_cast<float>(totalSamples);
+            constexpr float kPi = 3.14159265358979323846f;
+            const float hann = 0.5f * (1.0f - std::cos(kPi * u));
+            const float desired = attackStartEnv_ + (attackTargetGain_ - attackStartEnv_) * hann;
+            envelope_ = std::min(envelope_, std::max(targetGain, desired));
         } else {
             attackActive_ = false;
             envelope_ = effectiveReleaseCoeff * envelope_ + (1.0f - effectiveReleaseCoeff) * targetGain;
@@ -502,34 +511,34 @@ void LookaheadLimiter::processInterleaved(float* buffer, int frames, int channel
         }
         const float effectiveReleaseCoeff = (1.0f - transientWeight_) * slowReleaseCoeff_ + transientWeight_ * fastReleaseCoeff_;
 
-        // Attack ramps linearly across the lookahead window instead of stepping
-        // instantly. The ramp is scheduled to reach the current minimum by the
-        // time that minimum's peak reaches readIdx, and an earlier pending
-        // deadline is retained if a newer peak lowers the target, so the
-        // ceiling is enforced without an audible gain step.
+        // Raised-cosine / Hann-shaped attack across the lookahead window
+        // eliminates corner-derivative IMD harmonics while strictly guaranteeing
+        // envelope_ <= targetGain before the peak reaches readIdx.
         if (targetGain < envelope_) {
-            // Ramp exactly until the min-gain peak reaches readIdx. The
-            // previous max(1/lookahead, delta/lookahead) always chose the
-            // 1/lookahead floor, slamming small reductions in <1 ms.
             const int64_t currentIdx = sampleCount_ - 1;
             const int64_t minGainSampleIdx = getMinGainSampleIndex();
             const int64_t deadline = minGainSampleIdx + lookaheadSamples_;
             if (!attackActive_ || attackDeadlineIdx_ <= currentIdx) {
-                // First attack, or the previous deadline has already passed:
-                // schedule the ramp against the current peak.
                 attackActive_ = true;
+                attackStartIdx_ = currentIdx;
                 attackDeadlineIdx_ = deadline;
+                attackStartEnv_ = envelope_;
+                attackTargetGain_ = targetGain;
             } else {
-                // A newer peak lowered the target while an earlier peak is
-                // still pending. Keep the earlier deadline so the earlier peak
-                // cannot slip over the ceiling.
                 attackDeadlineIdx_ = std::min(attackDeadlineIdx_, deadline);
+                if (targetGain < attackTargetGain_) {
+                    attackTargetGain_ = targetGain;
+                }
             }
-            const int64_t remainingSamples = std::max<int64_t>(
-                1, attackDeadlineIdx_ - currentIdx);
-            const float attackStep =
-                (envelope_ - targetGain) / static_cast<float>(remainingSamples);
-            envelope_ = std::max(targetGain, envelope_ - attackStep);
+            const int64_t totalSamples = std::max<int64_t>(
+                1, attackDeadlineIdx_ - attackStartIdx_);
+            const int64_t elapsed = std::clamp<int64_t>(
+                currentIdx - attackStartIdx_ + 1, 1, totalSamples);
+            const float u = static_cast<float>(elapsed) / static_cast<float>(totalSamples);
+            constexpr float kPi = 3.14159265358979323846f;
+            const float hann = 0.5f * (1.0f - std::cos(kPi * u));
+            const float desired = attackStartEnv_ + (attackTargetGain_ - attackStartEnv_) * hann;
+            envelope_ = std::min(envelope_, std::max(targetGain, desired));
         } else {
             attackActive_ = false;
             envelope_ = effectiveReleaseCoeff * envelope_ + (1.0f - effectiveReleaseCoeff) * targetGain;

@@ -508,6 +508,140 @@ std::shared_ptr<const PreparedIr> PreparedIr::createCustom(
     return created;
 }
 
+std::shared_ptr<const ConvolutionReverb::TrueStereoIr> ConvolutionReverb::createTrueStereoIr(
+        double sourceRate, const float* irInterleaved, int frames, double targetRate) {
+    if (!irInterleaved || frames <= 0) return nullptr;
+
+    constexpr int MAX_CUSTOM_PARTITIONS = MAX_PREALLOC_PARTITIONS;
+    constexpr int MAX_CUSTOM_TAPS = MAX_CUSTOM_PARTITIONS * PARTITION_SIZE;
+
+    const double effectiveTargetRate = (targetRate > 0.0) ? std::min(targetRate, 48000.0) : 48000.0;
+    const double effectiveSrcRate = (sourceRate > 0.0) ? sourceRate : effectiveTargetRate;
+    const double targetFramesDouble = static_cast<double>(frames) * (effectiveTargetRate / effectiveSrcRate);
+    int actualFrames = std::clamp(static_cast<int>(std::round(targetFramesDouble)), 1, MAX_CUSTOM_TAPS);
+
+    auto ts = std::make_shared<TrueStereoIr>();
+    ts->createdSampleRate = static_cast<int>(std::round(effectiveTargetRate));
+    ts->irLL.resize(actualFrames);
+    ts->irLR.resize(actualFrames);
+    ts->irRL.resize(actualFrames);
+    ts->irRR.resize(actualFrames);
+
+    if (actualFrames != frames || frames > MAX_CUSTOM_TAPS) {
+        const double step = static_cast<double>(frames) / static_cast<double>(actualFrames);
+        const float fc = static_cast<float>(std::min(0.45, 0.45 / step));
+
+        constexpr int FIR_TAPS = 63;
+        constexpr int HALF_FIR = FIR_TAPS / 2;
+        float firCoeffs[FIR_TAPS] = {};
+        double coeffSum = 0.0;
+
+        for (int k = 0; k < FIR_TAPS; ++k) {
+            const int n = k - HALF_FIR;
+            float sincVal = 1.0f;
+            if (n != 0) {
+                const float x = 2.0f * static_cast<float>(M_PI) * fc * static_cast<float>(n);
+                sincVal = std::sin(x) / x;
+            }
+            const double w = 2.0 * M_PI * k / (FIR_TAPS - 1);
+            const double win = 0.35875 - 0.48829 * std::cos(w) + 0.14128 * std::cos(2.0 * w) - 0.01168 * std::cos(3.0 * w);
+            firCoeffs[k] = static_cast<float>(2.0f * fc * sincVal * win);
+            coeffSum += firCoeffs[k];
+        }
+        if (std::abs(coeffSum) > 1e-6) {
+            const float invSum = static_cast<float>(1.0 / coeffSum);
+            for (int k = 0; k < FIR_TAPS; ++k) {
+                firCoeffs[k] *= invSum;
+            }
+        }
+
+        for (int i = 0; i < actualFrames; ++i) {
+            const double srcCenter = i * step;
+            const int centerIdx = static_cast<int>(std::round(srcCenter));
+            float sumLL = 0.0f, sumLR = 0.0f, sumRL = 0.0f, sumRR = 0.0f;
+            for (int k = 0; k < FIR_TAPS; ++k) {
+                const int sampleIdx = std::clamp(centerIdx + k - HALF_FIR, 0, frames - 1);
+                const int base = sampleIdx * 4;
+                const float c = firCoeffs[k];
+                sumLL += irInterleaved[base + 0] * c;
+                sumLR += irInterleaved[base + 1] * c;
+                sumRL += irInterleaved[base + 2] * c;
+                sumRR += irInterleaved[base + 3] * c;
+            }
+            ts->irLL[i] = sumLL;
+            ts->irLR[i] = sumLR;
+            ts->irRL[i] = sumRL;
+            ts->irRR[i] = sumRR;
+        }
+    } else {
+        for (int i = 0; i < actualFrames; ++i) {
+            const int base = i * 4;
+            ts->irLL[i] = irInterleaved[base + 0];
+            ts->irLR[i] = irInterleaved[base + 1];
+            ts->irRL[i] = irInterleaved[base + 2];
+            ts->irRR[i] = irInterleaved[base + 3];
+        }
+    }
+
+    ts->totalTaps = actualFrames;
+    if (actualFrames <= 1024) {
+        ts->numPartitions = 0;
+        return ts;
+    }
+
+    ts->numPartitions = (actualFrames + PARTITION_SIZE - 1) / PARTITION_SIZE;
+    if (ts->numPartitions > MAX_PREALLOC_PARTITIONS) {
+        ts->numPartitions = MAX_PREALLOC_PARTITIONS;
+        actualFrames = MAX_PREALLOC_PARTITIONS * PARTITION_SIZE;
+        ts->totalTaps = actualFrames;
+        ts->irLL.resize(actualFrames);
+        ts->irLR.resize(actualFrames);
+        ts->irRL.resize(actualFrames);
+        ts->irRR.resize(actualFrames);
+        constexpr int TAPER_SAMPLES = 64;
+        const int taperStart = std::max(0, actualFrames - TAPER_SAMPLES);
+        const int actualTaper = actualFrames - taperStart;
+        for (int i = 0; i < actualTaper; ++i) {
+            const float ramp = 0.5f * (1.0f + std::cos(static_cast<float>(M_PI) * (i + 1) / static_cast<float>(actualTaper)));
+            ts->irLL[taperStart + i] *= ramp;
+            ts->irLR[taperStart + i] *= ramp;
+            ts->irRL[taperStart + i] *= ramp;
+            ts->irRR[taperStart + i] *= ramp;
+        }
+    }
+
+    ts->irFreqLL.assign(ts->numPartitions, std::vector<FftUtil::Complex>(FFT_SIZE));
+    ts->irFreqLR.assign(ts->numPartitions, std::vector<FftUtil::Complex>(FFT_SIZE));
+    ts->irFreqRL.assign(ts->numPartitions, std::vector<FftUtil::Complex>(FFT_SIZE));
+    ts->irFreqRR.assign(ts->numPartitions, std::vector<FftUtil::Complex>(FFT_SIZE));
+
+    std::vector<FftUtil::Complex> tbLL(FFT_SIZE), tbLR(FFT_SIZE), tbRL(FFT_SIZE), tbRR(FFT_SIZE);
+    for (int p = 0; p < ts->numPartitions; ++p) {
+        std::fill(tbLL.begin(), tbLL.end(), FftUtil::Complex(0.0f, 0.0f));
+        std::fill(tbLR.begin(), tbLR.end(), FftUtil::Complex(0.0f, 0.0f));
+        std::fill(tbRL.begin(), tbRL.end(), FftUtil::Complex(0.0f, 0.0f));
+        std::fill(tbRR.begin(), tbRR.end(), FftUtil::Complex(0.0f, 0.0f));
+        const int start = p * PARTITION_SIZE;
+        const int count = std::min(PARTITION_SIZE, actualFrames - start);
+        for (int i = 0; i < count; ++i) {
+            tbLL[i] = FftUtil::Complex(ts->irLL[start + i], 0.0f);
+            tbLR[i] = FftUtil::Complex(ts->irLR[start + i], 0.0f);
+            tbRL[i] = FftUtil::Complex(ts->irRL[start + i], 0.0f);
+            tbRR[i] = FftUtil::Complex(ts->irRR[start + i], 0.0f);
+        }
+        FftUtil::fft(tbLL);
+        FftUtil::fft(tbLR);
+        FftUtil::fft(tbRL);
+        FftUtil::fft(tbRR);
+        ts->irFreqLL[p] = tbLL;
+        ts->irFreqLR[p] = tbLR;
+        ts->irFreqRL[p] = tbRL;
+        ts->irFreqRR[p] = tbRR;
+    }
+
+    return ts;
+}
+
 ConvolutionReverb::ConvolutionReverb() {
     // Pre-allocate minimal working buffers (predelay, single partition, fftWork)
     predelayRingL_.assign(MAX_PREDELAY_SAMPLES, 0.0f);
@@ -760,6 +894,92 @@ void ConvolutionReverb::processRightChannelPartition(int numPartitions) {
     FftUtil::fft(accumFreqR_, true);
 }
 
+void ConvolutionReverb::accumulateComplexSpectrum(
+        const std::vector<FftUtil::Complex>& inFreq,
+        const std::vector<FftUtil::Complex>& irBlock,
+        std::vector<FftUtil::Complex>& accum) {
+#if defined(PULSR_HAS_NEON)
+    const float* pIn = reinterpret_cast<const float*>(inFreq.data());
+    const float* pIr = reinterpret_cast<const float*>(irBlock.data());
+    float* pAcc = reinterpret_cast<float*>(accum.data());
+    for (int k = 0; k < FFT_SIZE; k += 4) {
+        float32x4x2_t vIn = vld2q_f32(pIn + k * 2);
+        float32x4x2_t vIr = vld2q_f32(pIr + k * 2);
+        float32x4x2_t vAcc = vld2q_f32(pAcc + k * 2);
+        vAcc.val[0] = vfmaq_f32(vAcc.val[0], vIn.val[0], vIr.val[0]);
+        vAcc.val[0] = vfmsq_f32(vAcc.val[0], vIn.val[1], vIr.val[1]);
+        vAcc.val[1] = vfmaq_f32(vAcc.val[1], vIn.val[0], vIr.val[1]);
+        vAcc.val[1] = vfmaq_f32(vAcc.val[1], vIn.val[1], vIr.val[0]);
+        vst2q_f32(pAcc + k * 2, vAcc);
+    }
+#elif defined(PULSR_HAS_SSE)
+    const float* pIn = reinterpret_cast<const float*>(inFreq.data());
+    const float* pIr = reinterpret_cast<const float*>(irBlock.data());
+    float* pAcc = reinterpret_cast<float*>(accum.data());
+    const __m128 kSignMask = _mm_set_ps(0.0f, -0.0f, 0.0f, -0.0f);
+    for (int k = 0; k < FFT_SIZE; k += 2) {
+        __m128 vIn = _mm_loadu_ps(pIn + k * 2);
+        __m128 vIr = _mm_loadu_ps(pIr + k * 2);
+        __m128 vAcc = _mm_loadu_ps(pAcc + k * 2);
+        __m128 vIn_rr = _mm_shuffle_ps(vIn, vIn, _MM_SHUFFLE(2, 2, 0, 0));
+        __m128 vIn_ii = _mm_shuffle_ps(vIn, vIn, _MM_SHUFFLE(3, 3, 1, 1));
+        __m128 vIr_swap = _mm_shuffle_ps(vIr, vIr, _MM_SHUFFLE(2, 3, 0, 1));
+        __m128 t1 = _mm_mul_ps(vIn_rr, vIr);
+        __m128 t2 = _mm_xor_ps(_mm_mul_ps(vIn_ii, vIr_swap), kSignMask);
+        vAcc = _mm_add_ps(vAcc, _mm_add_ps(t1, t2));
+        _mm_storeu_ps(pAcc + k * 2, vAcc);
+    }
+#else
+    for (int k = 0; k < FFT_SIZE; ++k) {
+        accum[k] += inFreq[k] * irBlock[k];
+    }
+#endif
+}
+
+void ConvolutionReverb::processTrueStereoPartition(int numPartitions) {
+    const TrueStereoIr* ts = trueStereoIr_.get();
+    if (!ts || ts->numPartitions <= 0) return;
+    const int allocated = historyPartitionCount_.load(std::memory_order_acquire);
+    const int effectivePartitions = std::min(numPartitions, std::min(ts->numPartitions, allocated));
+    if (effectivePartitions <= 0 || allocated <= 0) return;
+    constexpr int kRing = MAX_PREALLOC_PARTITIONS;
+    if (historyHead_ < 0 || historyHead_ >= kRing) historyHead_ = 0;
+
+    // Both input channel spectra must be stored before cross-channel matrix accumulation.
+    FftUtil::fft(fftWorkL_);
+    inputHistoryFreqL_[historyHead_] = fftWorkL_;
+    FftUtil::fft(fftWorkR_);
+    inputHistoryFreqR_[historyHead_] = fftWorkR_;
+
+    std::fill(accumFreqL_.begin(), accumFreqL_.end(), FftUtil::Complex(0.0f, 0.0f));
+    std::fill(accumFreqR_.begin(), accumFreqR_.end(), FftUtil::Complex(0.0f, 0.0f));
+
+    for (int p = 0; p < effectivePartitions; ++p) {
+        int histIdx = historyHead_ - p;
+        if (histIdx < 0) histIdx += kRing;
+        const auto& inFreqL = inputHistoryFreqL_[histIdx];
+        const auto& inFreqR = inputHistoryFreqR_[histIdx];
+
+        // True-Stereo matrix: outL = inL*LL + inR*RL, outR = inL*LR + inR*RR
+        accumulateComplexSpectrum(inFreqL, ts->irFreqLL[p], accumFreqL_);
+        accumulateComplexSpectrum(inFreqR, ts->irFreqRL[p], accumFreqL_);
+        accumulateComplexSpectrum(inFreqL, ts->irFreqLR[p], accumFreqR_);
+        accumulateComplexSpectrum(inFreqR, ts->irFreqRR[p], accumFreqR_);
+    }
+
+    const bool crossfade =
+        isIrCrossfadeActive() && crossfadeIr_ &&
+        crossfadeIr_->numPartitions > 0;
+    if (crossfade) {
+        accumulatePartitionLeft(crossfadeIr_.get(), accumFreqL2_, crossfadeIr_->numPartitions);
+        accumulatePartitionRight(crossfadeIr_.get(), accumFreqR2_, crossfadeIr_->numPartitions);
+        FftUtil::fft(accumFreqL2_, true);
+        FftUtil::fft(accumFreqR2_, true);
+    }
+    FftUtil::fft(accumFreqL_, true);
+    FftUtil::fft(accumFreqR_, true);
+}
+
 void ConvolutionReverb::drainRetiredIrs() {
     std::vector<std::shared_ptr<const PreparedIr>> overflowBatch;
     {
@@ -853,11 +1073,25 @@ void ConvolutionReverb::setSampleRate(double sampleRate, bool updateIr) {
         }
     } else if (!rawCustomIr_.empty()) {
         if (!preparedIr_ || preparedIr_->createdSampleRate != static_cast<int>(std::round(coreRate_))) {
-            auto customIr = PreparedIr::createCustom(
-                rawCustomSampleRate_, rawCustomIr_.data(), rawCustomFrames_, rawCustomChannels_, coreRate_);
-            if (customIr) {
-                setPreparedIrPtr(customIr);
-                preparePartitions();
+            if (rawCustomChannels_ == 4) {
+                auto tsIr = createTrueStereoIr(rawCustomSampleRate_, rawCustomIr_.data(), rawCustomFrames_, coreRate_);
+                if (tsIr) {
+                    auto customIr = PreparedIr::create(tsIr->irLL.data(), tsIr->irRR.data(), tsIr->totalTaps);
+                    if (customIr) {
+                        const_cast<PreparedIr*>(customIr.get())->createdSampleRate = tsIr->createdSampleRate;
+                        trueStereoIr_ = std::move(tsIr);
+                        setPreparedIrPtr(customIr);
+                        preparePartitions();
+                    }
+                }
+            } else {
+                trueStereoIr_.reset();
+                auto customIr = PreparedIr::createCustom(
+                    rawCustomSampleRate_, rawCustomIr_.data(), rawCustomFrames_, rawCustomChannels_, coreRate_);
+                if (customIr) {
+                    setPreparedIrPtr(customIr);
+                    preparePartitions();
+                }
             }
         }
     }
@@ -870,6 +1104,7 @@ void ConvolutionReverb::setPreset(ReverbPreset preset) {
 
 void ConvolutionReverb::updatePreparedIr() {
     if (preset_ == ReverbPreset::Custom) return;
+    trueStereoIr_.reset();
     coreRate_ = std::min(sampleRate_, 48000.0);
     setPreparedIrPtr(PreparedIr::createSynthetic(coreRate_, static_cast<int>(preset_), static_cast<float>(damping_)));
     preparePartitions();
@@ -1083,6 +1318,7 @@ void ConvolutionReverb::applyParams(const ReverbParamSet& params) {
     // If preparedIr is provided, apply it. If null, DO NOT allocate or lock cache on audio thread.
     if (params.preparedIr) {
         if (params.preparedIr != preparedIr_) {
+            trueStereoIr_.reset();
             setPreparedIrPtr(params.preparedIr);
             preset_ = static_cast<ReverbPreset>(params.preset);
             preparePartitions();
@@ -1090,6 +1326,7 @@ void ConvolutionReverb::applyParams(const ReverbParamSet& params) {
     } else if (params.preset == static_cast<int>(ReverbPreset::Custom)) {
         // N3: If custom preset is requested without an IR, clear the stale IR so it plays dry
         if (preparedIr_ != nullptr) {
+            trueStereoIr_.reset();
             setPreparedIrPtr(nullptr);
             preset_ = ReverbPreset::Custom;
             preparePartitions();
@@ -1107,6 +1344,21 @@ bool ConvolutionReverb::loadCustomIR(const float* irInterleaved, int frames, int
     rawCustomChannels_ = channels;
     rawCustomSampleRate_ = sourceRate;
 
+    if (channels == 4) {
+        auto tsIr = createTrueStereoIr(sourceRate, irInterleaved, frames, coreRate_);
+        if (!tsIr) return false;
+        auto customIr = PreparedIr::create(tsIr->irLL.data(), tsIr->irRR.data(), tsIr->totalTaps);
+        if (!customIr) return false;
+        const_cast<PreparedIr*>(customIr.get())->createdSampleRate = tsIr->createdSampleRate;
+
+        trueStereoIr_ = std::move(tsIr);
+        setPreparedIrPtr(customIr);
+        preset_ = ReverbPreset::Custom;
+        preparePartitions();
+        return true;
+    }
+
+    trueStereoIr_.reset();
     auto customIr = PreparedIr::createCustom(sourceRate, irInterleaved, frames, channels, coreRate_);
     if (!customIr) return false;
 
@@ -1404,44 +1656,93 @@ void ConvolutionReverb::processCore(const float* inL, const float* inR, float* o
             const float* rL = &directRingL_[directPos_ + totalTaps];
             const float* rR = &directRingR_[directPos_ + totalTaps];
 
-            int tap = 0;
+            const TrueStereoIr* tsDirect = trueStereoIr_.get();
+            if (tsDirect && tsDirect->numPartitions == 0 && tsDirect->totalTaps == totalTaps) {
+                const float* irLL = tsDirect->irLL.data();
+                const float* irLR = tsDirect->irLR.data();
+                const float* irRL = tsDirect->irRL.data();
+                const float* irRR = tsDirect->irRR.data();
+                int tap = 0;
 #if defined(PULSR_HAS_NEON)
-            float32x4_t vConvL = vdupq_n_f32(0.0f);
-            float32x4_t vConvR = vdupq_n_f32(0.0f);
-            for (; tap + 4 <= totalTaps; tap += 4) {
-                float32x4_t vIrL = vld1q_f32(&irL[tap]);
-                float32x4_t vIrR = vld1q_f32(&irR[tap]);
-                float32x4_t vRL = vld1q_f32(rL - tap - 3);
-                float32x4_t vRR = vld1q_f32(rR - tap - 3);
-                float32x4_t vRL_rev = vcombine_f32(vget_high_f32(vrev64q_f32(vRL)), vget_low_f32(vrev64q_f32(vRL)));
-                float32x4_t vRR_rev = vcombine_f32(vget_high_f32(vrev64q_f32(vRR)), vget_low_f32(vrev64q_f32(vRR)));
-                vConvL = vfmaq_f32(vConvL, vIrL, vRL_rev);
-                vConvR = vfmaq_f32(vConvR, vIrR, vRR_rev);
-            }
-            convL = vaddvq_f32(vConvL);
-            convR = vaddvq_f32(vConvR);
+                float32x4_t vConvL = vdupq_n_f32(0.0f);
+                float32x4_t vConvR = vdupq_n_f32(0.0f);
+                for (; tap + 4 <= totalTaps; tap += 4) {
+                    float32x4_t vRL = vld1q_f32(rL - tap - 3);
+                    float32x4_t vRR = vld1q_f32(rR - tap - 3);
+                    float32x4_t vRL_rev = vcombine_f32(vget_high_f32(vrev64q_f32(vRL)), vget_low_f32(vrev64q_f32(vRL)));
+                    float32x4_t vRR_rev = vcombine_f32(vget_high_f32(vrev64q_f32(vRR)), vget_low_f32(vrev64q_f32(vRR)));
+                    vConvL = vfmaq_f32(vConvL, vld1q_f32(&irLL[tap]), vRL_rev);
+                    vConvL = vfmaq_f32(vConvL, vld1q_f32(&irRL[tap]), vRR_rev);
+                    vConvR = vfmaq_f32(vConvR, vld1q_f32(&irLR[tap]), vRL_rev);
+                    vConvR = vfmaq_f32(vConvR, vld1q_f32(&irRR[tap]), vRR_rev);
+                }
+                convL = vaddvq_f32(vConvL);
+                convR = vaddvq_f32(vConvR);
 #elif defined(PULSR_HAS_SSE)
-            __m128 vConvL = _mm_setzero_ps();
-            __m128 vConvR = _mm_setzero_ps();
-            for (; tap + 4 <= totalTaps; tap += 4) {
-                __m128 vIrL = _mm_loadu_ps(&irL[tap]);
-                __m128 vIrR = _mm_loadu_ps(&irR[tap]);
-                __m128 vRL = _mm_loadu_ps(rL - tap - 3);
-                __m128 vRR = _mm_loadu_ps(rR - tap - 3);
-                __m128 vRL_rev = _mm_shuffle_ps(vRL, vRL, _MM_SHUFFLE(0, 1, 2, 3));
-                __m128 vRR_rev = _mm_shuffle_ps(vRR, vRR, _MM_SHUFFLE(0, 1, 2, 3));
-                vConvL = _mm_add_ps(vConvL, _mm_mul_ps(vIrL, vRL_rev));
-                vConvR = _mm_add_ps(vConvR, _mm_mul_ps(vIrR, vRR_rev));
-            }
-            alignas(16) float sumL[4], sumR[4];
-            _mm_store_ps(sumL, vConvL);
-            _mm_store_ps(sumR, vConvR);
-            convL = sumL[0] + sumL[1] + sumL[2] + sumL[3];
-            convR = sumR[0] + sumR[1] + sumR[2] + sumR[3];
+                __m128 vConvL = _mm_setzero_ps();
+                __m128 vConvR = _mm_setzero_ps();
+                for (; tap + 4 <= totalTaps; tap += 4) {
+                    __m128 vRL = _mm_loadu_ps(rL - tap - 3);
+                    __m128 vRR = _mm_loadu_ps(rR - tap - 3);
+                    __m128 vRL_rev = _mm_shuffle_ps(vRL, vRL, _MM_SHUFFLE(0, 1, 2, 3));
+                    __m128 vRR_rev = _mm_shuffle_ps(vRR, vRR, _MM_SHUFFLE(0, 1, 2, 3));
+                    vConvL = _mm_add_ps(vConvL, _mm_mul_ps(_mm_loadu_ps(&irLL[tap]), vRL_rev));
+                    vConvL = _mm_add_ps(vConvL, _mm_mul_ps(_mm_loadu_ps(&irRL[tap]), vRR_rev));
+                    vConvR = _mm_add_ps(vConvR, _mm_mul_ps(_mm_loadu_ps(&irLR[tap]), vRL_rev));
+                    vConvR = _mm_add_ps(vConvR, _mm_mul_ps(_mm_loadu_ps(&irRR[tap]), vRR_rev));
+                }
+                alignas(16) float sumL[4], sumR[4];
+                _mm_store_ps(sumL, vConvL);
+                _mm_store_ps(sumR, vConvR);
+                convL = sumL[0] + sumL[1] + sumL[2] + sumL[3];
+                convR = sumR[0] + sumR[1] + sumR[2] + sumR[3];
 #endif
-            for (; tap < totalTaps; ++tap) {
-                convL += rL[-tap] * irL[tap];
-                convR += rR[-tap] * irR[tap];
+                for (; tap < totalTaps; ++tap) {
+                    const float xL = rL[-tap];
+                    const float xR = rR[-tap];
+                    convL += xL * irLL[tap] + xR * irRL[tap];
+                    convR += xL * irLR[tap] + xR * irRR[tap];
+                }
+            } else {
+                int tap = 0;
+#if defined(PULSR_HAS_NEON)
+                float32x4_t vConvL = vdupq_n_f32(0.0f);
+                float32x4_t vConvR = vdupq_n_f32(0.0f);
+                for (; tap + 4 <= totalTaps; tap += 4) {
+                    float32x4_t vIrL = vld1q_f32(&irL[tap]);
+                    float32x4_t vIrR = vld1q_f32(&irR[tap]);
+                    float32x4_t vRL = vld1q_f32(rL - tap - 3);
+                    float32x4_t vRR = vld1q_f32(rR - tap - 3);
+                    float32x4_t vRL_rev = vcombine_f32(vget_high_f32(vrev64q_f32(vRL)), vget_low_f32(vrev64q_f32(vRL)));
+                    float32x4_t vRR_rev = vcombine_f32(vget_high_f32(vrev64q_f32(vRR)), vget_low_f32(vrev64q_f32(vRR)));
+                    vConvL = vfmaq_f32(vConvL, vIrL, vRL_rev);
+                    vConvR = vfmaq_f32(vConvR, vIrR, vRR_rev);
+                }
+                convL = vaddvq_f32(vConvL);
+                convR = vaddvq_f32(vConvR);
+#elif defined(PULSR_HAS_SSE)
+                __m128 vConvL = _mm_setzero_ps();
+                __m128 vConvR = _mm_setzero_ps();
+                for (; tap + 4 <= totalTaps; tap += 4) {
+                    __m128 vIrL = _mm_loadu_ps(&irL[tap]);
+                    __m128 vIrR = _mm_loadu_ps(&irR[tap]);
+                    __m128 vRL = _mm_loadu_ps(rL - tap - 3);
+                    __m128 vRR = _mm_loadu_ps(rR - tap - 3);
+                    __m128 vRL_rev = _mm_shuffle_ps(vRL, vRL, _MM_SHUFFLE(0, 1, 2, 3));
+                    __m128 vRR_rev = _mm_shuffle_ps(vRR, vRR, _MM_SHUFFLE(0, 1, 2, 3));
+                    vConvL = _mm_add_ps(vConvL, _mm_mul_ps(vIrL, vRL_rev));
+                    vConvR = _mm_add_ps(vConvR, _mm_mul_ps(vIrR, vRR_rev));
+                }
+                alignas(16) float sumL[4], sumR[4];
+                _mm_store_ps(sumL, vConvL);
+                _mm_store_ps(sumR, vConvR);
+                convL = sumL[0] + sumL[1] + sumL[2] + sumL[3];
+                convR = sumR[0] + sumR[1] + sumR[2] + sumR[3];
+#endif
+                for (; tap < totalTaps; ++tap) {
+                    convL += rL[-tap] * irL[tap];
+                    convR += rR[-tap] * irR[tap];
+                }
             }
 
             float wetSampleL = convL;
@@ -1599,8 +1900,12 @@ void ConvolutionReverb::processCore(const float* inL, const float* inR, float* o
             // or condition variable (priority inversion / dropouts under load).
             // Both channels are convolved inline on the calling thread. The
             // threading mode is retained for API compatibility only.
-            processLeftChannelPartition(numPartitions);
-            processRightChannelPartition(numPartitions);
+            if (trueStereoIr_ && trueStereoIr_->numPartitions > 0) {
+                processTrueStereoPartition(numPartitions);
+            } else {
+                processLeftChannelPartition(numPartitions);
+                processRightChannelPartition(numPartitions);
+            }
 
             // Overlap-save block advance: current block becomes previous block.
             // Element-wise copy into preallocated storage (no reallocation).

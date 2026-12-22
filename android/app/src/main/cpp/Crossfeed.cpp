@@ -143,7 +143,7 @@ void Crossfeed::configure(double delayUs, double feedDb, double fcut) {
     feedDb_ = std::clamp(feedDb, -30.0, 0.0);
     fcut_ = std::clamp(fcut, 100.0, 5000.0);
 
-    targetDelaySamples_ = std::clamp(static_cast<float>(sampleRate_ * delayUs_ / 1e6), 1.0f, static_cast<float>(MAX_DELAY_SAMPLES - 2));
+    targetDelaySamples_ = std::clamp(static_cast<float>(sampleRate_ * delayUs_ / 1e6), 1.0f, static_cast<float>(MAX_DELAY_SAMPLES - 3));
     delaySamplesFloat_ = targetDelaySamples_;
     targetFeedLevel_ = static_cast<float>(std::pow(10.0, feedDb_ / 20.0));
 
@@ -227,6 +227,47 @@ inline void Crossfeed::processBs2bFrame(float inL, float inR, float& outL, float
                          bs2b_gain_, bs2b_lo_, bs2b_hi_, bs2b_asis_);
 }
 
+inline float Crossfeed::readDelayLagrange(const float* buffer, int writeIdx, float delaySamples) {
+    float exactReadPos = static_cast<float>(writeIdx) - delaySamples;
+    while (exactReadPos < 0.0f) exactReadPos += static_cast<float>(MAX_DELAY_SAMPLES);
+    while (exactReadPos >= static_cast<float>(MAX_DELAY_SAMPLES)) exactReadPos -= static_cast<float>(MAX_DELAY_SAMPLES);
+
+    const float baseFloor = std::floor(exactReadPos);
+    const int rdIdx0 = static_cast<int>(baseFloor) & (MAX_DELAY_SAMPLES - 1);
+    const float t = exactReadPos - baseFloor;
+
+    // For delaySamples < 2.0 (only reachable below ~40 kHz at minimal delayUs),
+    // fall back to linear interpolation so the 4-tap window never reads stale future slots.
+    if (delaySamples < 2.0f) {
+        const int rdIdx1 = (rdIdx0 + 1) & (MAX_DELAY_SAMPLES - 1);
+        const float out = (1.0f - t) * buffer[rdIdx0] + t * buffer[rdIdx1];
+        return std::isfinite(out) ? out : 0.0f;
+    }
+
+    // 4-point 3rd-order Lagrange interpolation across [n-1, n, n+1, n+2]
+    // with t in [0, 1) between y1 (n) and y2 (n+1).
+    const int rdIdxM1 = (rdIdx0 - 1 + MAX_DELAY_SAMPLES) & (MAX_DELAY_SAMPLES - 1);
+    const int rdIdx1  = (rdIdx0 + 1) & (MAX_DELAY_SAMPLES - 1);
+    const int rdIdx2  = (rdIdx0 + 2) & (MAX_DELAY_SAMPLES - 1);
+
+    const float y0 = buffer[rdIdxM1];
+    const float y1 = buffer[rdIdx0];
+    const float y2 = buffer[rdIdx1];
+    const float y3 = buffer[rdIdx2];
+
+    const float tm1 = t - 1.0f;
+    const float tm2 = t - 2.0f;
+    const float tp1 = t + 1.0f;
+
+    const float c0 = -t * tm1 * tm2 * (1.0f / 6.0f);
+    const float c1 =  tp1 * tm1 * tm2 * 0.5f;
+    const float c2 = -tp1 * t * tm2 * 0.5f;
+    const float c3 =  tp1 * t * tm1 * (1.0f / 6.0f);
+
+    const float out = c0 * y0 + c1 * y1 + c2 * y2 + c3 * y3;
+    return std::isfinite(out) ? out : 0.0f;
+}
+
 inline void Crossfeed::processCustomFrame(float l, float r, float& outL, float& outR,
                                          float currentDelay, float feedLevel, float lpCoeff, float makeup) {
     if (!std::isfinite(l)) l = 0.0f;
@@ -240,21 +281,25 @@ inline void Crossfeed::processCustomFrame(float l, float r, float& outL, float& 
     if (std::abs(lpL_) < 1e-25f) lpL_ = 0.0f;
     if (std::abs(lpR_) < 1e-25f) lpR_ = 0.0f;
 
-    float exactReadPos = static_cast<float>(writeIdx_) - currentDelay;
-    while (exactReadPos < 0.0f) exactReadPos += static_cast<float>(MAX_DELAY_SAMPLES);
-    const int rdIdx0 = static_cast<int>(exactReadPos) % MAX_DELAY_SAMPLES;
-    const int rdIdx1 = (rdIdx0 + 1) % MAX_DELAY_SAMPLES;
-    const float frac = exactReadPos - static_cast<float>(static_cast<int>(exactReadPos));
-
-    const float delayedL = (1.0f - frac) * delayBufferL_[rdIdx0] + frac * delayBufferL_[rdIdx1];
-    const float delayedR = (1.0f - frac) * delayBufferR_[rdIdx0] + frac * delayBufferR_[rdIdx1];
-
+    // Write current low-passed sample before reading so the 4-point Lagrange
+    // stencil [rdIdx0-1 .. rdIdx0+2] stays strictly within freshly written samples
+    // for all delaySamples >= 2.0.
     delayBufferL_[writeIdx_] = lpL_;
     delayBufferR_[writeIdx_] = lpR_;
-    writeIdx_ = (writeIdx_ + 1) % MAX_DELAY_SAMPLES;
 
-    outL = (l + delayedR * feedLevel) * makeup;
-    outR = (r + delayedL * feedLevel) * makeup;
+    const float safeDelay = std::isfinite(currentDelay)
+        ? std::clamp(currentDelay, 1.0f, static_cast<float>(MAX_DELAY_SAMPLES - 3))
+        : 1.0f;
+
+    const float delayedL = readDelayLagrange(delayBufferL_, writeIdx_, safeDelay);
+    const float delayedR = readDelayLagrange(delayBufferR_, writeIdx_, safeDelay);
+
+    writeIdx_ = (writeIdx_ + 1) & (MAX_DELAY_SAMPLES - 1);
+
+    const float resL = (l + delayedR * feedLevel) * makeup;
+    const float resR = (r + delayedL * feedLevel) * makeup;
+    outL = std::isfinite(resL) ? resL : 0.0f;
+    outR = std::isfinite(resR) ? resR : 0.0f;
 }
 
 inline void Crossfeed::processMixedFrame(float inL, float inR, float& outL,

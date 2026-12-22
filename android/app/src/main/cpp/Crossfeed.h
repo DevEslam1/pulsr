@@ -42,6 +42,7 @@ private:
         float inL, float inR, float& outL, float& outR,
         double a0Lo, double b1Lo, double a0Hi, double a1Hi, double b1Hi,
         double gain, double lo[2], double hi[2], double asis[2]);
+    static inline float readDelayLagrange(const float* buffer, int writeIdx, float delaySamples);
     inline void processCustomFrame(float l, float r, float& outL, float& outR,
                                    float currentDelay, float feedLevel, float lpCoeff, float makeup);
     inline void processMixedFrame(float inL, float inR, float& outL, float& outR,

@@ -23,6 +23,20 @@ double sincPi(double x) {
     return std::sin(M_PI * x) / (M_PI * x);
 }
 
+// Modified Bessel function of the first kind, order 0 (for Kaiser window).
+double besselI0(double x) {
+    const double halfX = 0.5 * std::abs(x);
+    double sum = 1.0;
+    double term = 1.0;
+    for (int k = 1; k < 40; ++k) {
+        const double r = halfX / static_cast<double>(k);
+        term *= r * r;
+        sum += term;
+        if (term < 1e-16 * sum) break;
+    }
+    return sum;
+}
+
 } // namespace
 
 std::vector<float> DacVoicing::designPrototype(int character, double fcNorm, int taps) {
@@ -34,11 +48,12 @@ std::vector<float> DacVoicing::designPrototype(int character, double fcNorm, int
 
     // Slow drops the cutoff to 0.75 of base Nyquist and uses a Hann window, so
     // the passband droops gently well below Nyquist (the NOS presentation).
-    // Sharp keeps the full-bandwidth Blackman-Harris design used elsewhere in
-    // the codebase (steep transition, deep stopband, symmetric pre-ringing).
+    // Sharp uses a Kaiser-windowed sinc (beta = 10.0, >100 dB stopband rejection
+    // and steeper transition band while preserving exact linear-phase symmetry).
+    constexpr double kKaiserBeta = 10.0;
+    const double kaiserDenom = besselI0(kKaiserBeta);
     const double fc = (character == Slow) ? fcNorm * 0.75 : fcNorm;
     std::vector<float> h(static_cast<size_t>(taps));
-    const double half = taps / 2.0;
     double sum = 0.0;
     for (int n = 0; n < taps; ++n) {
         const double t = static_cast<double>(n) - (taps - 1) / 2.0;
@@ -47,12 +62,12 @@ std::vector<float> DacVoicing::designPrototype(int character, double fcNorm, int
         if (character == Slow) {
             w = 0.5 - 0.5 * std::cos(2.0 * M_PI * (static_cast<double>(n) + 0.5) /
                                      static_cast<double>(taps));
+        } else if (taps > 1) {
+            const double r = (2.0 * static_cast<double>(n)) / static_cast<double>(taps - 1) - 1.0;
+            const double arg = std::max(0.0, 1.0 - r * r);
+            w = besselI0(kKaiserBeta * std::sqrt(arg)) / kaiserDenom;
         } else {
-            // 4-term Blackman-Harris, same coefficients as SincResampler.
-            const double nn = (t + half) / (2.0 * half);
-            const double twoPiN = 2.0 * M_PI * nn;
-            w = 0.35875 - 0.48829 * std::cos(twoPiN) + 0.14128 * std::cos(2.0 * twoPiN) -
-                0.01168 * std::cos(3.0 * twoPiN);
+            w = 1.0;
         }
         h[static_cast<size_t>(n)] = static_cast<float>(2.0 * fc * sincV * w);
         sum += h[static_cast<size_t>(n)];
@@ -65,7 +80,7 @@ std::vector<float> DacVoicing::designPrototype(int character, double fcNorm, int
 
 std::vector<float> DacVoicing::toMinimumPhase(const std::vector<float>& prototype, int outLen) {
     if (prototype.empty() || outLen <= 0) return {};
-    constexpr int N = 512; // power of two, >= 4x the prototype length
+    constexpr int N = 1024; // power of two, >= 8x the 128-tap prototype length
 
     // 1) Magnitude response of the prototype on the N-point grid.
     std::vector<FftUtil::Complex> spec(static_cast<size_t>(N), FftUtil::Complex(0.0f, 0.0f));

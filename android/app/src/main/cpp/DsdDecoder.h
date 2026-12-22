@@ -63,9 +63,10 @@ private:
     float stage2RingR_[DECIMATION_TAPS * 2] = {};
     int stage2WriteIdx_ = 0;
 
-    // Previous Stage 2 output for linear interpolation
-    float prevDecimOutL_ = 0.0f;
-    float prevDecimOutR_ = 0.0f;
+    // 4-sample Stage 2 output history [y[m-3], y[m-2], y[m-1], y[m]] for
+    // Catmull-Rom / cubic Hermite interpolation on non-integer decimation ratios.
+    float interpHistL_[4] = {};
+    float interpHistR_[4] = {};
 
     // 5Hz DC blocker states
     float dcPrevInL_ = 0.0f, dcPrevOutL_ = 0.0f;

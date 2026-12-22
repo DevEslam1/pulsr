@@ -69,6 +69,7 @@ private:
 
     std::vector<Section> sections441_;
     std::vector<Section> sections480_;
+    std::vector<Section> warpedSections_;
     std::vector<Section> activeSections_;
     std::vector<Section> crossfadeSections_;
     float sectionCrossfadeProgress_ = 1.0f;

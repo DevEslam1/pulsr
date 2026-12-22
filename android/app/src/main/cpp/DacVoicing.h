@@ -38,11 +38,11 @@ class DacVoicing {
 public:
     static constexpr int MAX_CHANNELS = 8;
     static constexpr int OVERSAMPLE = 4;
-    static constexpr int FIR_TAPS = 64;
-    static constexpr int TAPS_PER_PHASE = FIR_TAPS / OVERSAMPLE; // 16
-    // Long enough for the linear-phase combined group delay (~16 base samples)
+    static constexpr int FIR_TAPS = 128;
+    static constexpr int TAPS_PER_PHASE = FIR_TAPS / OVERSAMPLE; // 32
+    // Long enough for the linear-phase combined group delay (~31 base samples)
     // with headroom; measured delays are clamped below this.
-    static constexpr int MAX_DELAY = 48;
+    static constexpr int MAX_DELAY = 80;
 
     enum Character : int {
         Sharp = 0,

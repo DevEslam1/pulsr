@@ -16,18 +16,16 @@ constexpr double kMaxDrive = 5.0;
 constexpr double kTiltHpHz = 1800.0;
 } // namespace
 
-// FIX M-23: 32-tap polyphase sinc, Blackman-Harris windowed, across 4 phases
-// (8 taps per phase). True linear-phase prototype (fc = 0.125*Fs_os, each phase
+// 64-tap polyphase sinc, Kaiser windowed (beta=9.0), across 4 phases
+// (16 taps per phase). True linear-phase prototype (fc = 0.125*Fs_os, each phase
 // normalized to unity DC gain); the combined interpolate->decimate impulse
-// response is symmetric with its peak at base sample 7 (= DRY_DELAY) and total
-// DC gain 1.0. Longer than the previous 24-tap kernel for a deeper decimation
-// stopband (image rejection re DC: ~12 dB above 0.15*Fs_os, ~37 dB above
-// 0.20*Fs_os, vs ~2 dB / ~5 dB before).
+// response is symmetric with its peak at base sample 15 (= DRY_DELAY) and total
+// DC gain 1.0. Stopband attenuation: >90 dB above 0.18*Fs_os, >93 dB above 0.20*Fs_os.
 const float HarmonicSaturation::polyphase4x_[OVERSAMPLE_FACTOR][TAPS_PER_PHASE] = {
-    { -0.000002f, 0.001019f, -0.015667f, 0.103639f, 0.968717f, -0.066211f, 0.008894f, -0.000389f },  // Phase 0 (1/4-aligned, near-passthrough)
-    { -0.000057f, 0.005586f, -0.063263f, 0.405135f, 0.743252f, -0.101779f, 0.011414f, -0.000289f },  // Phase 1 (1/4)
-    { -0.000289f, 0.011414f, -0.101779f, 0.743252f, 0.405135f, -0.063263f, 0.005586f, -0.000057f },  // Phase 2 (2/4)
-    { -0.000389f, 0.008894f, -0.066211f, 0.968717f, 0.103639f, -0.015667f, 0.001019f, -0.000002f }   // Phase 3 (3/4)
+    { -0.00001414f, +0.00025696f, -0.00126684f, +0.00410317f, -0.01053445f, +0.02362134f, -0.05091225f, +0.13209017f, +0.97345350f, -0.09925604f, +0.04186120f, -0.01945977f, +0.00845616f, -0.00314082f, +0.00089489f, -0.00015308f },  // Phase 0
+    { -0.00009615f, +0.00098072f, -0.00422389f, +0.01275864f, -0.03141585f, +0.06902300f, -0.15078505f, +0.45809430f, +0.77668593f, -0.18775055f, +0.08346230f, -0.03853021f, +0.01622845f, -0.00571147f, +0.00148191f, -0.00020208f },  // Phase 1
+    { -0.00020208f, +0.00148191f, -0.00571147f, +0.01622845f, -0.03853021f, +0.08346230f, -0.18775055f, +0.77668593f, +0.45809430f, -0.15078505f, +0.06902300f, -0.03141585f, +0.01275864f, -0.00422389f, +0.00098072f, -0.00009615f },  // Phase 2
+    { -0.00015308f, +0.00089489f, -0.00314082f, +0.00845616f, -0.01945977f, +0.04186120f, -0.09925604f, +0.97345350f, +0.13209017f, -0.05091225f, +0.02362134f, -0.01053445f, +0.00410317f, -0.00126684f, +0.00025696f, -0.00001414f }   // Phase 3
 };
 
 HarmonicSaturation::HarmonicSaturation() {
@@ -89,6 +87,7 @@ void HarmonicSaturation::applyParams(const SaturationParamSet& params) {
 void HarmonicSaturation::reset() {
     std::memset(hpState_, 0, sizeof(hpState_));
     std::memset(history_, 0, sizeof(history_));
+    std::memset(adaaPrevX_, 0, sizeof(adaaPrevX_));
     std::memset(dcX_, 0, sizeof(dcX_));
     std::memset(dcY_, 0, sizeof(dcY_));
     std::memset(decimHistory_, 0, sizeof(decimHistory_));
@@ -151,6 +150,46 @@ static inline float shapeSample(float x, double k, float invNorm, int mode) {
     }
     // Mode 0: Tape (symmetric tanh)
     return std::tanh(xin) * invNorm;
+}
+
+// Numerically stable ln(cosh(u)) = |u| + ln(1 + exp(-2|u|)) - ln(2)
+static inline double logCosh(double u) {
+    constexpr double kLn2 = 0.69314718055994530941723212145818;
+    const double a = std::abs(u);
+    return a + std::log1p(std::exp(-2.0 * a)) - kLn2;
+}
+
+// 1st-order Antiderivative Antialiasing (ADAA) for the tanh / biased-triode /
+// Class-A waveshapers. Evaluated in double precision to suppress cancellation
+// near small differences; falls back to midpoint evaluation when
+// |x - xPrev| < 1e-5f or |k*(x - xPrev)| < 1e-5.
+static inline float shapeSampleAdaa(float x, float xPrev, double k, float invNorm, int mode) {
+    const float dxF = x - xPrev;
+    const double u = k * static_cast<double>(x);
+    const double uPrev = k * static_cast<double>(xPrev);
+    const double du = u - uPrev;
+    if (std::abs(dxF) < 1e-5f || std::abs(du) < 1e-5) {
+        return shapeSample(0.5f * (x + xPrev), k, invNorm, mode);
+    }
+
+    double adaa = 0.0;
+    if (mode == 1) {
+        constexpr double kTubeBias = 0.40;
+        constexpr double kTubeQuiescent = 0.3799489622552249; // std::tanh(0.40)
+        const double F1 = logCosh(u + kTubeBias) - kTubeQuiescent * u;
+        const double F0 = logCosh(uPrev + kTubeBias) - kTubeQuiescent * uPrev;
+        adaa = (F1 - F0) / du;
+    } else if (mode == 2) {
+        constexpr double kAnalogBias = 0.80;
+        constexpr double kAnalogQuiescent = 0.6640367702678489; // std::tanh(0.80)
+        const double F1 = logCosh(u + kAnalogBias) - kAnalogQuiescent * u;
+        const double F0 = logCosh(uPrev + kAnalogBias) - kAnalogQuiescent * uPrev;
+        adaa = (F1 - F0) / du;
+    } else {
+        adaa = (logCosh(u) - logCosh(uPrev)) / du;
+    }
+    const float out = static_cast<float>(adaa) * invNorm;
+    return std::isfinite(out) ? out : shapeSample(x, k, invNorm, mode);
 }
 
 inline void HarmonicSaturation::processFrameStereo(float inL, float inR, float& outL, float& outR,
@@ -253,17 +292,19 @@ inline void HarmonicSaturation::processFrameStereo(float inL, float inR, float& 
             }
 
             const int dIdx = (decimIdx_ + p) % DECIM_HISTORY_LEN;
-            float shL = shapeSample(emphL, k, invNorm, mode);
-            float shR = shapeSample(emphR, k, invNorm, mode);
+            float shL = shapeSampleAdaa(emphL, adaaPrevX_[0], k, invNorm, mode);
+            float shR = shapeSampleAdaa(emphR, adaaPrevX_[1], k, invNorm, mode);
             if (modeCrossfadeProgress_ < 1.0f) {
-                const float oldShL = shapeSample(emphL, k, invNorm, prevMode_);
-                const float oldShR = shapeSample(emphR, k, invNorm, prevMode_);
+                const float oldShL = shapeSampleAdaa(emphL, adaaPrevX_[0], k, invNorm, prevMode_);
+                const float oldShR = shapeSampleAdaa(emphR, adaaPrevX_[1], k, invNorm, prevMode_);
                 const float cfAngle = modeCrossfadeProgress_ * (static_cast<float>(M_PI) * 0.5f);
                 const float oldW = std::cos(cfAngle);
                 const float newW = std::sin(cfAngle);
                 shL = oldW * oldShL + newW * shL;
                 shR = oldW * oldShR + newW * shR;
             }
+            adaaPrevX_[0] = emphL;
+            adaaPrevX_[1] = emphR;
             decimHistory_[0][dIdx] = shL;
             decimHistory_[1][dIdx] = shR;
         }
@@ -404,8 +445,9 @@ void HarmonicSaturation::process(float* L, float* R, int frames) {
     const double k = smoothedDrive_ * kMaxDrive;
     const bool driveActive = k > 1e-9;
     if (driveActive && !wasDriveActive_) {
-        // Clear stale decimation/DC/tilt history before re-entering saturation.
+        // Clear stale decimation/DC/tilt/ADAA history before re-entering saturation.
         std::memset(decimHistory_, 0, sizeof(decimHistory_));
+        std::memset(adaaPrevX_, 0, sizeof(adaaPrevX_));
         std::memset(dcX_, 0, sizeof(dcX_));
         std::memset(dcY_, 0, sizeof(dcY_));
         std::memset(hpState_, 0, sizeof(hpState_));
@@ -461,6 +503,7 @@ void HarmonicSaturation::processInterleaved(float* buffer, int frames, int chann
     const bool driveActive = k > 1e-9;
     if (driveActive && !wasDriveActive_) {
         std::memset(decimHistory_, 0, sizeof(decimHistory_));
+        std::memset(adaaPrevX_, 0, sizeof(adaaPrevX_));
         std::memset(dcX_, 0, sizeof(dcX_));
         std::memset(dcY_, 0, sizeof(dcY_));
         std::memset(hpState_, 0, sizeof(hpState_));
@@ -564,14 +607,15 @@ void HarmonicSaturation::processInterleaved(float* buffer, int frames, int chann
 
                     // Store shaped output into decimation history ring buffer
                     const int dIdx = (decimIdx_ + p) % DECIM_HISTORY_LEN;
-                    float sh = shapeSample(emph, k, invNorm, mode);
+                    float sh = shapeSampleAdaa(emph, adaaPrevX_[ch], k, invNorm, mode);
                     if (modeCrossfadeProgress_ < 1.0f) {
-                        const float oldSh = shapeSample(emph, k, invNorm, prevMode_);
+                        const float oldSh = shapeSampleAdaa(emph, adaaPrevX_[ch], k, invNorm, prevMode_);
                         const float cfAngle = modeCrossfadeProgress_ * (static_cast<float>(M_PI) * 0.5f);
                         const float oldW = std::cos(cfAngle);
                         const float newW = std::sin(cfAngle);
                         sh = oldW * oldSh + newW * sh;
                     }
+                    adaaPrevX_[ch] = emph;
                     decimHistory_[ch][dIdx] = sh;
                 }
                 // Only advance decimIdx_ once per frame (after all channels processed)

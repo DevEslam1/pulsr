@@ -34,17 +34,32 @@ public:
     double getLowWidth() const { return targetLowWidth_; }
     double getMidWidth() const { return targetMidWidth_; }
     double getHighWidth() const { return targetHighWidth_; }
+    double getCorrelation() const {
+        const double denom = std::sqrt(corrLL_ * corrRR_) + 1e-12;
+        return std::clamp(corrLR_ / denom, -1.0, 1.0);
+    }
+    double getCorrelationGuard() const { return smoothedCorrGuard_; }
 
     void process(float* L, float* R, int frames);
     void processInterleaved(float* buffer, int frames, int channels = 2);
 
 private:
     void updateCrossovers();
+    float computeSafeWidthPlanar(const float* L, const float* R, int frames, float w);
+    float computeSafeWidthInterleaved(const float* buffer, int frames, int channels, float w);
+    double updateCorrelationGuardSample(double l, double r, double width);
 
     double sampleRate_ = 48000.0;
     double targetWidth_ = 1.0;
     double smoothedWidth_ = 1.0;
     bool enabled_ = false;
+
+    // Zero-RT-alloc real-time phase-correlation safety guard (prevents mono collapse when width > 1.0)
+    double corrLR_ = 0.0;
+    double corrLL_ = 0.0;
+    double corrRR_ = 0.0;
+    double corrCoeff_ = 0.0;
+    double smoothedCorrGuard_ = 1.0;
 
     // Multiband imaging state
     bool multiband_ = false;
