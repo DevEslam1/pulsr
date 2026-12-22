@@ -11,6 +11,7 @@ import '../../../../core/constants/app_typography.dart';
 import '../../../../core/motion/pulsr_motion.dart';
 import '../../../../core/services/radio_station_store.dart';
 import '../../../../core/theme/aura_theme.dart';
+import '../../../../core/utils/error_logger.dart';
 import '../../../../core/theme/pulsr_button_style.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/widgets/cached_artwork.dart';
@@ -494,7 +495,13 @@ class _QuranRadioHeroCarouselState extends State<QuranRadioHeroCarousel> {
     try {
       final player = _resolvePlayerCubit(context);
       if (player.state.isPlaying) return;
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed(
+        'QuranRadioHeroCarousel._onAutoScrollTick',
+        e,
+        st,
+      );
+    }
     final nextPage = (_currentPage + 1) % _stations.length;
     _goToPage(nextPage);
   }

@@ -48,6 +48,7 @@ void main() {
       expect(PulsrChannels.fileOpener, 'com.pulsr.music/file_opener');
       expect(PulsrChannels.lyrics, 'com.pulsr.music/lyrics');
       expect(PulsrChannels.battery, 'com.pulsr.music/battery_optimization');
+      expect(PulsrChannels.playbackTile, 'com.pulsr.music/playback_tile');
     });
 
     test('LinkedHashSet strictly maintains insertion order for FIFO eviction',

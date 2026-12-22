@@ -851,6 +851,7 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
         queueIndex: _currentIndex,
       ),
     );
+    _syncPlaybackTile(isPlaying);
   }
 
   /// Whether the queue holds another entry to skip to in [forward] direction.
@@ -2246,4 +2247,6 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
   bool get _disposed;
 
   void _notifyTrackChanged(SongsTableData song);
+
+  void _syncPlaybackTile(bool playing);
 }

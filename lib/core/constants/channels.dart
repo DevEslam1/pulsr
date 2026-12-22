@@ -29,6 +29,7 @@ abstract final class PulsrChannels {
   static const updater = 'com.pulsr.music/updater';
   static const purity = 'com.pulsr.music/purity';
   static const devicePerformance = 'com.pulsr.music/device_performance';
+  static const playbackTile = 'com.pulsr.music/playback_tile';
 }
 
 typedef Channels = PulsrChannels;

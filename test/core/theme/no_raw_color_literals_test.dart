@@ -32,6 +32,18 @@ const List<String> _wave1ACleanedNoColorsFiles = [
   'lib/features/player/presentation/themes/painters/waveform_stage.dart',
 ];
 
+/// Directories with zero `Colors.*` literals (including `Colors.transparent`).
+const List<String> _zeroMaterialColorsDirectories = [
+  'lib/features/library',
+  'lib/features/folder_detail',
+  'lib/features/genre_detail',
+  'lib/features/year_detail',
+  'lib/features/smart_playlist_builder',
+  'lib/features/splash',
+  'lib/features/widgets',
+  'lib/features/tag_editor',
+];
+
 final RegExp _rawHexColorPattern =
     RegExp(r'\bColor\s*\(\s*0x[0-9A-Fa-f]+\s*\)');
 final RegExp _rawFromColorPattern = RegExp(r'\bColor\.from(?:ARGB|RGBO)\s*\(');
@@ -145,6 +157,30 @@ void main() {
         isEmpty,
         reason:
             'Wave 1A cleaned files must resolve colors from PlayerSurfacePalette / AuraTheme:\n'
+            '${violations.join('\n')}',
+      );
+    });
+
+    test('clean Track 2 feature directories have zero Colors.* literals', () {
+      final violations = <String>[];
+      for (final dirPath in _zeroMaterialColorsDirectories) {
+        final dir = Directory(dirPath);
+        expect(dir.existsSync(), isTrue, reason: 'Missing dir: $dirPath');
+        for (final entity in dir.listSync(recursive: true)) {
+          if (entity is! File || !entity.path.endsWith('.dart')) continue;
+          final relPath = _normalizePath(entity.path);
+          final count = _countMatches(entity, _materialColorsPattern);
+          if (count > 0) {
+            violations.add('$relPath: found $count raw Colors.* literal(s)');
+          }
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'Clean Track 2 directories must resolve colors from AuraTheme / AppColors:\n'
             '${violations.join('\n')}',
       );
     });

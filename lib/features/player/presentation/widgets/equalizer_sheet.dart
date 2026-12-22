@@ -168,12 +168,8 @@ class _EqualizerSheetState extends State<EqualizerSheet>
   bool _autoPreampFallback = false;
 
   bool get _autoPreampEnabled {
-    try {
-      final manager = _cachedEqualizerManager;
-      if (manager != null) return manager.autoPreampEnabled;
-    } catch (_) {
-      // Fallback when a mock EqualizerManager leaves autoPreampEnabled unstubbed.
-    }
+    final manager = _cachedEqualizerManager;
+    if (manager != null) return manager.autoPreampEnabled;
     return _autoPreampFallback;
   }
 
@@ -186,22 +182,14 @@ class _EqualizerSheetState extends State<EqualizerSheet>
   }
 
   bool get _effectiveIsAbComparing {
-    try {
-      final manager = _cachedEqualizerManager;
-      if (manager != null) return manager.isAbComparisonActive;
-    } catch (_) {
-      // Fallback when a mock EqualizerManager leaves isAbComparisonActive unstubbed.
-    }
+    final manager = _cachedEqualizerManager;
+    if (manager != null) return manager.isAbComparisonActive;
     return _fallbackAbComparing;
   }
 
   ComparisonSlot get _effectiveComparisonSlot {
-    try {
-      final manager = _cachedEqualizerManager;
-      if (manager != null) return manager.activeComparisonSlot;
-    } catch (_) {
-      // Fallback when a mock EqualizerManager leaves activeComparisonSlot unstubbed.
-    }
+    final manager = _cachedEqualizerManager;
+    if (manager != null) return manager.activeComparisonSlot;
     return _fallbackComparisonSlot;
   }
 

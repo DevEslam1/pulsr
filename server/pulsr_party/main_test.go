@@ -542,6 +542,10 @@ func TestLiveBadge(t *testing.T) {
 }
 
 func TestRequestOrigin(t *testing.T) {
+	oldAllowed := config.AllowedOrigins
+	config.AllowedOrigins = []string{"https://example.com"}
+	t.Cleanup(func() { config.AllowedOrigins = oldAllowed })
+
 	r := httptest.NewRequest("GET", "http://example.com/invite/ABC123", nil)
 	r.Header.Set("X-Forwarded-Proto", "https")
 
@@ -556,6 +560,18 @@ func TestRequestOrigin(t *testing.T) {
 		t.Errorf("Expected https://example.com, got %s", got)
 	}
 
+	// Untrusted Host headers must be rejected when PublicOrigin is unset.
+	evil := httptest.NewRequest("GET", "http://evil.example/invite/ABC123", nil)
+	if got := requestOrigin(evil); got != "" {
+		t.Errorf("Expected empty origin for untrusted host, got %s", got)
+	}
+
+	// Loopback hosts remain allowed without JAM_ALLOWED_ORIGINS.
+	local := httptest.NewRequest("GET", "http://127.0.0.1:8000/invite/ABC123", nil)
+	if got := requestOrigin(local); got != "http://127.0.0.1:8000" {
+		t.Errorf("Expected http://127.0.0.1:8000, got %s", got)
+	}
+
 	// An explicit public origin wins over request headers.
 	config.PublicOrigin = "https://party.example.com"
 	t.Cleanup(func() { config.PublicOrigin = "" })
@@ -563,10 +579,79 @@ func TestRequestOrigin(t *testing.T) {
 		t.Errorf("Expected https://party.example.com, got %s", got)
 	}
 
-	// When unset it falls back to inference.
+	// When unset it falls back to trusted inference.
 	config.PublicOrigin = ""
 	if got := requestOrigin(r); got != "https://example.com" {
 		t.Errorf("Expected fallback to https://example.com, got %s", got)
+	}
+}
+
+func TestInviteLandingRejectsUntrustedHost(t *testing.T) {
+	ts := setupTestServer()
+	defer ts.Close()
+
+	p, err := store.Create()
+	if err != nil {
+		t.Fatalf("Party creation failed: %v", err)
+	}
+
+	oldAllowed := config.AllowedOrigins
+	oldPublic := config.PublicOrigin
+	t.Cleanup(func() {
+		config.AllowedOrigins = oldAllowed
+		config.PublicOrigin = oldPublic
+	})
+	config.AllowedOrigins = nil
+	config.PublicOrigin = ""
+
+	for _, badHost := range []string{"evil.example", "evil.example:8000", "localhost@evil.example", "localhost/evil"} {
+		req := httptest.NewRequest(http.MethodGet, "/invite/"+p.Code, nil)
+		req.Host = badHost
+		rec := httptest.NewRecorder()
+		handleInviteLanding(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("Host %q: expected 400, got %d", badHost, rec.Code)
+		}
+		body := rec.Body.String()
+		if strings.Contains(body, "evil.example") || strings.Contains(body, "pulsr://") || strings.Contains(body, "intent://") {
+			t.Errorf("Host %q: response leaked untrusted host or deep link: %s", badHost, body)
+		}
+	}
+
+	config.AllowedOrigins = []string{"https://party.example.org"}
+	reqAllowed := httptest.NewRequest(http.MethodGet, "/invite/"+p.Code, nil)
+	reqAllowed.Host = "party.example.org"
+	recAllowed := httptest.NewRecorder()
+	handleInviteLanding(recAllowed, reqAllowed)
+	if recAllowed.Code != http.StatusOK {
+		t.Fatalf("allowed host: expected 200, got %d", recAllowed.Code)
+	}
+	if !strings.Contains(recAllowed.Body.String(), "party.example.org") {
+		t.Errorf("allowed host: expected deep link to contain party.example.org")
+	}
+
+	config.AllowedOrigins = nil
+	for _, localHost := range []string{"localhost:8000", "127.0.0.1:8000", "[::1]:8000"} {
+		reqLocal := httptest.NewRequest(http.MethodGet, "/invite/"+p.Code, nil)
+		reqLocal.Host = localHost
+		recLocal := httptest.NewRecorder()
+		handleInviteLanding(recLocal, reqLocal)
+		if recLocal.Code != http.StatusOK {
+			t.Errorf("loopback host %q: expected 200, got %d", localHost, recLocal.Code)
+		}
+	}
+
+	config.PublicOrigin = "https://party.example.com"
+	reqPub := httptest.NewRequest(http.MethodGet, "/invite/"+p.Code, nil)
+	reqPub.Host = "evil.example"
+	recPub := httptest.NewRecorder()
+	handleInviteLanding(recPub, reqPub)
+	if recPub.Code != http.StatusOK {
+		t.Fatalf("PublicOrigin override: expected 200, got %d", recPub.Code)
+	}
+	pubBody := recPub.Body.String()
+	if !strings.Contains(pubBody, "server=https%3A%2F%2Fparty.example.com") || strings.Contains(pubBody, "evil.example") {
+		t.Errorf("PublicOrigin override: unexpected body %s", pubBody)
 	}
 }
 

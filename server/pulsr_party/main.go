@@ -87,6 +87,9 @@ func main() {
 	handler := corsMiddleware(buildMux())
 
 	addr := fmt.Sprintf("0.0.0.0:%d", config.Port)
+	if config.PublicOrigin == "" && !isLoopbackBindAddr(addr) {
+		log.Printf("WARNING: JAM_PUBLIC_ORIGIN is unset while listening on %s; invite links will reject untrusted Host headers. Set JAM_PUBLIC_ORIGIN in production.", addr)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -927,9 +930,79 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
 </body>
 </html>`))
 
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	if addr, err := netip.ParseAddr(host); err == nil {
+		return addr.Unmap().IsLoopback()
+	}
+	return false
+}
+
+func isLoopbackBindAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	return isLoopbackHost(host)
+}
+
+func extractRequestHostname(rawHost string) (string, bool) {
+	if rawHost == "" || strings.ContainsAny(rawHost, " \t\r\n/?#@\\") {
+		return "", false
+	}
+	if strings.HasPrefix(rawHost, "[") {
+		if strings.HasSuffix(rawHost, "]") {
+			return rawHost[1 : len(rawHost)-1], true
+		}
+		h, _, err := net.SplitHostPort(rawHost)
+		if err != nil {
+			return "", false
+		}
+		return h, true
+	}
+	if strings.Count(rawHost, ":") == 1 {
+		h, _, err := net.SplitHostPort(rawHost)
+		if err != nil {
+			return "", false
+		}
+		return h, true
+	}
+	if strings.Contains(rawHost, ":") {
+		return "", false
+	}
+	return rawHost, true
+}
+
+func isTrustedRequestHost(rawHost string) bool {
+	hostname, ok := extractRequestHostname(rawHost)
+	if !ok {
+		return false
+	}
+	if isLoopbackHost(hostname) {
+		return true
+	}
+	lowerRaw := strings.ToLower(rawHost)
+	for _, allowed := range config.AllowedOrigins {
+		u, err := url.Parse(allowed)
+		if err != nil || u.Host == "" {
+			continue
+		}
+		if strings.ToLower(u.Host) == lowerRaw {
+			return true
+		}
+	}
+	return false
+}
+
 func requestOrigin(r *http.Request) string {
 	if config.PublicOrigin != "" {
 		return config.PublicOrigin
+	}
+	host := strings.TrimSpace(r.Host)
+	if !isTrustedRequestHost(host) {
+		return ""
 	}
 	proto := "http"
 	if r.TLS != nil {
@@ -943,10 +1016,6 @@ func requestOrigin(r *http.Request) string {
 				proto = cand
 			}
 		}
-	}
-	host := r.Host
-	if host == "" {
-		host = "localhost"
 	}
 	return fmt.Sprintf("%s://%s", proto, host)
 }
@@ -964,6 +1033,15 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		_ = inviteTemplate.Execute(w, invitePageData{
 			Code:     r.PathValue("code"),
+			IsActive: false,
+		})
+		return
+	}
+
+	if origin == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		_ = inviteTemplate.Execute(w, invitePageData{
+			Code:     code,
 			IsActive: false,
 		})
 		return

@@ -159,7 +159,14 @@ mixin LibraryFavoritesTab on State<LibraryScreen> {
         );
         try {
           authCubit.syncNow();
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log(
+            'Failed to trigger cloud sync after syncing YTM likes',
+            error: e,
+            stackTrace: st,
+            category: 'LibraryFavoritesTab',
+          );
+        }
       }
     } catch (e) {
       if (context.mounted) {
@@ -390,7 +397,14 @@ mixin LibraryFavoritesTab on State<LibraryScreen> {
                               // Trigger cloud sync if authenticated
                               try {
                                 authCubit.syncNow();
-                              } catch (_) {}
+                              } catch (e, st) {
+                                ErrorLogger.log(
+                                  'Failed to trigger cloud sync after importing online playlist',
+                                  error: e,
+                                  stackTrace: st,
+                                  category: 'LibraryFavoritesTab',
+                                );
+                              }
                             }
                           } catch (e) {
                             if (!ctx.mounted) return;

@@ -218,6 +218,12 @@ abstract class AppColors {
 
   static const Color inkSlate = Color(0xFF0F1724);
 
+  // Theme personality preview card swatches
+  static const Color previewDarkCard = Color(0xFF141418);
+  static const Color previewLightCard = Color(0xFFF6F4EF);
+  static const Color previewLightTitle = Color(0xFF18181B);
+  static const Color previewLightTagline = Color(0xFF52525B);
+
   static Color scrimAt(double alpha) =>
       const Color(0xFF000000).withValues(alpha: alpha);
 

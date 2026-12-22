@@ -125,6 +125,9 @@ void main() {
     testWidgets('caches a DI-registered EqualizerManager when present',
         (tester) async {
       final manager = MockEqualizerManager();
+      when(() => manager.isAbComparisonActive).thenReturn(false);
+      when(() => manager.activeComparisonSlot).thenReturn(ComparisonSlot.slotA);
+      when(() => manager.autoPreampEnabled).thenReturn(false);
       getIt.registerSingleton<EqualizerManager>(manager);
       addTearDown(() async {
         if (getIt.isRegistered<EqualizerManager>()) {

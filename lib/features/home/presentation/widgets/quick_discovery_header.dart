@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/aura_theme.dart';
+import '../../../../core/utils/error_logger.dart';
 import '../../../../core/utils/adaptive.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/utils/pulsr_haptics.dart';
@@ -303,7 +304,15 @@ class CompactSourceScopeSwitcher extends StatelessWidget {
         SourceScopeSwitcher.storageKey(persistKey),
         scope.name,
       );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to persist source scope preference',
+        error: e,
+        stackTrace: st,
+        category: 'QuickDiscoveryHeader',
+        meta: {'persistKey': persistKey, 'scope': scope.name},
+      );
+    }
   }
 
   void _selectScope(SourceScope next) {

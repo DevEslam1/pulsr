@@ -14,6 +14,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/config/app_config.dart';
+import '../../core/constants/channels.dart';
 import '../../core/constants/prefs_keys.dart';
 import '../../core/di/injection.dart';
 import '../../core/errors/failures.dart';
@@ -573,6 +574,19 @@ class PulsrAudioHandler extends BaseAudioHandler
   // Last index reacted to from currentIndexStream, to drop duplicate emits.
   @override
   int _lastGaplessIndex = -1;
+
+  bool? _lastPlaybackTilePlaying;
+
+  @override
+  void _syncPlaybackTile(bool playing) {
+    if (!Platform.isAndroid || _lastPlaybackTilePlaying == playing) return;
+    _lastPlaybackTilePlaying = playing;
+    try {
+      const MethodChannel(PulsrChannels.playbackTile)
+          .invokeMethod<bool>('setPlaying', {'playing': playing})
+          .catchError((Object _) => false);
+    } catch (_) {}
+  }
 
   // Target index for current gapless load; used to filter transient ExoPlayer index 0 emits
   @override

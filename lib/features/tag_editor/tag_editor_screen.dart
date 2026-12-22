@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/constants/app_colors.dart';
 import '../../core/di/injection.dart';
 import '../../core/services/metadata_search_service.dart';
 import '../../core/theme/aura_theme.dart';
@@ -952,7 +953,7 @@ class _SavingOverlay extends StatelessWidget {
       liveRegion: true,
       container: true,
       child: Container(
-        color: Colors.black45,
+        color: AppColors.scrimLight,
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,

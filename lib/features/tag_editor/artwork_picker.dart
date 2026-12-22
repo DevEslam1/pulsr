@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:on_audio_query/on_audio_query.dart';
+import '../../core/constants/app_colors.dart';
 import '../../core/theme/aura_theme.dart';
 import '../../core/utils/l10n_extensions.dart';
 import '../../core/widgets/cached_artwork.dart';
@@ -49,7 +50,7 @@ class ArtworkPicker extends StatelessWidget {
                   color: p.surfaceContainer,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withAlpha(50),
+                      color: AppColors.scrimAt(50 / 255),
                       blurRadius: 16,
                       offset: const Offset(0, 8),
                     ),
@@ -94,7 +95,7 @@ class ArtworkPicker extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     borderRadius: AppRadii.r20All,
-                    color: Colors.black.withAlpha(70),
+                    color: AppColors.scrimAt(70 / 255),
                   ),
                 ),
               ),
@@ -110,8 +111,8 @@ class ArtworkPicker extends StatelessWidget {
                       color: p.accent.withAlpha(200),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.camera_alt_rounded,
-                        color: Colors.white, size: 28),
+                    child: Icon(Icons.camera_alt_rounded,
+                        color: p.onAccent, size: 28),
                   ),
                 ),
               ),

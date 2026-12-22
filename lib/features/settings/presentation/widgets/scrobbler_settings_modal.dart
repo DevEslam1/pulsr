@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/services/scrobbler_service.dart';
 import '../../../../core/theme/aura_theme.dart';
+import '../../../../core/utils/error_logger.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 
 import '../../../../core/widgets/pulsr_bottom_sheet.dart';
@@ -58,40 +59,92 @@ class _ScrobblerConfigSheetState extends State<ScrobblerConfigSheet> {
     super.dispose();
   }
 
+  Future<String> _getSecureOrMigrate(
+    SharedPreferences prefs,
+    FlutterSecureStorage secureStorage,
+    String secureKey,
+    String legacyKey,
+  ) async {
+    try {
+      final val = await secureStorage.read(key: secureKey);
+      if (val != null && val.isNotEmpty) {
+        try {
+          await prefs.remove(legacyKey);
+        } catch (e, st) {
+          ErrorLogger.log(
+            'Failed to remove legacy scrobbler credential $legacyKey',
+            error: e,
+            stackTrace: st,
+            category: 'Scrobbler',
+          );
+        }
+        return val;
+      }
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to read scrobbler credential $secureKey from secure storage',
+        error: e,
+        stackTrace: st,
+        category: 'Scrobbler',
+      );
+    }
+    try {
+      final legacyVal = prefs.getString(legacyKey)?.trim();
+      if (legacyVal != null && legacyVal.isNotEmpty) {
+        try {
+          await secureStorage.write(key: secureKey, value: legacyVal);
+          final verifyVal = await secureStorage.read(key: secureKey);
+          if (verifyVal == legacyVal) {
+            await prefs.remove(legacyKey);
+          }
+        } catch (e, st) {
+          ErrorLogger.log(
+            'Failed to migrate legacy scrobbler credential $legacyKey to secure storage',
+            error: e,
+            stackTrace: st,
+            category: 'Scrobbler',
+          );
+        }
+        return legacyVal;
+      }
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to read legacy scrobbler credential $legacyKey',
+        error: e,
+        stackTrace: st,
+        category: 'Scrobbler',
+      );
+    }
+    return '';
+  }
+
   Future<void> _loadScrobblerPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     final secureStorage = getIt<FlutterSecureStorage>();
-    String lbToken = '';
-    String lastFmKey = '';
-    String lastFmSec = '';
-    String lastFmSession = '';
-    try {
-      lbToken = await secureStorage.read(
-              key: ScrobblerService.keyListenBrainzTokenSecure) ??
-          '';
-      lastFmKey = await secureStorage.read(
-              key: ScrobblerService.keyLastFmApiKeySecure) ??
-          '';
-      lastFmSec = await secureStorage.read(
-              key: ScrobblerService.keyLastFmSecretSecure) ??
-          '';
-      lastFmSession = await secureStorage.read(
-              key: ScrobblerService.keyLastFmSessionKeySecure) ??
-          '';
-    } catch (_) {}
-    if (lbToken.isEmpty) {
-      lbToken = prefs.getString(ScrobblerService.keyListenBrainzToken) ?? '';
-    }
-    if (lastFmKey.isEmpty) {
-      lastFmKey = prefs.getString(ScrobblerService.keyLastFmApiKey) ?? '';
-    }
-    if (lastFmSec.isEmpty) {
-      lastFmSec = prefs.getString(ScrobblerService.keyLastFmSecret) ?? '';
-    }
-    if (lastFmSession.isEmpty) {
-      lastFmSession =
-          prefs.getString(ScrobblerService.keyLastFmSessionKey) ?? '';
-    }
+    final lbToken = await _getSecureOrMigrate(
+      prefs,
+      secureStorage,
+      ScrobblerService.keyListenBrainzTokenSecure,
+      ScrobblerService.keyListenBrainzToken,
+    );
+    final lastFmKey = await _getSecureOrMigrate(
+      prefs,
+      secureStorage,
+      ScrobblerService.keyLastFmApiKeySecure,
+      ScrobblerService.keyLastFmApiKey,
+    );
+    final lastFmSec = await _getSecureOrMigrate(
+      prefs,
+      secureStorage,
+      ScrobblerService.keyLastFmSecretSecure,
+      ScrobblerService.keyLastFmSecret,
+    );
+    final lastFmSession = await _getSecureOrMigrate(
+      prefs,
+      secureStorage,
+      ScrobblerService.keyLastFmSessionKeySecure,
+      ScrobblerService.keyLastFmSessionKey,
+    );
     if (!mounted) return;
     setState(() {
       _listenBrainzEnabled =
@@ -116,6 +169,7 @@ class _ScrobblerConfigSheetState extends State<ScrobblerConfigSheet> {
     if (lbToken.isNotEmpty) {
       await secureStorage.write(
           key: ScrobblerService.keyListenBrainzTokenSecure, value: lbToken);
+      await prefs.remove(ScrobblerService.keyListenBrainzToken);
     } else {
       await secureStorage.delete(
           key: ScrobblerService.keyListenBrainzTokenSecure);
@@ -130,6 +184,7 @@ class _ScrobblerConfigSheetState extends State<ScrobblerConfigSheet> {
     if (lKey.isNotEmpty) {
       await secureStorage.write(
           key: ScrobblerService.keyLastFmApiKeySecure, value: lKey);
+      await prefs.remove(ScrobblerService.keyLastFmApiKey);
     } else {
       await secureStorage.delete(key: ScrobblerService.keyLastFmApiKeySecure);
       await prefs.remove(ScrobblerService.keyLastFmApiKey);
@@ -138,6 +193,7 @@ class _ScrobblerConfigSheetState extends State<ScrobblerConfigSheet> {
     if (lSec.isNotEmpty) {
       await secureStorage.write(
           key: ScrobblerService.keyLastFmSecretSecure, value: lSec);
+      await prefs.remove(ScrobblerService.keyLastFmSecret);
     } else {
       await secureStorage.delete(key: ScrobblerService.keyLastFmSecretSecure);
       await prefs.remove(ScrobblerService.keyLastFmSecret);
@@ -146,6 +202,7 @@ class _ScrobblerConfigSheetState extends State<ScrobblerConfigSheet> {
     if (lSession.isNotEmpty) {
       await secureStorage.write(
           key: ScrobblerService.keyLastFmSessionKeySecure, value: lSession);
+      await prefs.remove(ScrobblerService.keyLastFmSessionKey);
     } else {
       await secureStorage.delete(
           key: ScrobblerService.keyLastFmSessionKeySecure);

@@ -132,18 +132,18 @@ mixin SettingsAppearanceSection
                             (999.0 * item.radiusScale).clamp(2.0, 999.0);
                         final cardBg = item.prefersDarkSurface
                             ? (item.prefersAmoled
-                                ? const Color(0xFF000000)
-                                : const Color(0xFF141418))
-                            : const Color(0xFFF6F4EF);
+                                ? Colors.black
+                                : AppColors.previewDarkCard)
+                            : AppColors.previewLightCard;
                         final miniSurface = item.prefersDarkSurface
                             ? Colors.white.withValues(alpha: 0.08)
                             : Colors.black.withValues(alpha: 0.06);
                         final titleColor = item.prefersDarkSurface
                             ? Colors.white
-                            : const Color(0xFF18181B);
+                            : AppColors.previewLightTitle;
                         final taglineColor = item.prefersDarkSurface
                             ? Colors.white.withValues(alpha: 0.65)
-                            : const Color(0xFF52525B);
+                            : AppColors.previewLightTagline;
 
                         return Semantics(
                           button: true,
