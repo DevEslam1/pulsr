@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/prefs_keys.dart';
 import '../utils/l10n_extensions.dart';
 import 'pulsr_segmented_control.dart';
+import '../utils/error_logger.dart';
 
 /// Canonical scope options across Home, Search, Favorites, and Playlists.
 enum SourceScope { all, local, online }
@@ -88,7 +89,9 @@ class _SourceScopeSwitcherState extends State<SourceScopeSwitcher> {
         SourceScopeSwitcher.storageKey(widget.persistKey),
         scope.name,
       );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('SourceScopeSwitcher._persistScope', e, st);
+    }
   }
 
   @override

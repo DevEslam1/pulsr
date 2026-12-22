@@ -11,6 +11,7 @@ import '../theme/aura_theme.dart';
 import '../utils/l10n_extensions.dart';
 
 import '../utils/pulsr_haptics.dart';
+import '../utils/error_logger.dart';
 
 /// {@category DesignSystem}
 /// A shared, self-dismissing hint overlay/banner that shows once to educate
@@ -79,7 +80,9 @@ class _GestureHintOverlayState extends State<GestureHintOverlay> {
           _autoHideTimer = Timer(widget.autoDismissDuration, _dismiss);
         });
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('GestureHintOverlay._checkStatus', e, st);
+    }
   }
 
   void _dismiss({bool fromUserTap = false}) {
@@ -95,7 +98,9 @@ class _GestureHintOverlayState extends State<GestureHintOverlay> {
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool(_storageKey, true);
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('GestureHintOverlay._dismiss.persist', e, st);
+    }
     });
   }
 

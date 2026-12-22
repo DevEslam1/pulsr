@@ -19,6 +19,7 @@ import 'pulsr_bottom_sheet.dart';
 import 'pulsr_dialog.dart';
 
 import '../utils/pulsr_haptics.dart';
+import '../utils/error_logger.dart';
 
 /// {@category DesignSystem}
 /// Viewport-aware adaptive modal container and launcher.
@@ -144,7 +145,9 @@ class PulsrAdaptiveSheet extends StatelessWidget {
                         customRadius = ctx.select<SettingsCubit, double>(
                           (c) => c.state.customThemeRadius,
                         );
-                      } catch (_) {}
+                      } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrAdaptiveSheet.show.selectRadius', e, st);
+    }
                       return BorderRadius.circular(
                         ctx.personality.dialogRadius(
                           customThemeRadius: customRadius,
@@ -298,7 +301,9 @@ class PulsrAdaptiveSheet extends StatelessWidget {
           context.select<SettingsCubit, (double, double)>(
         (c) => (c.state.customThemeRadius, c.state.liquidGlassTint),
       );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrAdaptiveSheet.build.selectTheme', e, st);
+    }
 
     final rawSurface = p.isDark ? p.surface : p.surfaceElevated;
     final double baseAlpha;

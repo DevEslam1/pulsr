@@ -6,6 +6,7 @@ import '../utils/l10n_extensions.dart';
 import 'pulsr_scroll_edge_fade.dart';
 
 import '../utils/pulsr_haptics.dart';
+import '../utils/error_logger.dart';
 
 /// {@category DesignSystem}
 /// A widget that displays text normally when it fits within the parent bounds,
@@ -194,9 +195,13 @@ class _MarqueeTextState extends State<MarqueeText> {
                 curve: Curves.linear,
               );
               cycle();
-            } catch (_) {}
+            } catch (e, st) {
+      ErrorLogger.logSwallowed('MarqueeText._startScrolling.animate', e, st);
+    }
           });
-        } catch (_) {}
+        } catch (e, st) {
+      ErrorLogger.logSwallowed('MarqueeText._startScrolling.schedule', e, st);
+    }
       });
     }
 

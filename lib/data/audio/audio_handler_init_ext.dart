@@ -514,7 +514,9 @@ extension _PulsrAudioInitExt on PulsrAudioHandler {
                           _notifyTrackChanged(song);
                           await _activePlayer.pause();
                           _broadcastState(_activePlayer.playbackEvent);
-                        } catch (_) {}
+                        } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrAudioHandler._init.pauseOnEnd', e, st);
+    }
                       }());
                     }
                   }

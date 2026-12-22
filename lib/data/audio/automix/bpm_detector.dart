@@ -237,7 +237,9 @@ class BpmDetector {
         if (k is String && v is Map<String, dynamic>) {
           try {
             _cache[k] = TrackAnalysis.fromJson(v);
-          } catch (_) {}
+          } catch (e, st) {
+      ErrorLogger.logSwallowed('BpmDetector._load.parseEntry', e, st);
+    }
         }
       });
       _trimCache();

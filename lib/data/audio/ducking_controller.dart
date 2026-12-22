@@ -1,5 +1,6 @@
 // F7: Audio ducking control (navigation voice vs music).
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/utils/error_logger.dart';
 
 enum DuckingMode { duck, pause, ignore }
 
@@ -40,7 +41,9 @@ class DuckingController {
       mode = parseMode(prefs.getString(prefsModeKey));
       final v = prefs.getDouble(prefsLevelKey);
       if (v != null && v.isFinite) level = v.clamp(0.05, 1.0);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('DuckingController.load', e, st);
+    }
   }
 
   Future<void> persist() async {
@@ -48,6 +51,8 @@ class DuckingController {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(prefsModeKey, mode.name);
       await prefs.setDouble(prefsLevelKey, level);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('DuckingController.persist', e, st);
+    }
   }
 }

@@ -585,7 +585,9 @@ class PulsrAudioHandler extends BaseAudioHandler
       const MethodChannel(PulsrChannels.playbackTile)
           .invokeMethod<bool>('setPlaying', {'playing': playing})
           .catchError((Object _) => false);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrAudioHandler._syncPlaybackTile', e, st);
+    }
   }
 
   // Target index for current gapless load; used to filter transient ExoPlayer index 0 emits
@@ -1991,7 +1993,9 @@ class PulsrAudioHandler extends BaseAudioHandler
         final factor = math.pow(10, perSongDb / 20).toDouble();
         scaled = (scaled * factor).clamp(0.0, 1.0);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrAudioHandler._calculateReplayGainVolume', e, st);
+    }
     if (dvc && song.id == currentSong?.id) {
       unawaited(_pushDvcGain(_volume));
     }
@@ -2755,12 +2759,16 @@ class PulsrAudioHandler extends BaseAudioHandler
     // playback after the task is gone (B-3).
     try {
       await pause();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrAudioHandler.onTaskRemoved.pause', e, st);
+    }
     // Save AFTER pausing: saving first let the track keep playing during the
     // DB/file writes, so the stored position was already stale on resume.
     try {
       await saveCurrentPositionImmediate();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrAudioHandler.onTaskRemoved.savePosition', e, st);
+    }
     await super.onTaskRemoved();
   }
 

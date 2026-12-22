@@ -250,7 +250,9 @@ class DownloadService {
           if (await tempFile.exists()) {
             await tempFile.delete();
           }
-        } catch (_) {}
+        } catch (e, st) {
+      ErrorLogger.logSwallowed('DownloadService.writeSidecarLrc.deleteTemp', e, st);
+    }
       }
     }
   }

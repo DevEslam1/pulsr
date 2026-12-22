@@ -37,7 +37,9 @@ class AudioMemoryManager {
         maxPreloadBudgetBytes = budgetFromRamBytes(totalRam);
         return;
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('AudioMemoryManager.adaptBudgetToSystemRam', e, st);
+    }
     maxPreloadBudgetBytes = computeAdaptiveBudget();
   }
 
@@ -241,7 +243,9 @@ class AudioMemoryManager {
       if (prefetchPlayer != null && !prefetchPlayer.playing) {
         prefetchPlayer.stop().catchError((_) {});
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('AudioMemoryManager.onAppBackgrounded', e, st);
+    }
     evictExpired();
     onBackgroundReleaseRequested?.call();
   }

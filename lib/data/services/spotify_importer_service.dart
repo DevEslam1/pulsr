@@ -240,7 +240,9 @@ class SpotifyImporterService {
           final oembedData = jsonDecode(oembedBody) as Map<String, dynamic>;
           playlistTitle = oembedData['title'] as String?;
         }
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('SpotifyImporterService.fetchPlaylistTracks.oembed', e, st);
+    }
     }
 
     playlistTitle ??= 'Imported Spotify Playlist';

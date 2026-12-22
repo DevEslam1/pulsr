@@ -366,7 +366,9 @@ class _CachedArtworkState extends State<CachedArtwork> {
         if (await file.exists()) {
           return await file.readAsBytes();
         }
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('CachedArtwork._fetchRemoteInternal.fileUri', e, st);
+    }
       return null;
     }
     if (!url.startsWith('http://') && !url.startsWith('https://')) {
@@ -375,7 +377,9 @@ class _CachedArtworkState extends State<CachedArtwork> {
         if (await file.exists()) {
           return await file.readAsBytes();
         }
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('CachedArtwork._fetchRemoteInternal.localFile', e, st);
+    }
     }
 
     if (!AppConfig.isCloudSyncAllowed) return null;

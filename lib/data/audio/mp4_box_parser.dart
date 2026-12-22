@@ -23,6 +23,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import '../../core/utils/error_logger.dart';
 
 /// The audio codec type identified inside an ISO-BMFF / MP4 container.
 enum Mp4AudioCodec {
@@ -150,7 +151,9 @@ abstract final class Mp4BoxParser {
     } finally {
       try {
         await handle?.close();
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('Mp4AudioProbeResult.probeFile.closeHandle', e, st);
+    }
     }
   }
 

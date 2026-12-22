@@ -825,7 +825,9 @@ mixin PulsrAudioMediaBrowser on BaseAudioHandler {
               t.artworkUrl != null ? Uri.tryParse(t.artworkUrl!) : null;
           results.add(PulsrAudioHandler._songToMediaItem(song, artUri));
         }
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrAudioMediaBrowser.playFromUri', e, st);
+    }
     }
 
     return results;
@@ -907,7 +909,9 @@ mixin PulsrAudioMediaBrowser on BaseAudioHandler {
           await loadQueue(songs);
           return;
         }
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrAudioMediaBrowser.playFromSearch', e, st);
+    }
     }
   }
 

@@ -19,6 +19,7 @@ import 'pulsr_dialog.dart';
 import 'pulsr_modal_tracker.dart';
 
 import '../utils/pulsr_haptics.dart';
+import '../utils/error_logger.dart';
 
 /// {@category DesignSystem}
 /// Shared scope marker so nested sheet containers ([PulsrBottomSheetContainer]
@@ -145,7 +146,9 @@ class PulsrSheetHelper {
                         customRadius = ctx.select<SettingsCubit, double>(
                           (c) => c.state.customThemeRadius,
                         );
-                      } catch (_) {}
+                      } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrSheetHelper.showPulsrSheet.selectRadius', e, st);
+    }
                       return BorderRadius.circular(
                         ctx.personality.dialogRadius(
                           customThemeRadius: customRadius,
@@ -387,7 +390,9 @@ class PulsrBottomSheetContainer extends StatelessWidget {
           context.select<SettingsCubit, (double, double)>(
         (c) => (c.state.customThemeRadius, c.state.liquidGlassTint),
       );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrBottomSheetContainer.build.selectTheme', e, st);
+    }
 
     // Lightweight translucent surface instead of a full-sheet BackdropFilter.
     // A real-time blur across a sheet re-rasterizes whenever the sheet slides,

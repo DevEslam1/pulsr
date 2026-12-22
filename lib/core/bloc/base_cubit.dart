@@ -149,7 +149,9 @@ abstract class PulsrCubit<S> extends Cubit<S> {
     if (sub == null) return;
     try {
       sub.cancel();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrCubit.removeFromComposite', e, st);
+    }
     if (!_closed) {
       _subs.remove(sub);
     }

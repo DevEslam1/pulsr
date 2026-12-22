@@ -321,7 +321,9 @@ class HiResAudioService {
       // bit-perfect state is never displayed.
       try {
         await getAudioOutputInfo();
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('HiResAudioService.setBitPerfectModeDetailed.refreshOutputInfo', e, st);
+    }
       return (false, 'channel_error');
     }
   }

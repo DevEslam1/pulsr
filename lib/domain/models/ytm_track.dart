@@ -1,5 +1,6 @@
 // lib/domain/models/ytm_track.dart
 import '../../data/db/app_database.dart';
+import '../../core/utils/error_logger.dart';
 
 /// Stable cache id for the private Liked Music playlist.
 const String kLikedMusicPlaylistId = 'VLLM';
@@ -263,7 +264,9 @@ class YtmStream {
         // that is already millis pushed the stamp to ~year 5000 (never expires).
         return rawEpoch >= 100000000000 ? rawEpoch : rawEpoch * 1000;
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('YtmStream.expiryFromUrl', e, st);
+    }
     return null;
   }
 

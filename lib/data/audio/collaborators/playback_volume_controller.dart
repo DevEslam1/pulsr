@@ -214,7 +214,9 @@ class PlaybackVolumeController {
     if ((startVol - clamped).abs() < 0.01) {
       try {
         await player.setVolume(clamped);
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('PlaybackVolumeController.applyVolume', e, st);
+    }
       return;
     }
 

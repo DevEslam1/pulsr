@@ -1442,9 +1442,13 @@ class EqualizerManager with _EqualizerEffectsMixin {
     }
     try {
       effectStatusNotifier.dispose();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('EqualizerManager.dispose.effectStatusNotifier', e, st);
+    }
     try {
       reloadNotifier.dispose();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('EqualizerManager.dispose.reloadNotifier', e, st);
+    }
   }
 }

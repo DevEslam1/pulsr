@@ -1137,7 +1137,9 @@ mixin _MusicRepositoryScannerSync {
             try {
               matchedPathExists =
                   newRow.path.isNotEmpty && await File(newRow.path).exists();
-            } catch (_) {}
+            } catch (e, st) {
+      ErrorLogger.logSwallowed('MusicRepository._migrateSongReferencesAndDelete.pathExists', e, st);
+    }
             if (matchedPathExists) newRow = null;
           }
         }

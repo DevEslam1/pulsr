@@ -17,6 +17,7 @@ import 'glass_container.dart';
 import 'pulsr_modal_tracker.dart';
 
 import '../utils/pulsr_haptics.dart';
+import '../utils/error_logger.dart';
 
 /// {@category DesignSystem}
 /// Uniform dialog entry-points used across the entire app.
@@ -104,7 +105,9 @@ class PulsrDialogHelper {
           customRadius = ctx.select<SettingsCubit, double>(
             (c) => c.state.customThemeRadius,
           );
-        } catch (_) {}
+        } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrDialogHelper.showConfirmDialog.selectRadius', e, st);
+    }
         final buttonShape = RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(
             personality.buttonRadius(
@@ -285,7 +288,9 @@ class _PulsrInputDialogState extends State<_PulsrInputDialog> {
       customRadius = context.select<SettingsCubit, double>(
         (c) => c.state.customThemeRadius,
       );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrInputDialog.build.selectRadius', e, st);
+    }
     final inputBorderRadius = BorderRadius.circular(
       personality.inputRadius(customThemeRadius: customRadius),
     );
@@ -448,7 +453,9 @@ class PulsrDialog extends StatelessWidget {
       customRadius = context.select<SettingsCubit, double>(
         (c) => c.state.customThemeRadius,
       );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('PulsrDialog.build.selectRadius', e, st);
+    }
     final dialogBorderRadius = BorderRadius.circular(
       personality.dialogRadius(customThemeRadius: customRadius),
     );

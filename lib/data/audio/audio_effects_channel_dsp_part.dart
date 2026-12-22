@@ -1195,11 +1195,15 @@ mixin _AudioEffectsChannelDspMixin {
     if (bypass) {
       try {
         await _invokeNativeSetter('setSincResamplerQuality', {'quality': 0});
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('AudioEffectsChannel.setLiveStreamBypass.zeroSinc', e, st);
+    }
     } else if (sinc != null) {
       try {
         await setSincResamplerQuality(sinc);
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('AudioEffectsChannel.setLiveStreamBypass.restoreSinc', e, st);
+    }
     }
   }
 
