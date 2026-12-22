@@ -65,7 +65,14 @@ class RadioStationStore {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(prefsKeyHeroCardsVisible, visible);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to persist radio hero cards visibility',
+        error: e,
+        stackTrace: st,
+        category: 'RadioStationStore',
+      );
+    }
   }
 
   /// Pins [stationUrl] to index 0 of the hero carousel and persists the list.
@@ -78,7 +85,14 @@ class RadioStationStore {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(prefsKeyHeroPinnedUrls, next);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to persist pinned radio hero card',
+        error: e,
+        stackTrace: st,
+        category: 'RadioStationStore',
+      );
+    }
   }
 
   /// Removes [stationUrl] from the pinned hero cards list and persists.
@@ -90,7 +104,14 @@ class RadioStationStore {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(prefsKeyHeroPinnedUrls, next);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to persist unpinned radio hero card',
+        error: e,
+        stackTrace: st,
+        category: 'RadioStationStore',
+      );
+    }
   }
 
   /// Sets and persists the hero carousel sort mode.
@@ -99,7 +120,14 @@ class RadioStationStore {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(prefsKeyHeroSortMode, mode.name);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to persist radio hero sort mode',
+        error: e,
+        stackTrace: st,
+        category: 'RadioStationStore',
+      );
+    }
   }
 
   /// Clears all pinned hero cards and resets sort order back to curated default.
@@ -110,7 +138,14 @@ class RadioStationStore {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(prefsKeyHeroPinnedUrls);
       await prefs.remove(prefsKeyHeroSortMode);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to reset radio hero card order in storage',
+        error: e,
+        stackTrace: st,
+        category: 'RadioStationStore',
+      );
+    }
   }
 
   /// Sets and persists the sort mode and direction for the Radio screen.
@@ -124,7 +159,14 @@ class RadioStationStore {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(prefsKeyRadioSortBy, sortBy);
       await prefs.setBool(prefsKeyRadioSortAsc, ascending);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to persist radio screen sort settings',
+        error: e,
+        stackTrace: st,
+        category: 'RadioStationStore',
+      );
+    }
   }
 
   static const String quranCairoArtwork = 'assets/Pictures/quran_cairo.jpg';

@@ -151,6 +151,27 @@ class YtmWebLoginSheet extends StatefulWidget {
     return NavigationActionPolicy.ALLOW;
   }
 
+  /// Normalizes a raw result returned by `evaluateJavascript('document.cookie')`
+  /// into a clean cookie header string, stripping optional surrounding quotes.
+  @visibleForTesting
+  static String extractCookieStringFromJsResult(dynamic rawCookie) {
+    if (rawCookie == null) return '';
+    var cookieStr = rawCookie.toString().trim();
+    if (cookieStr.length >= 2 &&
+        cookieStr.startsWith('"') &&
+        cookieStr.endsWith('"')) {
+      cookieStr = cookieStr.substring(1, cookieStr.length - 1).trim();
+    }
+    return cookieStr;
+  }
+
+  /// Returns true when [error] indicates that the underlying native WebView
+  /// handle was torn down rather than that the call itself failed.
+  @visibleForTesting
+  static bool isWebViewGoneError(Object error) =>
+      error is MissingPluginException ||
+      (error is PlatformException && error.code == 'invalid_instance_id');
+
   @override
   State<YtmWebLoginSheet> createState() => _YtmWebLoginSheetState();
 }
@@ -185,8 +206,7 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
   /// itself failed. Nothing is recoverable from it, and it is not worth a crash
   /// report — it is the expected shape of "you are holding a dead handle".
   bool _isWebViewGoneError(Object error) =>
-      error is MissingPluginException ||
-      (error is PlatformException && error.code == 'invalid_instance_id');
+      YtmWebLoginSheet.isWebViewGoneError(error);
 
   /// Funnels a caught WebView error: drops the dead-handle case (recording it so
   /// callers stop retrying) and crash-reports everything else as before.
@@ -344,7 +364,11 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
     // Set Egypt region preference cookie on .youtube.com
     try {
       document.cookie = "PREF=${YtmLocale.prefCookieValue().replaceAll(r'\', r'\\').replaceAll('"', r'\"')}; domain=.youtube.com; path=/";
-    } catch(e) {}
+    } catch (e) {
+      if (window.console && console.warn) {
+        console.warn('[Pulsr] Failed to set PREF cookie', e);
+      }
+    }
 
     // Hook ytcfg to enforce locale region and disable unavailable state
     try {
@@ -380,8 +404,16 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
           };
         }
       }
-    } catch(e) {}
-  } catch (e) {}
+    } catch (e) {
+      if (window.console && console.warn) {
+        console.warn('[Pulsr] Failed to patch ytcfg', e);
+      }
+    }
+  } catch (e) {
+    if (window.console && console.warn) {
+      console.warn('[Pulsr] Browse guard error', e);
+    }
+  }
 })();
 ''';
 
@@ -418,7 +450,11 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
       (document.head || document.documentElement).appendChild(meta);
     }
     meta.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes');
-  } catch (e) {}
+  } catch (e) {
+    if (window.console && console.warn) {
+      console.warn('[Pulsr] Viewport enforce error', e);
+    }
+  }
 })();
 ''';
 
@@ -516,7 +552,14 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
         domain: '.youtube.com',
         path: '/',
       );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to seed PREF cookie in YtmWebLoginSheet',
+        error: e,
+        stackTrace: st,
+        category: 'YtmWebLoginSheet',
+      );
+    }
   }
 
   Future<void> _initializeSheet() async {
@@ -625,9 +668,13 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
       final normalized = EmbeddedBrowserUa.normalizeAndroidWebViewUa(raw);
       debugPrint('[YtmWebLogin] Runtime WebView UA: $normalized');
       return normalized;
-    } catch (e) {
-      debugPrint(
-          '[YtmWebLogin] getDefaultUserAgent failed, using fallback: $e');
+    } catch (e, st) {
+      ErrorLogger.log(
+        'getDefaultUserAgent failed; using fallback mobile UA',
+        error: e,
+        stackTrace: st,
+        category: 'YtmWebLoginSheet',
+      );
       return EmbeddedBrowserUa.mobile;
     }
   }
@@ -967,7 +1014,17 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
     }
 
     // 2. Try native platform cookie manager
-    final cookies = await accountService.getNativeCookiesFromDomains();
+    String? cookies;
+    try {
+      cookies = await accountService.getNativeCookiesFromDomains();
+    } catch (e, st) {
+      ErrorLogger.log(
+        '_detectLoginState native cookie read failed',
+        error: e,
+        stackTrace: st,
+        category: 'YtmWebLoginSheet',
+      );
+    }
     if (cookies != null &&
         cookies.isNotEmpty &&
         YtmAccountService.looksLikeSignedInCookies(cookies)) {
@@ -996,11 +1053,9 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
           source:
               '(() => { try { return document.cookie || ""; } catch (e) { return ""; } })()',
         );
-        String cookieStr = rawCookie?.toString() ?? '';
-        if (cookieStr.startsWith('"') && cookieStr.endsWith('"')) {
-          cookieStr = cookieStr.substring(1, cookieStr.length - 1);
-        }
-        cookieStr = YtmAccountService.scopeCookiesForYouTube(cookieStr);
+        final cookieStr = YtmAccountService.scopeCookiesForYouTube(
+          YtmWebLoginSheet.extractCookieStringFromJsResult(rawCookie),
+        );
         if (cookieStr.isNotEmpty &&
             YtmAccountService.looksLikeSignedInCookies(cookieStr)) {
           if (!_isLoggedIn) {
@@ -1017,7 +1072,7 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
           return true;
         }
       } catch (e, st) {
-        ErrorLogger.log('toString failed',
+        ErrorLogger.log('_detectLoginState JS cookie read failed',
             error: e, stackTrace: st, category: 'YtmWebLoginSheet');
       }
     }
@@ -1066,7 +1121,16 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
 
     // 2. Try native platform cookies
     if (cookies == null || cookies.isEmpty) {
-      cookies = await accountService.getNativeCookiesFromDomains();
+      try {
+        cookies = await accountService.getNativeCookiesFromDomains();
+      } catch (e, st) {
+        ErrorLogger.log(
+          '_forceSaveAndFinish native cookie read failed',
+          error: e,
+          stackTrace: st,
+          category: 'YtmWebLoginSheet',
+        );
+      }
     }
 
     // 3. Try JS document.cookie
@@ -1076,16 +1140,14 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
           source:
               '(() => { try { return document.cookie || ""; } catch (e) { return ""; } })()',
         );
-        String cookieStr = rawCookie?.toString() ?? '';
-        if (cookieStr.startsWith('"') && cookieStr.endsWith('"')) {
-          cookieStr = cookieStr.substring(1, cookieStr.length - 1);
-        }
-        final scoped = YtmAccountService.scopeCookiesForYouTube(cookieStr);
+        final scoped = YtmAccountService.scopeCookiesForYouTube(
+          YtmWebLoginSheet.extractCookieStringFromJsResult(rawCookie),
+        );
         if (scoped.isNotEmpty) {
           cookies = scoped;
         }
       } catch (e, st) {
-        ErrorLogger.log('toString failed',
+        ErrorLogger.log('_forceSaveAndFinish JS cookie read failed',
             error: e, stackTrace: st, category: 'YtmWebLoginSheet');
       }
     }

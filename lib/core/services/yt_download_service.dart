@@ -128,7 +128,10 @@ class YtDownloadService {
       for (final req in requests) {
         try {
           req.abort();
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed aborting active download request',
+              error: e, stackTrace: st, category: 'download');
+        }
       }
     }
   }
@@ -317,8 +320,10 @@ class YtDownloadService {
     while (active != null && active.isCanceled) {
       try {
         await active.completer.future;
-      } catch (_) {
+      } catch (e, st) {
         // The canceled job's failure is irrelevant to the new request.
+        ErrorLogger.log('Canceled download completed with error',
+            error: e, stackTrace: st, category: 'download');
       }
       active = _activeDownloads[videoId];
     }
@@ -671,8 +676,9 @@ class YtDownloadService {
             try {
               renamed =
                   await temp.rename(p.join(dir.path, 'ytdl_$videoId.$ext'));
-            } catch (_) {
-              // Best-effort: failure intentionally ignored on this non-critical path.
+            } catch (e, st) {
+              ErrorLogger.log('Failed renaming temp download file',
+                  error: e, stackTrace: st, category: 'download');
             }
             if (renamed != null) temp = renamed;
           }
@@ -1200,8 +1206,9 @@ class YtDownloadService {
         }
         resumable = existing == expectedStamp;
       }
-    } catch (_) {
-      // Best-effort: failure intentionally ignored on this non-critical path.
+    } catch (e, st) {
+      ErrorLogger.log('Failed checking chunk resume stamp',
+          error: e, stackTrace: st, category: 'download');
     }
     if (!resumable) {
       // Clean any stale numbered parts left by an earlier chunk split.
@@ -1215,13 +1222,17 @@ class YtDownloadService {
             await entity.delete().catchError((_) => entity);
           }
         }
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed cleaning stale chunk files',
+            error: e, stackTrace: st, category: 'download');
+      }
     }
     final chunkSize = (total / concurrentChunks).ceil();
     try {
       await stamp.writeAsString(expectedStamp, flush: true);
-    } catch (_) {
-      // Best-effort: failure intentionally ignored on this non-critical path.
+    } catch (e, st) {
+      ErrorLogger.log('Failed writing chunk resume stamp',
+          error: e, stackTrace: st, category: 'download');
     }
 
     final chunkReceived = List<int>.filled(concurrentChunks, 0);
@@ -1235,7 +1246,10 @@ class YtDownloadService {
       for (final req in chunkRequests.toList()) {
         try {
           req.abort();
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed aborting chunk download request',
+              error: e, stackTrace: st, category: 'download');
+        }
       }
       chunkRequests.clear();
     }
@@ -1488,8 +1502,9 @@ class YtDownloadService {
           if (await mergePartFile.exists()) {
             await mergePartFile.delete();
           }
-        } catch (_) {
-          // Best-effort: failure intentionally ignored on this non-critical path.
+        } catch (e, st) {
+          ErrorLogger.log('Failed deleting merge part file',
+              error: e, stackTrace: st, category: 'download');
         }
 
         if (mergeCompleted || !keepParts) {
@@ -1498,16 +1513,18 @@ class YtDownloadService {
               if (await part.exists()) {
                 await part.delete();
               }
-            } catch (_) {
-              // Best-effort: failure intentionally ignored on this non-critical path.
+            } catch (e, st) {
+              ErrorLogger.log('Failed deleting download chunk part',
+                  error: e, stackTrace: st, category: 'download');
             }
           }
           try {
             if (await stamp.exists()) {
               await stamp.delete();
             }
-          } catch (_) {
-            // Best-effort: failure intentionally ignored on this non-critical path.
+          } catch (e, st) {
+            ErrorLogger.log('Failed deleting resume stamp file',
+                error: e, stackTrace: st, category: 'download');
           }
         }
 
@@ -1516,8 +1533,9 @@ class YtDownloadService {
             if (await dest.exists()) {
               await dest.delete();
             }
-          } catch (_) {
-            // Best-effort: failure intentionally ignored on this non-critical path.
+          } catch (e, st) {
+            ErrorLogger.log('Failed deleting partial dest file',
+                error: e, stackTrace: st, category: 'download');
           }
         }
       }
@@ -1527,16 +1545,18 @@ class YtDownloadService {
           if (await part.exists()) {
             await part.delete();
           }
-        } catch (_) {
-          // Best-effort: failure intentionally ignored on this non-critical path.
+        } catch (e, st) {
+          ErrorLogger.log('Failed deleting leftover chunk part',
+              error: e, stackTrace: st, category: 'download');
         }
       }
       try {
         if (await stamp.exists()) {
           await stamp.delete();
         }
-      } catch (_) {
-        // Best-effort: failure intentionally ignored on this non-critical path.
+      } catch (e, st) {
+        ErrorLogger.log('Failed deleting leftover resume stamp',
+            error: e, stackTrace: st, category: 'download');
       }
       debugPrint(
           '[YtDownloadService] Server ignored Range mid-transfer; retrying as a single request');
@@ -1573,7 +1593,10 @@ class YtDownloadService {
     final sibling = File('${p.withoutExtension(finalPath)}.lrc');
     try {
       if (await sibling.exists()) return;
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed checking sibling LRC file',
+          error: e, stackTrace: st, category: 'download');
+    }
 
     // Android scoped storage can deny direct sibling writes inside public
     // /Music directories; try platform helper and /Music/Lyrics fallback.
@@ -1584,7 +1607,10 @@ class YtDownloadService {
         'lrcContent': lrcText,
       });
       if (await sibling.exists()) return;
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed writing sibling LRC via native channel',
+          error: e, stackTrace: st, category: 'download');
+    }
 
     try {
       final parentDir = Directory(p.dirname(finalPath));
@@ -1596,8 +1622,10 @@ class YtDownloadService {
       final alt = File(p.join(
           lyricsDir.path, '${p.basenameWithoutExtension(finalPath)}.lrc'));
       await alt.writeAsString(lrcText);
-    } catch (_) {
+    } catch (e, st) {
       // Best-effort: local app cache remains available via LyricsRepository.
+      ErrorLogger.log('Failed writing fallback LRC file',
+          error: e, stackTrace: st, category: 'download');
     }
   }
 
@@ -1627,14 +1655,20 @@ class YtDownloadService {
       for (final req in reqSet) {
         try {
           req.abort();
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed aborting download request on dispose',
+              error: e, stackTrace: st, category: 'download');
+        }
       }
     }
     _activeRequestsByRun.clear();
     _pauses.dispose();
     try {
       _http.close(force: true);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed closing download HTTP client',
+          error: e, stackTrace: st, category: 'download');
+    }
   }
 
   /// Removes every scratch file for [videoId].
@@ -1676,8 +1710,9 @@ class YtDownloadService {
       if (getIt.isRegistered<AdaptiveBufferEngine>()) {
         getIt<AdaptiveBufferEngine>().sampleThroughput(bytes, elapsed);
       }
-    } catch (_) {
-      // Best-effort: failure intentionally ignored on this non-critical path.
+    } catch (e, st) {
+      ErrorLogger.log('Failed sampling download throughput',
+          error: e, stackTrace: st, category: 'download');
     }
   }
 }

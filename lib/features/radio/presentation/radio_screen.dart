@@ -9,7 +9,6 @@ import '../../../core/theme/aura_theme.dart';
 import '../../../core/utils/error_logger.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/pulsr_haptics.dart';
-import '../../../core/utils/search_algorithm_utils.dart';
 import '../../../core/widgets/pulsr_back_button.dart';
 import '../../../core/widgets/pulsr_page_pop_scope.dart';
 import '../../../core/widgets/pulsr_bottom_sheet.dart';
@@ -19,6 +18,7 @@ import '../../../core/widgets/pulsr_toast.dart';
 import '../../../domain/models/radio_station.dart';
 import '../../player/cubit/player_cubit.dart';
 import '../../player/cubit/player_state.dart';
+import '../cubit/radio_cubit.dart';
 import '../../sheets/sort_filter_sheet.dart';
 import 'package:pulsr/core/constants/app_spacing.dart';
 import 'package:pulsr/core/constants/app_radii.dart';
@@ -40,32 +40,24 @@ class RadioScreen extends StatefulWidget {
 
 class _RadioScreenState extends State<RadioScreen> {
   final RadioStationStore _store = RadioStationStore();
+  late final RadioCubit _radioCubit = RadioCubit(store: _store);
   final TextEditingController _searchController = TextEditingController();
-  List<RadioStation> _stations = const [];
-  bool _loading = true;
-  bool _loadFailed = false;
-  String _searchQuery = '';
-  String _selectedGenre = 'All';
+
+  List<RadioStation> get _stations => _radioCubit.state.stations;
+  bool get _loading => _radioCubit.state.isLoading;
+  bool get _loadFailed => _radioCubit.state.loadFailed;
+  String get _searchQuery => _radioCubit.state.searchQuery;
+  String get _selectedGenre => _radioCubit.state.selectedGenre;
 
   @override
   void initState() {
     super.initState();
     _searchController.addListener(() {
-      final text = _searchController.text.trim();
-      if (text != _searchQuery) {
-        setState(() => _searchQuery = text);
-      }
+      _radioCubit.setSearchQuery(_searchController.text);
     });
     RadioStationStore.radioSortBy.addListener(_onSortChanged);
     RadioStationStore.radioSortAsc.addListener(_onSortChanged);
-    _store.ready.then((_) {
-      if (!mounted) return;
-      setState(() {
-        _stations = _store.list;
-        _loading = false;
-        _loadFailed = _store.loadFailed;
-      });
-    });
+    _radioCubit.loadStations();
   }
 
   @override
@@ -73,118 +65,23 @@ class _RadioScreenState extends State<RadioScreen> {
     RadioStationStore.radioSortBy.removeListener(_onSortChanged);
     RadioStationStore.radioSortAsc.removeListener(_onSortChanged);
     _searchController.dispose();
+    _radioCubit.close();
     super.dispose();
   }
 
   void _onSortChanged() {
     if (!mounted) return;
-    setState(() => _cachedFilterKey = null);
+    _radioCubit.syncSortFromStore();
   }
 
   void _refresh() {
     if (mounted) {
-      setState(() {
-        _stations = _store.list;
-        _cachedFilterKey = null;
-      });
+      _radioCubit.refresh();
     }
   }
 
   Future<void> _reload() async {
-    await _store.ready;
-    if (!mounted) return;
-    setState(() {
-      _stations = _store.list;
-      _loading = false;
-      _loadFailed = _store.loadFailed;
-      _cachedFilterKey = null;
-    });
-  }
-
-  List<String> get _availableGenres {
-    final set = <String>{};
-    for (final s in _stations) {
-      final g = s.genre?.trim();
-      if (g != null && g.isNotEmpty) {
-        set.add(g);
-      }
-    }
-    final list = set.toList()..sort();
-    if (list.remove('Quran')) {
-      return ['All', 'Quran', ...list];
-    }
-    return ['All', ...list];
-  }
-
-  String? _cachedFilterKey;
-  List<RadioStation>? _cachedFilteredStations;
-
-  List<RadioStation> get _filteredStations {
-    final sortBy = RadioStationStore.radioSortBy.value;
-    final sortAscending = RadioStationStore.radioSortAsc.value;
-    final key =
-        '$_selectedGenre|$_searchQuery|$sortBy|$sortAscending|${_stations.length}|${identityHashCode(_stations)}';
-    if (_cachedFilterKey == key && _cachedFilteredStations != null) {
-      return _cachedFilteredStations!;
-    }
-    final filtered = _stations.where((s) {
-      if (_selectedGenre != 'All') {
-        if (s.genre?.toLowerCase() != _selectedGenre.toLowerCase()) {
-          return false;
-        }
-      }
-      if (_searchQuery.isNotEmpty) {
-        final query = SearchAlgorithmUtils.normalize(_searchQuery);
-        final matchesName =
-            SearchAlgorithmUtils.normalize(s.name).contains(query);
-        final matchesGenre = s.genre != null &&
-            SearchAlgorithmUtils.normalize(s.genre!).contains(query);
-        final matchesUrl =
-            s.url.toLowerCase().contains(_searchQuery.toLowerCase());
-        if (!matchesName && !matchesGenre && !matchesUrl) return false;
-      }
-      return true;
-    }).toList();
-
-    final langCode = Localizations.localeOf(context).languageCode;
-    switch (sortBy) {
-      case 'name':
-        filtered.sort((a, b) {
-          final nameA = RadioStationStore.localizedStationName(a, langCode);
-          final nameB = RadioStationStore.localizedStationName(b, langCode);
-          final cmp = nameA.toLowerCase().compareTo(nameB.toLowerCase());
-          return sortAscending ? cmp : -cmp;
-        });
-        break;
-      case 'recent':
-      case 'lastPlayed':
-        filtered.sort((a, b) {
-          final timeA = a.lastPlayed;
-          final timeB = b.lastPlayed;
-          if (timeA == null && timeB == null) return 0;
-          if (timeA == null) return 1;
-          if (timeB == null) return -1;
-          if (timeA != timeB) {
-            final cmp = timeB.compareTo(timeA);
-            return sortAscending ? -cmp : cmp;
-          }
-          return 0;
-        });
-        break;
-      case 'default':
-      default:
-        if (!sortAscending) {
-          final reversed = filtered.reversed.toList();
-          filtered
-            ..clear()
-            ..addAll(reversed);
-        }
-        break;
-    }
-
-    _cachedFilterKey = key;
-    _cachedFilteredStations = filtered;
-    return filtered;
+    await _radioCubit.loadStations();
   }
 
   String _nameForUrl(String url) {
@@ -433,7 +330,7 @@ class _RadioScreenState extends State<RadioScreen> {
                 tooltip: context.l10n.clear,
                 onPressed: () {
                   _searchController.clear();
-                  setState(() => _searchQuery = '');
+                  _radioCubit.setSearchQuery('');
                 },
               )
             : null,
@@ -499,7 +396,7 @@ class _RadioScreenState extends State<RadioScreen> {
                 borderRadius: AppRadii.r12All,
               ),
               onSelected: (_) {
-                setState(() => _selectedGenre = g);
+                _radioCubit.setGenre(g);
               },
             ),
           );
@@ -990,10 +887,16 @@ class _RadioScreenState extends State<RadioScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return BlocProvider<RadioCubit>.value(
+      value: _radioCubit,
+      child: BlocBuilder<RadioCubit, RadioState>(
+        builder: (context, radioState) {
     final p = context.palette;
     final playerCubit = context.read<PlayerCubit>();
-    final availableGenres = _availableGenres;
-    final filtered = _filteredStations;
+    final availableGenres = radioState.availableGenres;
+    final filtered = radioState.filteredStations(
+      langCode: Localizations.localeOf(context).languageCode,
+    );
 
     final mq = MediaQuery.of(context);
     final screenWidth = mq.size.width;
@@ -1324,6 +1227,9 @@ class _RadioScreenState extends State<RadioScreen> {
             ),
           ),
         ),
+      ),
+    );
+        },
       ),
     );
   }

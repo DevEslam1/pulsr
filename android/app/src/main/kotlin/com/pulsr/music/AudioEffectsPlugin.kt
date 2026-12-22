@@ -331,17 +331,17 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             setVirtualizerState(isVirtualizerEnabled)
             setVirtualizerStrengthValue(virtualizerStrength.toInt())
         } else {
-            try { virtualizer?.enabled = isVirtualizerEnabled } catch (_: Exception) {}
+            try { virtualizer?.enabled = isVirtualizerEnabled } catch (e: Exception) { Log.w(TAG, "Failed to apply virtualizer enabled state", e) }
         }
         if (loudnessEnhancer == null && volumeBoostMilliBels > 0) {
             setVolumeBoost(volumeBoostMilliBels)
         } else {
-            try { loudnessEnhancer?.enabled = volumeBoostMilliBels > 0 } catch (_: Exception) {}
+            try { loudnessEnhancer?.enabled = volumeBoostMilliBels > 0 } catch (e: Exception) { Log.w(TAG, "Failed to apply loudness enhancer enabled state", e) }
         }
         if (bassBoost == null && bassBoostStrength > 0) {
             setBassBoostStrengthValue(bassBoostStrength.toInt())
         } else {
-            try { bassBoost?.enabled = bassBoostStrength > 0 } catch (_: Exception) {}
+            try { bassBoost?.enabled = bassBoostStrength > 0 } catch (e: Exception) { Log.w(TAG, "Failed to apply bass boost enabled state", e) }
         }
         if (dynamicsProcessing == null) buildDynamicsProcessing()
         // Same suppression-aware DP enable rule as everywhere else.
@@ -489,7 +489,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                     onDropped?.invoke()
                     return@execute
                 }
-                try { action() } catch (_: Exception) {}
+                try { action() } catch (e: Exception) { Log.w(TAG, "Failed to execute queued audio effect action", e) }
             }
             return true
         } catch (e: java.util.concurrent.RejectedExecutionException) {
@@ -521,7 +521,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                         onDropped?.invoke()
                         return@execute
                     }
-                    try { action() } catch (_: Exception) {}
+                    try { action() } catch (e: Exception) { Log.w(TAG, "Failed to execute deferred audio effect action", e) }
                 }
                 Log.i(TAG, "Native control executor successfully recreated and action executed")
                 return true
@@ -979,7 +979,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                 synchronized(stateLock) {
                     currentThermalStatus = status
                     if (isNativeDspLoaded) {
-                        try { nativeSetThermalLevel(status) } catch (_: Exception) {}
+                        try { nativeSetThermalLevel(status) } catch (e: Exception) { Log.w(TAG, "Failed to update native thermal level", e) }
                     }
                     Log.w(TAG, "[ThermalGovernor] Thermal status changed to $status")
                     if (status >= PowerManager.THERMAL_STATUS_MODERATE) {
@@ -1017,7 +1017,9 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
             try {
                 pm.removeThermalStatusListener(listener)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed in AudioEffectsPlugin callback handler", e)
+            }
         }
     }
 
@@ -1082,7 +1084,9 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
     private fun syncDspActiveRouting() {
         try {
             com.ryanheise.just_audio.PulsrOutputRouting.setDspActive(computeDspActive())
-        } catch (_: Throwable) {}
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed in native DSP listener callback", e)
+        }
     }
 
     private fun getDspBatteryDrainEstimate(): Map<String, Any?> {
@@ -1334,9 +1338,9 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                 currentEqOwner = EqOwner.NONE
                 activeDspStages = 0
                 if (isNativeDspLoaded) {
-                    try { nativeSetActiveStages(0) } catch (_: Exception) {}
-                    try { nativeSetSincResamplerEnabled(false) } catch (_: Exception) {}
-                    try { nativeSetBitPerfectParams(true, isDopActive) } catch (_: Exception) {}
+                    try { nativeSetActiveStages(0) } catch (e: Exception) { Log.w(TAG, "Failed to clear native active stages for bit-perfect mode", e) }
+                    try { nativeSetSincResamplerEnabled(false) } catch (e: Exception) { Log.w(TAG, "Failed to disable native sinc resampler for bit-perfect mode", e) }
+                    try { nativeSetBitPerfectParams(true, isDopActive) } catch (e: Exception) { Log.w(TAG, "Failed to set native bit-perfect params", e) }
                 }
                 syncDspActiveRouting()
                 return
@@ -1408,7 +1412,9 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                         Log.w(TAG, "WARNING: OEM audio engine detected alongside native DSP. Double-processing bypassed via native DSP routing.")
                         _oemWarningLogged = true
                     }
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to query audio device capabilities", e)
+                }
             }
         }
         syncDspActiveRouting()
@@ -1772,7 +1778,9 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                             }
                             break
                         }
-                    } catch (_: Exception) {}
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to query OEM audio info", e)
+                    }
                 }
             }
 
@@ -1805,7 +1813,9 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                         }
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to read OEM system property", e)
+            }
 
             return mapOf(
                 "hasOemAudio" to detected.isNotEmpty(),
@@ -1850,7 +1860,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
         startRtfGovernor()
         registerThermalListener(appContext)
         // Prefetch OEM info off main thread
-        Thread { try { getCachedOemInfo(appContext) } catch (_: Exception) {} }.start()
+        Thread { try { getCachedOemInfo(appContext) } catch (e: Exception) { Log.d(TAG, "Failed to prefetch OEM info on background thread", e) } }.start()
 
         // Restore weekly sound dose (EN 62368-1 / WHO H.870) across process restarts
         if (isNativeDspLoaded) {
@@ -1977,7 +1987,9 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                             (hint.address.isNullOrEmpty() || it.address == hint.address)
                     } ?: devices.firstOrNull { it.type == hint.type }
                 }
-            } catch (_: Throwable) {}
+            } catch (e: Throwable) {
+                Log.w(TAG, "Failed to update direct volume control state", e)
+            }
         }
         return null
     }
@@ -2081,7 +2093,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             }
             // Hearing-safety: fade down before moving the system stream to max.
             if (isNativeDspLoaded) {
-                try { nativeSetDirectVolumeParams(true, 0.0) } catch (_: Throwable) {}
+                try { nativeSetDirectVolumeParams(true, 0.0) } catch (e: Throwable) { Log.w(TAG, "Failed to mute native direct volume params", e) }
             }
             val volumePinned = try {
                 am.setStreamVolume(AudioManager.STREAM_MUSIC, max, 0)
@@ -2092,7 +2104,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             }
             if (!volumePinned) {
                 if (isNativeDspLoaded) {
-                    try { nativeSetDirectVolumeParams(false, 1.0) } catch (_: Throwable) {}
+                    try { nativeSetDirectVolumeParams(false, 1.0) } catch (e: Throwable) { Log.w(TAG, "Failed to disable native direct volume params", e) }
                 }
                 dvcSavedSystemVolume = previousSavedVolume
                 dvcGain = previousGain
@@ -2103,7 +2115,9 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                         ?.edit()
                         ?.clear()
                         ?.apply()
-                } catch (_: Throwable) {}
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Failed to evaluate direct volume control state", e)
+                }
                 return false
             }
             if (current >= 0) {
@@ -2113,11 +2127,13 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                         ?.putInt("dvc_saved_volume", current)
                         ?.putBoolean("dvc_enabled", true)
                         ?.apply()
-                } catch (_: Throwable) {}
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Failed to compute direct volume gain", e)
+                }
             }
             dvcActive = true
             if (isNativeDspLoaded) {
-                try { nativeSetDirectVolumeParams(true, dvcGain) } catch (_: Throwable) {}
+                try { nativeSetDirectVolumeParams(true, dvcGain) } catch (e: Throwable) { Log.w(TAG, "Failed to set native direct volume gain", e) }
             }
             syncDspActiveRouting()
             return true
@@ -2125,15 +2141,17 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             if (!dvcEnabled || !dvcActive) return false
             dvcActive = false
             if (isNativeDspLoaded) {
-                try { nativeSetDirectVolumeParams(true, 0.0) } catch (_: Throwable) {}
+                try { nativeSetDirectVolumeParams(true, 0.0) } catch (e: Throwable) { Log.w(TAG, "Failed to zero native direct volume params", e) }
             }
             if (dvcSavedSystemVolume >= 0 && am != null) {
                 try {
                     am.setStreamVolume(AudioManager.STREAM_MUSIC, dvcSavedSystemVolume, 0)
-                } catch (_: Throwable) {}
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Failed to restore direct volume state", e)
+                }
             }
             if (isNativeDspLoaded) {
-                try { nativeSetDirectVolumeParams(false, 1.0) } catch (_: Throwable) {}
+                try { nativeSetDirectVolumeParams(false, 1.0) } catch (e: Throwable) { Log.w(TAG, "Failed to reset native direct volume params", e) }
             }
             syncDspActiveRouting()
             return true
@@ -2175,7 +2193,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
         if (isBluetooth != isBluetoothRoute) {
             isBluetoothRoute = isBluetooth
             if (isNativeDspLoaded) {
-                try { nativeSetDitherBluetooth(isBluetooth) } catch (_: Exception) {}
+                try { nativeSetDitherBluetooth(isBluetooth) } catch (e: Exception) { Log.w(TAG, "Failed to update native Bluetooth dither flag", e) }
             }
         }
         // BT (A2DP codec handshake or LE Audio CIS setup) needs 500-600ms to
@@ -2238,7 +2256,8 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                     val active = am?.isMusicActive == true
                     if (active || wasMusicActive) persistWeeklyDose()
                     wasMusicActive = active
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.d(TAG, "Failed to unregister audio device callback", e)
                 }
                 mainHandler.postDelayed(this, 60_000L)
             }
@@ -2264,7 +2283,8 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                 ?.putLong("weekly_dose_timestamp", System.currentTimeMillis())
                 ?.apply()
             lastPersistedDose = dose
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.d(TAG, "Failed to unregister audio observer", e)
         }
     }
 
@@ -2276,16 +2296,16 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             val callback = audioDeviceCallback as? AudioDeviceCallback
             val audioManager = context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             if (callback != null && audioManager != null) {
-                try { audioManager.unregisterAudioDeviceCallback(callback) } catch (_: Exception) {}
+                try { audioManager.unregisterAudioDeviceCallback(callback) } catch (e: Exception) { Log.d(TAG, "Failed to unregister AudioDeviceCallback", e) }
             }
         }
         audioDeviceCallback = null
         volumeContentObserver?.let { obs ->
-            try { context?.contentResolver?.unregisterContentObserver(obs) } catch (_: Exception) {}
+            try { context?.contentResolver?.unregisterContentObserver(obs) } catch (e: Exception) { Log.d(TAG, "Failed to unregister ContentObserver", e) }
         }
         volumeContentObserver = null
         volumeBroadcastReceiver?.let { rx ->
-            try { context?.unregisterReceiver(rx) } catch (_: Exception) {}
+            try { context?.unregisterReceiver(rx) } catch (e: Exception) { Log.d(TAG, "Failed to unregister BroadcastReceiver", e) }
         }
         volumeBroadcastReceiver = null
         pendingVolumeChangeRunnable = null
@@ -2364,7 +2384,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
         syncDspActiveRouting()
         bitPerfectSpatializerOwned = false
         lastSystemEffectsStatus = "unknown"
-        try { methodChannel.setMethodCallHandler(null) } catch (_: Exception) {}
+        try { methodChannel.setMethodCallHandler(null) } catch (e: Exception) { Log.d(TAG, "Failed to clear method channel handler on detach", e) }
         context = null
     }
 
@@ -2436,7 +2456,9 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
         }
         try {
             com.ryanheise.just_audio.PulsrOutputRouting.setDspActive(false)
-        } catch (_: Throwable) {}
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed in AudioEffectsPlugin method handler fallback", e)
+        }
     }
 
     private fun clearAllNativeDedupeCaches() {
@@ -3014,9 +3036,9 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
         }
         // Re-assert bit-perfect/dither snapshot truth after bypass so the
         // C++ early-return and BT dither-skip match the restored route.
-        try { nativeSetBitPerfectParams(false, isDopActive) } catch (_: Exception) {}
-        try { nativeSetDitherParams(isDitherEnabled, ditherTargetBitDepth, isBluetoothRoute) } catch (_: Exception) {}
-        try { nativeSetDitherBluetoothAllowed(isBluetoothDitherAllowed) } catch (_: Exception) {}
+        try { nativeSetBitPerfectParams(false, isDopActive) } catch (e: Exception) { Log.w(TAG, "Failed to disable native bit-perfect params", e) }
+        try { nativeSetDitherParams(isDitherEnabled, ditherTargetBitDepth, isBluetoothRoute) } catch (e: Exception) { Log.w(TAG, "Failed to restore native dither params", e) }
+        try { nativeSetDitherBluetoothAllowed(isBluetoothDitherAllowed) } catch (e: Exception) { Log.w(TAG, "Failed to restore native Bluetooth dither flag", e) }
         recalculateActiveStages()
     }
 
@@ -3064,10 +3086,10 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                     isDopActive = targetDop
                     if (bypass) {
                         // Immediately disable virtualizer/loudness/bass/dynamics
-                        try { virtualizer?.enabled = false } catch (_: Exception) {}
-                        try { loudnessEnhancer?.enabled = false } catch (_: Exception) {}
-                        try { bassBoost?.enabled = false } catch (_: Exception) {}
-                        try { dynamicsProcessing?.enabled = false } catch (_: Exception) {}
+                        try { virtualizer?.enabled = false } catch (e: Exception) { Log.d(TAG, "Failed to disable virtualizer during teardown", e) }
+                        try { loudnessEnhancer?.enabled = false } catch (e: Exception) { Log.d(TAG, "Failed to disable loudness enhancer during teardown", e) }
+                        try { bassBoost?.enabled = false } catch (e: Exception) { Log.d(TAG, "Failed to disable bass boost during teardown", e) }
+                        try { dynamicsProcessing?.enabled = false } catch (e: Exception) { Log.d(TAG, "Failed to disable dynamics processing during teardown", e) }
                         recalculateActiveStages()
                     } else {
                         recalculateActiveStages()
@@ -3087,7 +3109,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             // when one refuses instead of failing half-applied.
             if (failure == null && !reconcileAppOwnedHal(bypass)) {
                 if (isNativeDspLoaded) {
-                    try { nativeSetBitPerfectParams(previousBypass, previousDop) } catch (_: Throwable) {}
+                    try { nativeSetBitPerfectParams(previousBypass, previousDop) } catch (e: Throwable) { Log.w(TAG, "Failed to rollback native bit-perfect params", e) }
                 }
                 isBitPerfectBypassActive = previousBypass
                 isDopActive = previousDop
@@ -3834,7 +3856,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                     fun replySuccess(value: Boolean) {
                         if (replyOnce.compareAndSet(false, true)) {
                             mainHandler.post {
-                                try { result.success(value) } catch (_: Exception) {}
+                                try { result.success(value) } catch (e: Exception) { Log.d(TAG, "Failed to send method channel result.success", e) }
                             }
                         }
                     }
@@ -3967,7 +3989,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                     fun replySuccess(value: Any?) {
                         if (replyOnce.compareAndSet(false, true)) {
                             mainHandler.post {
-                                try { result.success(value) } catch (_: Exception) {}
+                                try { result.success(value) } catch (e: Exception) { Log.d(TAG, "Failed to send method channel result.success", e) }
                             }
                         }
                     }
@@ -4125,7 +4147,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                     isRtfGovernorEnabled = enabled
                     if (!enabled) {
                         if (proactivelyDegradedStages != 0 && isNativeDspLoaded) {
-                            try { nativeRecoverStageAutoDegrade(proactivelyDegradedStages) } catch (_: Exception) {}
+                            try { nativeRecoverStageAutoDegrade(proactivelyDegradedStages) } catch (e: Exception) { Log.w(TAG, "Failed to recover native stage auto-degrade", e) }
                             proactivelyDegradedStages = 0
                             cachedDebugReport = null
                         }
@@ -4164,7 +4186,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                     val enabled = call.argument<Boolean>("enabled") ?: false
                     isLowPowerRouteRequested = enabled
                     if (isNativeDspLoaded) {
-                        try { nativeSetLowPowerEnabled(enabled) } catch (_: Exception) {}
+                        try { nativeSetLowPowerEnabled(enabled) } catch (e: Exception) { Log.w(TAG, "Failed to set native low-power mode", e) }
                     }
                     syncDspActiveRouting()
                     result.success(true)
@@ -5202,7 +5224,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                     dspPreference = preference
                     recalculateActiveStages()
                     if (isNativeDspLoaded) {
-                        try { pushNativeEqEnabled(isEqEnabled && currentEqOwner == EqOwner.NATIVE) } catch (_: Exception) {}
+                        try { pushNativeEqEnabled(isEqEnabled && currentEqOwner == EqOwner.NATIVE) } catch (e: Exception) { Log.w(TAG, "Failed to push native EQ enabled state", e) }
                     }
                     // Do not tear down the Android session EQ here. Both DSP
                     // paths are audible: the native chain runs inside
@@ -5327,7 +5349,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                             dvcSavedSystemVolume = -1
                             dvcPrefs?.edit()?.clear()?.apply()
                             if (isNativeDspLoaded) {
-                                try { nativeSetDirectVolumeParams(false, 1.0) } catch (_: Exception) {}
+                                try { nativeSetDirectVolumeParams(false, 1.0) } catch (e: Exception) { Log.w(TAG, "Failed to disable native direct volume params", e) }
                             }
                         }
                         cachedDebugReport = null
@@ -6405,9 +6427,9 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
     private fun updateLegacyEqualizer() {
         val halEqSuppressed = isHalEqSuppressed()
         if (isBitPerfectBypassActive || !isEqEnabled || halEqSuppressed || currentAudioSessionId == 0 || dynamicsProcessing != null) {
-            try { legacyEqualizer?.enabled = false } catch (_: Exception) {}
+            try { legacyEqualizer?.enabled = false } catch (e: Exception) { Log.d(TAG, "Failed to disable legacy equalizer before release", e) }
             if (dynamicsProcessing != null || halEqSuppressed) {
-                try { legacyEqualizer?.release() } catch (_: Exception) {}
+                try { legacyEqualizer?.release() } catch (e: Exception) { Log.d(TAG, "Failed to release legacy equalizer", e) }
                 legacyEqualizer = null
             }
             return
@@ -6433,7 +6455,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             eq.enabled = true
         } catch (e: Exception) {
             Log.w(TAG, "Platform Equalizer fallback unavailable: ${e.message}")
-            try { legacyEqualizer?.release() } catch (_: Exception) {}
+            try { legacyEqualizer?.release() } catch (e: Exception) { Log.d(TAG, "Failed to release replaced legacy equalizer", e) }
             legacyEqualizer = null
         }
     }
@@ -6524,7 +6546,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
 
     private fun updateDpEnabled() {
         val dp = dynamicsProcessing ?: return
-        try { dp.enabled = isDpNeeded() } catch (_: Exception) {}
+        try { dp.enabled = isDpNeeded() } catch (e: Exception) { Log.w(TAG, "Failed to update DynamicsProcessing enabled state", e) }
     }
 
     private fun buildPostEq(): DynamicsProcessing.Eq {
@@ -6556,7 +6578,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
         dynamicsProcessing = null
 
         if (currentAudioSessionId == 0) {
-            try { oldDp?.release() } catch (_: Exception) {}
+            try { oldDp?.release() } catch (e: Exception) { Log.d(TAG, "Failed to release previous DynamicsProcessing instance", e) }
             updateLegacyEqualizer()
             return
         }
@@ -6580,7 +6602,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
         }
         // Build DynamicsProcessing whenever EQ, dynamics, or the HAL limiter is active.
         if (!effectiveEqEnabled && !dynamicsActive && !halLimiterActive) {
-            try { oldDp?.release() } catch (_: Exception) {}
+            try { oldDp?.release() } catch (e: Exception) { Log.d(TAG, "Failed to release previous DynamicsProcessing instance", e) }
             updateLegacyEqualizer()
             return
         }
@@ -6590,7 +6612,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             dpBuildFailureSessionId = currentAudioSessionId
         }
         if (dpBuildFailures >= dpBuildFailureLimit) {
-            try { oldDp?.release() } catch (_: Exception) {}
+            try { oldDp?.release() } catch (e: Exception) { Log.d(TAG, "Failed to release previous DynamicsProcessing instance", e) }
             updateLegacyEqualizer()
             return
         }
@@ -6676,7 +6698,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             dynamicsProcessing = null
             updateLegacyEqualizer()
         } finally {
-            try { oldDp?.release() } catch (_: Exception) {}
+            try { oldDp?.release() } catch (e: Exception) { Log.d(TAG, "Failed to release previous DynamicsProcessing instance", e) }
         }
     }
 
@@ -6759,7 +6781,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             true
         } catch (e: Exception) {
             isSpatializerFallbackActive = false
-            try { v.enabled = isVirtualizerEnabled } catch (_: Exception) {}
+            try { v.enabled = isVirtualizerEnabled } catch (e: Exception) { Log.w(TAG, "Failed to restore virtualizer enabled state", e) }
             notApplied("Spatializer fallback virtualizer error: ${e.message}")
         }
     }
@@ -6774,11 +6796,11 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
         // NOT be rebuilt now: that would colour a stream we call bit-perfect.
         val suppressed = isBitPerfectBypassActive
         // Release old instances BEFORE creating new ones to prevent audio session conflicts
-        try { virtualizer?.release() } catch (_: Exception) {}
-        try { loudnessEnhancer?.release() } catch (_: Exception) {}
-        try { bassBoost?.release() } catch (_: Exception) {}
-        try { dynamicsProcessing?.release() } catch (_: Exception) {}
-        try { legacyEqualizer?.release() } catch (_: Exception) {}
+        try { virtualizer?.release() } catch (e: Exception) { Log.d(TAG, "Failed to release virtualizer", e) }
+        try { loudnessEnhancer?.release() } catch (e: Exception) { Log.d(TAG, "Failed to release loudness enhancer", e) }
+        try { bassBoost?.release() } catch (e: Exception) { Log.d(TAG, "Failed to release bass boost", e) }
+        try { dynamicsProcessing?.release() } catch (e: Exception) { Log.d(TAG, "Failed to release dynamics processing", e) }
+        try { legacyEqualizer?.release() } catch (e: Exception) { Log.d(TAG, "Failed to release legacy equalizer", e) }
 
         virtualizer = null
         loudnessEnhancer = null

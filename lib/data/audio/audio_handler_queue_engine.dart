@@ -220,13 +220,19 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
   Future<void> _cleanupSelfAbortedCrossfade(double restoreVolume) async {
     try {
       await _inactivePlayer.dspClearGainCurve();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to clear gain curve on inactive player', error: e, stackTrace: st, category: 'AudioHandler');
+    }
     try {
       await _activePlayer.dspClearGainCurve();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to clear gain curve on active player', error: e, stackTrace: st, category: 'AudioHandler');
+    }
     try {
       await _inactivePlayer.stop();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to stop inactive player', error: e, stackTrace: st, category: 'AudioHandler');
+    }
     try {
       await _inactivePlayer.setSpeed(_userBaseSpeed);
     } catch (e, st) {
@@ -235,7 +241,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
     }
     try {
       await _activePlayer.setVolume(restoreVolume);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to restore active player volume', error: e, stackTrace: st, category: 'AudioHandler');
+    }
   }
 
   bool _crossfadeStartInFlight = false;
@@ -346,7 +354,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
                   'Inactive player hung on play(); aborting crossfade',
                   category: 'AudioHandler');
               rethrow;
-            } catch (_) {}
+            } catch (e, st) {
+              ErrorLogger.log('Inactive player retry play failed during crossfade', error: e, stackTrace: st, category: 'AudioHandler');
+            }
           }
 
           // FIX-B02: Abort if crossfade ID changed during play() await
@@ -599,7 +609,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
           final outgoing = _inactivePlayer;
           try {
             await outgoing.dspClearGainCurve();
-          } catch (_) {}
+          } catch (e, st) {
+            ErrorLogger.log('Failed to clear gain curve on outgoing player', error: e, stackTrace: st, category: 'AudioHandler');
+          }
           await Future.delayed(const Duration(milliseconds: 80));
           if (_disposed || _crossfadeManager.currentFadeId != currentFadeId) {
             return;
@@ -607,7 +619,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
           final outgoingAfterDelay = _inactivePlayer;
           try {
             await outgoingAfterDelay.stop();
-          } catch (_) {}
+          } catch (e, st) {
+            ErrorLogger.log('Failed to stop outgoing player after crossfade delay', error: e, stackTrace: st, category: 'AudioHandler');
+          }
           try {
             await outgoingAfterDelay.setVolume(_volume);
           } catch (e, st) {
@@ -629,7 +643,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
           if (_crossfadeManager.currentFadeId == currentFadeId) {
             try {
               await _inactivePlayer.stop();
-            } catch (_) {}
+            } catch (e, st) {
+              ErrorLogger.log('Failed to stop inactive player during transition cleanup', error: e, stackTrace: st, category: 'AudioHandler');
+            }
             await _crossfadeManager.cancel(_inactivePlayer, _activePlayer,
                 restoreVolume: _volume);
             if (nextIndex >= 0 && nextIndex < _songs.length) {
@@ -948,7 +964,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
 
     try {
       await _activePlayer.pause();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to pause active player', error: e, stackTrace: st, category: 'AudioHandler');
+    }
     final volumeSync = _syncOutputVolumeBeforeLoad();
     if (volumeSync != null) await volumeSync;
     if (await _isGenerationCancelled(generation)) return;
@@ -956,7 +974,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
     final targetVolume = _calculateReplayGainVolume(song);
     try {
       await _activePlayer.dspClearGainCurve();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to clear gain curve on active player', error: e, stackTrace: st, category: 'AudioHandler');
+    }
     await _applyPlayerOutputVolume(_activePlayer, targetVolume, song: song);
 
     if (isNativeDsdCandidate(song) &&
@@ -1149,14 +1169,18 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
       final targetVolume = _calculateReplayGainVolume(song);
       try {
         await _activePlayer.dspClearGainCurve();
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to clear gain curve on active player', error: e, stackTrace: st, category: 'AudioHandler');
+      }
       await _applyPlayerOutputVolume(_activePlayer, targetVolume, song: song);
       if (autoPlay) {
         unawaited(_activePlayer.play());
       } else {
         try {
           await _activePlayer.pause();
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to pause active player', error: e, stackTrace: st, category: 'AudioHandler');
+        }
       }
       _broadcastState(_activePlayer.playbackEvent);
       if (autoPlay) {
@@ -1340,7 +1364,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
       _gaplessLoaded = false;
       try {
         await _activePlayer.stop();
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to stop active player', error: e, stackTrace: st, category: 'AudioHandler');
+      }
       _broadcastState(_activePlayer.playbackEvent);
       return;
     }
@@ -1438,7 +1464,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
       if (await _isGenerationCancelled(generation)) return;
       try {
         await _activePlayer.stop();
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to stop active player before loading source', error: e, stackTrace: st, category: 'AudioHandler');
+      }
 
       if (await _isGenerationCancelled(generation)) return;
       await _activePlayer.setAudioSources(sources,
@@ -1449,7 +1477,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
 
       try {
         _latencyTracker?.markStage(PlaybackStage.sourceSet);
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to mark PlaybackStage.sourceSet latency metric', error: e, stackTrace: st, category: 'AudioHandler');
+      }
       _gaplessLoaded = true;
       _lastGaplessIndex = targetIndex;
       _gaplessStopwatch
@@ -1463,7 +1493,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
       final targetVolume = _calculateReplayGainVolume(song);
       try {
         await _activePlayer.dspClearGainCurve();
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to clear gain curve on active player', error: e, stackTrace: st, category: 'AudioHandler');
+      }
       if (!preload) {
         // Restored queue, not playing yet: park the correct level so a later
         // play() doesn't inherit a faded-out 0 from a previous switch.
@@ -1485,7 +1517,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
         try {
           _latencyTracker?.markStage(PlaybackStage.firstBytesReady);
           _latencyTracker?.markStage(PlaybackStage.playing);
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to mark PlaybackStage.playing latency metric', error: e, stackTrace: st, category: 'AudioHandler');
+        }
         _consecutiveFailures = 0;
         _repository.recordPlayHistory(song.id);
       }
@@ -1631,7 +1665,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
     _planNextStreamResolution();
     try {
       await _activePlayer.dspClearGainCurve();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to clear gain curve on active player', error: e, stackTrace: st, category: 'AudioHandler');
+    }
     await _applyPlayerOutputVolume(
       _activePlayer,
       _calculateReplayGainVolume(song),
@@ -1743,7 +1779,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
       if (await _isGenerationCancelled(generation)) return;
       try {
         await _activePlayer.pause().timeout(const Duration(milliseconds: 800));
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to pause active player within timeout', error: e, stackTrace: st, category: 'AudioHandler');
+      }
       // A pause emits a state event; if it re-entered the auto-advance path (or
       // a user skip won meanwhile) a newer invocation now owns the player.
       // Never tear down a player another load is about to use: stopping here
@@ -1751,7 +1789,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
       if (await _isGenerationCancelled(generation)) return;
       try {
         await _activePlayer.stop().timeout(const Duration(milliseconds: 800));
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to stop active player within timeout', error: e, stackTrace: st, category: 'AudioHandler');
+      }
       // Grace period only for decoder-backed switches (local/Hi-Res). YouTube
       // lazy sources create no MediaCodec until first bytes are requested.
       final isLocalDecode =
@@ -1817,7 +1857,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
       final targetVolume = _calculateReplayGainVolume(song);
       try {
         await _activePlayer.dspClearGainCurve();
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to clear gain curve on active player', error: e, stackTrace: st, category: 'AudioHandler');
+      }
       await _applyPlayerOutputVolume(_activePlayer, targetVolume, song: song);
       // FIX-#2: Re-check generation after the async setVolume — a rapid skip
       // during the await can load a new source, and calling play() here would
@@ -1914,7 +1956,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
       _pendingPlaybackStart = false;
       try {
         await _activePlayer.pause();
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to pause active player', error: e, stackTrace: st, category: 'AudioHandler');
+      }
       _broadcastState(_activePlayer.playbackEvent);
     }
 

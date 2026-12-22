@@ -272,7 +272,14 @@ class YtmAccountService {
                 await p.remove(_accountNamePrefKey);
                 await p.remove(_accountAvatarPrefKey);
                 await p.remove(_dataSyncIdPrefKey);
-              } catch (_) {}
+              } catch (e, st) {
+                ErrorLogger.log(
+                  'Failed clearing cached YTM account prefs',
+                  error: e,
+                  stackTrace: st,
+                  category: 'YTM_ACCOUNT',
+                );
+              }
               loginState.value = isLoggedIn;
               final service = _ytmService;
               if (service != null) {
@@ -325,7 +332,14 @@ class YtmAccountService {
                     !oauth.isSignedIn) {
                   await logout();
                 }
-              } catch (_) {}
+              } catch (e, st) {
+                ErrorLogger.log(
+                  'Failed auto-logout during boot session check',
+                  error: e,
+                  stackTrace: st,
+                  category: 'YTM_ACCOUNT',
+                );
+              }
             }());
           }
         } catch (e) {
@@ -401,8 +415,14 @@ class YtmAccountService {
             if (_isUnauthenticatedResponse(body)) {
               return SessionValidationResult.invalid;
             }
-          } catch (_) {
+          } catch (e, st) {
             // Not JSON (an HTML interstitial): a block, not a verdict.
+            ErrorLogger.log(
+              'Non-JSON session validation response',
+              error: e,
+              stackTrace: st,
+              category: 'YTM_ACCOUNT',
+            );
           }
         }
         return SessionValidationResult.unknown; // transient, don't kill session
@@ -498,8 +518,9 @@ class YtmAccountService {
       await _secureStorage.delete(key: _cookieSecureKey);
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('ytm_session_cookies');
-    } catch (_) {
-      // Best-effort: failure intentionally ignored on this non-critical path.
+    } catch (e, st) {
+      ErrorLogger.log('Failed to delete stored YTM cookies',
+          error: e, stackTrace: st, category: 'YTM_ACCOUNT');
     }
   }
 
@@ -517,15 +538,17 @@ class YtmAccountService {
       if (getIt.isRegistered<YtmUrlCache>()) {
         getIt<YtmUrlCache>().clear();
       }
-    } catch (_) {
-      // Best-effort: failure intentionally ignored on this non-critical path.
+    } catch (e, st) {
+      ErrorLogger.log('Failed to clear YtmUrlCache',
+          error: e, stackTrace: st, category: 'YTM_ACCOUNT');
     }
     try {
       if (getIt.isRegistered<YtmBrowseService>()) {
         getIt<YtmBrowseService>().clearCache();
       }
-    } catch (_) {
-      // Best-effort: failure intentionally ignored on this non-critical path.
+    } catch (e, st) {
+      ErrorLogger.log('Failed to clear YtmBrowseService cache',
+          error: e, stackTrace: st, category: 'YTM_ACCOUNT');
     }
   }
 
@@ -628,8 +651,9 @@ class YtmAccountService {
       try {
         if (_disposed || gen != _sessionGeneration) return;
         await _warmSession();
-      } catch (_) {
-        // Best-effort: failure intentionally ignored on this non-critical path.
+      } catch (e, st) {
+        ErrorLogger.log('Failed to warm YTM session',
+            error: e, stackTrace: st, category: 'YTM_ACCOUNT');
       }
     }());
   }
@@ -646,8 +670,9 @@ class YtmAccountService {
     await _deleteStoredCookies();
     try {
       await YtmOAuthService.shared.signOut();
-    } catch (_) {
-      // Best-effort: failure intentionally ignored on this non-critical path.
+    } catch (e, st) {
+      ErrorLogger.log('Failed to sign out YtmOAuthService',
+          error: e, stackTrace: st, category: 'YTM_ACCOUNT');
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_accountNamePrefKey);
@@ -660,8 +685,9 @@ class YtmAccountService {
     // jar survives, a cold start) in which the session comes straight back.
     try {
       await _deleteSessionWebViewCookies();
-    } catch (_) {
-      // Best-effort: failure intentionally ignored on this non-critical path.
+    } catch (e, st) {
+      ErrorLogger.log('Failed to delete WebView session cookies',
+          error: e, stackTrace: st, category: 'YTM_ACCOUNT');
     }
     try {
       final ytmService = _ytmService;
@@ -673,8 +699,9 @@ class YtmAccountService {
         await ytmService.syncCookies('');
         await ytmService.invalidatePoToken();
       }
-    } catch (_) {
-      // Best-effort: failure intentionally ignored on this non-critical path.
+    } catch (e, st) {
+      ErrorLogger.log('Failed to clear native YTM cookies/poToken',
+          error: e, stackTrace: st, category: 'YTM_ACCOUNT');
     }
   }
 
@@ -708,20 +735,24 @@ class YtmAccountService {
             path: '/',
           );
           deletedAny = true;
-        } catch (_) {
+        } catch (e, st) {
           // One bad scope must not abandon the rest.
+          ErrorLogger.log('Failed to delete cookie for scope',
+              error: e, stackTrace: st, category: 'YTM_ACCOUNT');
         }
       }
-    } catch (_) {
-      // Best-effort: failure intentionally ignored on this non-critical path.
+    } catch (e, st) {
+      ErrorLogger.log('Failed deleting scoped WebView cookies',
+          error: e, stackTrace: st, category: 'YTM_ACCOUNT');
     }
     if (deletedAny) return;
     // Scoped deletion unsupported on this platform — fall back to a full wipe
     // rather than leaving session cookies behind.
     try {
       await CookieManager.instance().deleteAllCookies();
-    } catch (_) {
-      // Best-effort: failure intentionally ignored on this non-critical path.
+    } catch (e, st) {
+      ErrorLogger.log('Failed to delete all WebView cookies',
+          error: e, stackTrace: st, category: 'YTM_ACCOUNT');
     }
   }
 
@@ -749,8 +780,9 @@ class YtmAccountService {
         }
         try {
           _harvestSessionState(json);
-        } catch (_) {
-          // Best-effort: failure intentionally ignored on this non-critical path.
+        } catch (e, st) {
+          ErrorLogger.log('Failed to harvest YTM session state',
+              error: e, stackTrace: st, category: 'YTM_ACCOUNT');
         }
         // Set-Cookie is now ingested for every 2xx in _postWithRetry, so this
         // path no longer needs its own copy.
@@ -800,8 +832,9 @@ class YtmAccountService {
         _cookies = nativeCookies;
         unawaited(_persistCookies(nativeCookies));
       }
-    } catch (_) {
-      // Best-effort: failure intentionally ignored on this non-critical path.
+    } catch (e, st) {
+      ErrorLogger.log('Failed to refresh cookies from native jar',
+          error: e, stackTrace: st, category: 'YTM_ACCOUNT');
     }
   }
 
@@ -1060,8 +1093,9 @@ class YtmAccountService {
         }
       } on YtmException {
         rethrow;
-      } catch (_) {
-        // Best-effort: failure intentionally ignored on this non-critical path.
+      } catch (e, st) {
+        ErrorLogger.log('Non-YtmException error in account request',
+            error: e, stackTrace: st, category: 'YTM_ACCOUNT');
       }
     }
     var oauthRetriedAfter401 = false;
@@ -1150,8 +1184,9 @@ class YtmAccountService {
             if (setCookie != null && setCookie.isNotEmpty) {
               try {
                 _ingestSetCookies(setCookie);
-              } catch (_) {
-                // Best-effort: failure intentionally ignored on this non-critical path.
+              } catch (e, st) {
+                ErrorLogger.log('Failed to ingest Set-Cookie header',
+                    error: e, stackTrace: st, category: 'YTM_ACCOUNT');
               }
             }
           }
@@ -2323,8 +2358,9 @@ class YtmAccountService {
       if (ytm == null) return;
       try {
         await ytm.ensurePoTokenReady().timeout(const Duration(seconds: 2));
-      } catch (_) {
-        // Best-effort: failure intentionally ignored on this non-critical path.
+      } catch (e, st) {
+        ErrorLogger.log('Failed waiting for poToken readiness',
+            error: e, stackTrace: st, category: 'YTM_ACCOUNT');
       }
     }();
     await sessionWarm;
@@ -2366,8 +2402,9 @@ class YtmAccountService {
                   .timeout(const Duration(seconds: 2));
               guestPoToken = poState?['streamingPoToken'] as String?;
               guestVisitorData = poState?['visitorData'] as String?;
-            } catch (_) {
-              // Best-effort: failure intentionally ignored on this non-critical path.
+            } catch (e, st) {
+              ErrorLogger.log('Failed reading guest poToken state',
+                  error: e, stackTrace: st, category: 'YTM_ACCOUNT');
             }
           }();
 
@@ -3099,8 +3136,9 @@ class YtmAccountService {
     try {
       _innertubeClient?.close();
       _innertubeClient = null;
-    } catch (_) {
-      // Best-effort: failure intentionally ignored on this non-critical path.
+    } catch (e, st) {
+      ErrorLogger.log('Failed closing innertube HTTP client',
+          error: e, stackTrace: st, category: 'YTM_ACCOUNT');
     }
   }
 }

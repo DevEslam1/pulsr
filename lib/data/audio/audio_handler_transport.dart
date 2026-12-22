@@ -12,7 +12,9 @@ mixin PulsrAudioTransport on BaseAudioHandler {
       try {
         final s = await AudioSession.instance;
         await s.setActive(true);
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to activate audio session on play', error: e, stackTrace: st, category: 'AudioHandler');
+      }
     }());
     ErrorLogger.addBreadcrumb('Playback started', category: 'player');
     // A restored YouTube session in the crossfade engine is left with no source
@@ -41,7 +43,9 @@ mixin PulsrAudioTransport on BaseAudioHandler {
     final player = _activePlayer;
     try {
       player.dspClearGainCurve().catchError((_) => false);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to clear gain curve on player', error: e, stackTrace: st, category: 'AudioHandler');
+    }
     // A finished track is parked in `completed` at its end; play() alone will
     // not restart it (which is why skipToNext/skipToPrevious seek to zero before
     // playing at end-of-queue). Seek to the head first so an explicit play — the
@@ -125,8 +129,9 @@ mixin PulsrAudioTransport on BaseAudioHandler {
         category: 'player');
     try {
       unawaited(PulsrHaptics.selectionClick());
-    } catch (_) {
+    } catch (e, st) {
       // Haptics are best-effort across platforms
+      ErrorLogger.log('Failed to trigger selectionClick haptic feedback', error: e, stackTrace: st, category: 'AudioHandler');
     }
     // BUG-1 FIX: The cubit-layer PlayerSeekThrottle is the canonical throttle
     // (coalesces drag floods at 100ms and routes discrete taps to seekDirect).
@@ -188,8 +193,9 @@ mixin PulsrAudioTransport on BaseAudioHandler {
     ErrorLogger.addBreadcrumb('Playback skipToNext', category: 'player');
     try {
       unawaited(PulsrHaptics.lightImpact());
-    } catch (_) {
+    } catch (e, st) {
       // Haptics are best-effort across platforms
+      ErrorLogger.log('Failed to trigger lightImpact haptic feedback', error: e, stackTrace: st, category: 'AudioHandler');
     }
     // Invalidate stale prefetch completions; the manual playSongAt path below
     // captures its own _playGeneration token (no double-bump here).
@@ -305,7 +311,9 @@ mixin PulsrAudioTransport on BaseAudioHandler {
           error: e, stackTrace: st, category: 'AudioHandler');
       try {
         _broadcastState(_activePlayer.playbackEvent);
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to broadcast playback state', error: e, stackTrace: st, category: 'AudioHandler');
+      }
     }
   }
 
@@ -319,7 +327,9 @@ mixin PulsrAudioTransport on BaseAudioHandler {
           error: e, stackTrace: st, category: 'AudioHandler');
       try {
         _broadcastState(_activePlayer.playbackEvent);
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to broadcast playback state', error: e, stackTrace: st, category: 'AudioHandler');
+      }
     }
   }
 
@@ -328,8 +338,9 @@ mixin PulsrAudioTransport on BaseAudioHandler {
     ErrorLogger.addBreadcrumb('Playback skipToPrevious', category: 'player');
     try {
       unawaited(PulsrHaptics.lightImpact());
-    } catch (_) {
+    } catch (e, st) {
       // Haptics are best-effort across platforms
+      ErrorLogger.log('Failed to trigger lightImpact haptic feedback', error: e, stackTrace: st, category: 'AudioHandler');
     }
     cancelPrefetches();
     _isManualSkip = true;
@@ -475,7 +486,9 @@ mixin PulsrAudioTransport on BaseAudioHandler {
       final prefs = _cachedPrefs ??= await SharedPreferences.getInstance();
       windowMs =
           (prefs.getInt(PrefsKeys.headsetClickWindowMs) ?? 350).clamp(150, 800);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to read headsetClickWindowMs preference', error: e, stackTrace: st, category: 'AudioHandler');
+    }
 
     if (_headsetClickCount >= 3) {
       final count = _headsetClickCount;
@@ -520,7 +533,9 @@ mixin PulsrAudioTransport on BaseAudioHandler {
         try {
           final session = await AudioSession.instance;
           await session.setActive(false);
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to deactivate audio session', error: e, stackTrace: st, category: 'AudioHandler');
+        }
         break;
       case HeadsetClickAction.seekForward:
         await seekRelative(Duration(seconds: seekSecs));
@@ -627,7 +642,9 @@ mixin PulsrAudioTransport on BaseAudioHandler {
           ? 1.0
           : saved.clamp(minPlaybackSpeed, maxPlaybackSpeed));
       await restorePersistedPitch();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to restore persisted pitch', error: e, stackTrace: st, category: 'AudioHandler');
+    }
   }
 
   Future<void> restorePersistedPitch() async {
@@ -638,7 +655,9 @@ mixin PulsrAudioTransport on BaseAudioHandler {
           await playbackRateMustRemainUnity() || !savedPitch.isFinite
               ? 1.0
               : savedPitch.clamp(0.5, 2.0));
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to apply clamped persisted pitch', error: e, stackTrace: st, category: 'AudioHandler');
+    }
   }
 
   @override

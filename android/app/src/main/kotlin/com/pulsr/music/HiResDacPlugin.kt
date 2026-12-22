@@ -221,7 +221,9 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
                 if (disposed) return@post
                 try {
                     sink.success(info)
-                } catch (_: Throwable) {}
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Failed to resolve HiRes DAC capabilities", e)
+                }
             }
         }
     }
@@ -345,7 +347,7 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
                                 if (bitPerfectRequested || directRouteFallbackActive) {
                                     bitPerfectRequested = false
                                     directRouteFallbackActive = false
-                                    try { applyBitPerfectMode(false) } catch (_: Exception) {}
+                                    try { applyBitPerfectMode(false) } catch (e: Exception) { Log.w(TAG, "Failed to disable bit-perfect mode", e) }
                                 }
                                 lastBitPerfectReason = null
                             }
@@ -376,7 +378,9 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
         } catch (_: Exception) {
             try {
                 context.registerReceiver(usbReceiver, filter)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to apply output device routing", e)
+            }
         }
     }
 
@@ -403,7 +407,9 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
                 mainHandler.post {
                     try {
                         result.error(errorCode, "Audio probe thread is unavailable", null)
-                    } catch (_: Throwable) {}
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "Failed to query audio device attributes", e)
+                    }
                 }
                 return@post
             }
@@ -422,7 +428,9 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
                     } else {
                         result.error(errorCode, errorMessage, null)
                     }
-                } catch (_: Throwable) {}
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Failed to prepare preferred output device", e)
+                }
             }
         }
         if (!posted) {
@@ -432,11 +440,11 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
 
     private fun selectPreferredOutputRouteOnMain(device: AudioDeviceInfo?) {
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
-            try { com.ryanheise.just_audio.PulsrOutputRouting.select(device) } catch (_: Throwable) {}
+            try { com.ryanheise.just_audio.PulsrOutputRouting.select(device) } catch (e: Throwable) { Log.w(TAG, "Failed to select preferred output device on just_audio", e) }
         } else {
             mainHandler.post {
                 if (disposed) return@post
-                try { com.ryanheise.just_audio.PulsrOutputRouting.select(device) } catch (_: Throwable) {}
+                try { com.ryanheise.just_audio.PulsrOutputRouting.select(device) } catch (e: Throwable) { Log.w(TAG, "Failed to select fallback output device on just_audio", e) }
             }
         }
     }
@@ -663,7 +671,7 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
                     dopCapabilitiesUnavailable()
                 }
                 mainHandler.post {
-                    try { result.success(capabilities) } catch (_: Throwable) {}
+                    try { result.success(capabilities) } catch (e: Throwable) { Log.d(TAG, "Failed to send capabilities result.success", e) }
                 }
             }
         }
@@ -671,24 +679,24 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
         // implementation lives in UsbExclusivePlugin, which owns the connection
         // and the interface claims the class-specific transfers need.
         "getUac2VolumeRange" -> UsbExclusivePlugin.uac2VolumeRange { value ->
-            mainHandler.post { try { result.success(value) } catch (_: Throwable) {} }
+            mainHandler.post { try { result.success(value) } catch (e: Throwable) { Log.d(TAG, "Failed to post result.success on main handler", e) } }
         }
         "getUac2HardwareVolume" -> UsbExclusivePlugin.uac2HardwareVolume { value ->
-            mainHandler.post { try { result.success(value) } catch (_: Throwable) {} }
+            mainHandler.post { try { result.success(value) } catch (e: Throwable) { Log.d(TAG, "Failed to post result.success on main handler", e) } }
         }
         "setUac2HardwareVolume" -> {
             val position = call.argument<Double>("position") ?: 0.0
             UsbExclusivePlugin.setUac2HardwareVolume(position) { value ->
-                mainHandler.post { try { result.success(value) } catch (_: Throwable) {} }
+                mainHandler.post { try { result.success(value) } catch (e: Throwable) { Log.d(TAG, "Failed to post result.success on main handler", e) } }
             }
         }
         "getUac2HardwareMute" -> UsbExclusivePlugin.uac2HardwareMute { value ->
-            mainHandler.post { try { result.success(value) } catch (_: Throwable) {} }
+            mainHandler.post { try { result.success(value) } catch (e: Throwable) { Log.d(TAG, "Failed to post result.success on main handler", e) } }
         }
         "setUac2HardwareMute" -> {
             val muted = call.argument<Boolean>("muted") ?: false
             UsbExclusivePlugin.setUac2HardwareMute(muted) { value ->
-                mainHandler.post { try { result.success(value) } catch (_: Throwable) {} }
+                mainHandler.post { try { result.success(value) } catch (e: Throwable) { Log.d(TAG, "Failed to post result.success on main handler", e) } }
             }
         }
         "verifyDopLock" -> {
@@ -764,29 +772,31 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
 
      fun dispose() {
         disposed = true
-        try { methodChannel.setMethodCallHandler(null) } catch (_: Exception) {}
-        try { eventChannel.setStreamHandler(null) } catch (_: Exception) {}
+        try { methodChannel.setMethodCallHandler(null) } catch (e: Exception) { Log.d(TAG, "Failed to clear method channel handler on detach", e) }
+        try { eventChannel.setStreamHandler(null) } catch (e: Exception) { Log.d(TAG, "Failed to clear event channel stream handler on detach", e) }
         eventSink = null
         invalidateDsdProbeCache()
         probeHandler.removeCallbacksAndMessages(null)
         routeHandler.removeCallbacksAndMessages(null)
         probeThread.quitSafely()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && audioManager != null && audioDeviceCallback != null) {
-            try { audioManager.unregisterAudioDeviceCallback(audioDeviceCallback) } catch (_: Exception) {}
+            try { audioManager.unregisterAudioDeviceCallback(audioDeviceCallback) } catch (e: Exception) { Log.d(TAG, "Failed to unregister audio device callback", e) }
             audioDeviceCallback = null
         }
         if (usbReceiver != null) {
             try {
                 context.unregisterReceiver(usbReceiver)
             } catch (_: Exception) {
-                try { context.unregisterReceiver(usbReceiver) } catch (_: Exception) {}
+                try { context.unregisterReceiver(usbReceiver) } catch (e: Exception) { Log.d(TAG, "Failed to unregister USB receiver", e) }
             }
             usbReceiver = null
         }
         // Close Bluetooth A2DP proxy
         try {
             bluetoothAdapter?.closeProfileProxy(BluetoothProfile.A2DP, bluetoothA2dp)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.d(TAG, "Failed during HiResDacPlugin teardown", e)
+        }
         bluetoothA2dp = null
     }
 
@@ -875,7 +885,9 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
                 ) {
                     return normalizeVendorCodecName(raw)
                 }
-            } catch (_: Throwable) {}
+            } catch (e: Throwable) {
+                Log.w(TAG, "Failed to inspect USB DAC descriptors", e)
+            }
         }
         return "Vendor codec (${config.codecType})"
     }
@@ -1022,7 +1034,9 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
             if (fromProxy != null) return fromProxy
         } catch (e: SecurityException) {
             Log.w(TAG, "BLUETOOTH_CONNECT permission missing — falling back to AudioManager: ${e.message}")
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read audio output metadata", e)
+        }
 
         // 2. Fallback: AudioManager knows which A2DP device is routed; match it in
         //    bondedDevices (no BLUETOOTH_CONNECT needed to read bonded list on API < 31).
@@ -1227,7 +1241,7 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
         fun finish(verified: Boolean) {
             if (replied.compareAndSet(false, true)) {
                 mainHandler.post {
-                    try { result.success(verified) } catch (_: Exception) {}
+                    try { result.success(verified) } catch (e: Exception) { Log.d(TAG, "Failed to send verified result.success", e) }
                 }
             }
         }
@@ -1398,12 +1412,12 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
                         if (disposed || replied.get()) return
                         val matched = try { isConfigMatched() } catch (_: Throwable) { false }
                         if (matched) {
-                            try { notifyDeviceChange() } catch (_: Exception) {}
+                            try { notifyDeviceChange() } catch (e: Exception) { Log.w(TAG, "Failed to notify DAC device change", e) }
                             finish(true)
                             return
                         }
                         if (android.os.SystemClock.elapsedRealtime() >= deadlineMs) {
-                            try { notifyDeviceChange() } catch (_: Exception) {}
+                            try { notifyDeviceChange() } catch (e: Exception) { Log.w(TAG, "Failed to notify DAC device change", e) }
                             finish(false)
                             return
                         }
@@ -1549,8 +1563,9 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
             try {
                 context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 return true
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 // ActivityNotFoundException / SecurityException — try the next one
+                Log.d(TAG, "Failed to launch candidate settings intent", e)
             }
         }
         Log.w(TAG, "No system output switcher available")
@@ -1578,7 +1593,9 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
                         it.type == hint.type && (hint.address.isNullOrEmpty() || it.address == hint.address)
                     } ?: devices.firstOrNull { it.type == hint.type }
                 }?.let { return it }
-            } catch (_: Throwable) {}
+            } catch (e: Throwable) {
+                Log.w(TAG, "Failed to resolve fallback DAC routing", e)
+            }
         }
         try {
             if (audioManager?.isBluetoothA2dpOn == true) {
@@ -1588,7 +1605,9 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
             if (audioManager?.isWiredHeadsetOn == true) {
                 devices.firstOrNull { isWiredOutputType(it.type) }?.let { return it }
             }
-        } catch (_: Throwable) {}
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed to query preferred mixer attributes", e)
+        }
         for (predicate in ROUTE_PRIORITY) {
             devices.firstOrNull { predicate(it.type) }?.let { return it }
         }
@@ -1680,7 +1699,9 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
                 ) {
                     return true
                 }
-            } catch (_: Throwable) {}
+            } catch (e: Throwable) {
+                Log.w(TAG, "Failed to read device sample rates", e)
+            }
         }
         // API 29+ can query direct playback across the device's advertised encodings, rates, and channel masks.
         if (Build.VERSION.SDK_INT >= 29) {
@@ -1709,7 +1730,9 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
                         if (AudioTrack.isDirectPlaybackSupported(fmt, attr)) return true
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to inspect connected USB audio device", e)
+            }
         }
         return hasDirectEncoding || hasHiResRate
     }
@@ -1941,7 +1964,9 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
             if (cur in 0..max && max > 0) {
                 am.setStreamVolume(AudioManager.STREAM_MUSIC, cur, 0)
             }
-        } catch (_: Throwable) {}
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed to parse USB descriptor field", e)
+        }
     }
 
     private fun selectUsbDacDevice(): UsbDevice? {
@@ -2045,7 +2070,7 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
             }
             return result
         } finally {
-            try { conn.close() } catch (_: Throwable) {}
+            try { conn.close() } catch (e: Throwable) { Log.d(TAG, "Failed to close USB device connection", e) }
         }
     }
 
@@ -2365,7 +2390,9 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
                         }
                     }
                 }
-            } catch (_: Throwable) {}
+            } catch (e: Throwable) {
+                Log.w(TAG, "Failed to update HiRes DAC stream state", e)
+            }
         }
 
         val nativeSampleRate = getNativeSampleRate()

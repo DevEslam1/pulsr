@@ -223,21 +223,23 @@ class UsbExclusivePlugin(
         ) {
             val owner = probeHost
             if (owner == null) {
-                try { deliver(fallback) } catch (_: Throwable) {}
+                try { deliver(fallback) } catch (e: Throwable) { Log.d(TAG, "Failed to deliver fallback when owner is null", e) }
                 return
             }
             val posted = try {
                 owner.workerHandler.post {
                     val value = try { block(owner) } catch (_: Throwable) { fallback }
                     try {
-                        owner.mainHandler.post { try { deliver(value) } catch (_: Throwable) {} }
-                    } catch (_: Throwable) {}
+                        owner.mainHandler.post { try { deliver(value) } catch (e: Throwable) { Log.d(TAG, "Failed to deliver dispatched USB result", e) } }
+                    } catch (e: Throwable) {
+                        Log.d(TAG, "Failed to post dispatched USB result to main handler", e)
+                    }
                 }
             } catch (_: Throwable) {
                 false
             }
             if (!posted) {
-                try { deliver(fallback) } catch (_: Throwable) {}
+                try { deliver(fallback) } catch (e: Throwable) { Log.d(TAG, "Failed to deliver fallback when worker post failed", e) }
             }
         }
     }
@@ -440,7 +442,7 @@ class UsbExclusivePlugin(
     private fun safeIsStreamActive(): Boolean = if (nativeLoaded) try { nativeUsbStreamIsActive() } catch (_: Throwable) { false } else false
     private fun safeGetProducerChannels(): Int = if (nativeLoaded) try { nativeUsbGetProducerChannels() } catch (_: Throwable) { 0 } else 0
     private fun safeGetChannelMismatchFrames(): Long = if (nativeLoaded) try { nativeUsbStreamGetChannelMismatchFrames() } catch (_: Throwable) { 0L } else 0L
-    private fun safeResetChannelMismatchFrames() { if (nativeLoaded) try { nativeUsbStreamResetChannelMismatchFrames() } catch (_: Throwable) {} }
+    private fun safeResetChannelMismatchFrames() { if (nativeLoaded) try { nativeUsbStreamResetChannelMismatchFrames() } catch (e: Throwable) { Log.w(TAG, "Failed to reset native USB channel mismatch frames", e) } }
 
     // ---- session state machine / structured event log ----
 
@@ -478,8 +480,9 @@ class UsbExclusivePlugin(
             session.reset(sessionNow())
             session.onPermissionRequested(sessionNow())
             session.onError(code, sessionNow())
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
             // Nothing left to try; the audio path is unaffected either way.
+            Log.d(TAG, "Failed during best-effort USB audio cleanup", e)
         }
     }
 
@@ -749,8 +752,9 @@ class UsbExclusivePlugin(
                     resultCode = resultCode,
                 ),
             )
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
             // The log is diagnostics, never part of the audio path.
+            Log.d(TAG, "Failed to write USB diagnostic log", e)
         }
     }
 
@@ -1187,12 +1191,12 @@ class UsbExclusivePlugin(
             try {
                 val value = block()
                 mainHandler.post {
-                    try { result.success(value) } catch (_: Exception) {}
+                    try { result.success(value) } catch (e: Exception) { Log.d(TAG, "Failed to send method channel result.success", e) }
                 }
             } catch (e: Throwable) {
                 mainHandler.post {
                     Log.e(TAG, "MethodChannel error handling $method: ${e.message}", e)
-                    try { result.error("USB_EXCLUSIVE_ERROR", e.message, null) } catch (_: Exception) {}
+                    try { result.error("USB_EXCLUSIVE_ERROR", e.message, null) } catch (e: Exception) { Log.d(TAG, "Failed to send method channel result.error", e) }
                 }
             }
         }
@@ -1217,28 +1221,30 @@ class UsbExclusivePlugin(
         pendingPermissionResult = null
         try {
             permissionReceiver?.let {
-                try { context.unregisterReceiver(it) } catch (_: Exception) {}
+                try { context.unregisterReceiver(it) } catch (e: Exception) { Log.d(TAG, "Failed to unregister USB permission receiver", e) }
             }
-            try { context.unregisterReceiver(deviceReceiver) } catch (_: Exception) {}
-        } catch (_: Exception) {}
+            try { context.unregisterReceiver(deviceReceiver) } catch (e: Exception) { Log.d(TAG, "Failed to unregister USB device receiver", e) }
+        } catch (e: Exception) {
+            Log.d(TAG, "Failed during USB receiver cleanup", e)
+        }
         permissionReceiver = null
-        try { pending?.success(false) } catch (_: Exception) {}
-        try { methodChannel.setMethodCallHandler(null) } catch (_: Exception) {}
-        try { eventChannel.setStreamHandler(null) } catch (_: Exception) {}
+        try { pending?.success(false) } catch (e: Exception) { Log.d(TAG, "Failed to complete pending permission request on detach", e) }
+        try { methodChannel.setMethodCallHandler(null) } catch (e: Exception) { Log.d(TAG, "Failed to clear method channel handler on detach", e) }
+        try { eventChannel.setStreamHandler(null) } catch (e: Exception) { Log.d(TAG, "Failed to clear event channel stream handler on detach", e) }
         // closeLocked() closes the native sink and the usbfs connection, which
         // can block; keep it off the main thread. quitSafely() runs queued work
         // before the looper exits.
         val posted = try {
             workerHandler.post {
-                try { closeLocked() } catch (_: Exception) {}
+                try { closeLocked() } catch (e: Exception) { Log.d(TAG, "Failed to close USB exclusive session on detach", e) }
             }
         } catch (_: Exception) {
             false
         }
         if (!posted) {
-            try { closeLocked() } catch (_: Exception) {}
+            try { closeLocked() } catch (e: Exception) { Log.d(TAG, "Failed to close USB exclusive session on worker", e) }
         }
-        try { workerThread.quitSafely() } catch (_: Exception) {}
+        try { workerThread.quitSafely() } catch (e: Exception) { Log.d(TAG, "Failed to quit USB worker thread safely", e) }
         if (probeHost === this) probeHost = null
     }
 
@@ -1794,7 +1800,7 @@ class UsbExclusivePlugin(
         val r = pendingPermissionResult
         pendingPermissionResult = null
         permissionReceiver?.let {
-            try { context.unregisterReceiver(it) } catch (_: Exception) {}
+            try { context.unregisterReceiver(it) } catch (e: Exception) { Log.d(TAG, "Failed to unregister transient USB permission receiver", e) }
         }
         permissionReceiver = null
         if (sessionStateIs(UsbSessionState.PERMISSION)) {
@@ -1807,7 +1813,7 @@ class UsbExclusivePlugin(
             }
         }
         emitState()
-        try { r?.success(granted) } catch (_: Exception) {}
+        try { r?.success(granted) } catch (e: Exception) { Log.d(TAG, "Failed to deliver USB permission result", e) }
     }
 
     // ---- exclusive claim ----
@@ -1884,7 +1890,7 @@ class UsbExclusivePlugin(
 
     private fun releaseClaim() {
         val iface = claimedInterface ?: return
-        try { connection?.releaseInterface(iface) } catch (_: Exception) {}
+        try { connection?.releaseInterface(iface) } catch (e: Exception) { Log.d(TAG, "Failed to release USB interface", e) }
         claimedInterface = null
         emitState()
     }
@@ -2265,7 +2271,9 @@ class UsbExclusivePlugin(
             setUac2HardwareVolumeInternal(
                 (curPos + if (stepUp) step else -step).coerceIn(0.0, 1.0),
             )
-        } catch (_: Throwable) {}
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed during USB exclusive stream helper", e)
+        }
     }
 
     // ---- native DSD (DSD_U32 over the isochronous OUT endpoint) ----
@@ -2993,7 +3001,8 @@ class UsbExclusivePlugin(
                 val posted = mainHandler.post {
                     try {
                         com.ryanheise.just_audio.PulsrOutputRouting.select(null)
-                    } catch (_: Throwable) {
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "Failed during USB interface teardown step", e)
                     } finally {
                         done.countDown()
                     }
@@ -3002,7 +3011,9 @@ class UsbExclusivePlugin(
                     done.await(200, TimeUnit.MILLISECONDS)
                 }
             }
-        } catch (_: Throwable) {}
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed during USB stream close step", e)
+        }
     }
 
     private fun isNativeActive(): Boolean = nativeLoaded && try {
@@ -3029,21 +3040,21 @@ class UsbExclusivePlugin(
             if (device != null) {
                 val idle = (0 until device.interfaceCount).map { device.getInterface(it) }
                     .firstOrNull { it.id == streamingIface.id && it.alternateSetting == 0 }
-                if (idle != null) try { conn.setInterface(idle) } catch (_: Exception) {}
+                if (idle != null) try { conn.setInterface(idle) } catch (e: Exception) { Log.d(TAG, "Failed to select idle USB alternate setting", e) }
             }
-            try { conn.releaseInterface(streamingIface) } catch (_: Exception) {}
+            try { conn.releaseInterface(streamingIface) } catch (e: Exception) { Log.d(TAG, "Failed to release USB streaming interface", e) }
         }
         if (controlIface != null) {
-            try { conn.releaseInterface(controlIface) } catch (_: Exception) {}
+            try { conn.releaseInterface(controlIface) } catch (e: Exception) { Log.d(TAG, "Failed to release USB control interface", e) }
         }
         if (nativeLoaded) {
             val fd = try { conn.fileDescriptor } catch (_: Exception) { -1 }
             if (fd >= 0) {
                 if (controlIface != null) {
-                    try { nativeUsbRebindInterface(fd, controlIface.id) } catch (_: Throwable) {}
+                    try { nativeUsbRebindInterface(fd, controlIface.id) } catch (e: Throwable) { Log.w(TAG, "Failed to rebind native USB control interface", e) }
                 }
                 if (streamingIface != null) {
-                    try { nativeUsbRebindInterface(fd, streamingIface.id) } catch (_: Throwable) {}
+                    try { nativeUsbRebindInterface(fd, streamingIface.id) } catch (e: Throwable) { Log.w(TAG, "Failed to rebind native USB streaming interface", e) }
                 }
             }
         }
@@ -3269,7 +3280,7 @@ class UsbExclusivePlugin(
         clearStreaming(releaseOnDrainFailure = true)
         directStreamingSupported = false
         releaseClaim()
-        try { connection?.close() } catch (_: Exception) {}
+        try { connection?.close() } catch (e: Exception) { Log.d(TAG, "Failed to close USB device connection", e) }
         connection = null
         openedDevice = null
         volumeUnit = null

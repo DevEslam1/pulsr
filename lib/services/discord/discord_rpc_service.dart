@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -9,140 +9,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/constants/prefs_keys.dart';
-import '../../core/network/remote_target_policy.dart';
 import '../../core/utils/error_logger.dart';
 import '../../data/db/app_database.dart';
-import '../../domain/models/audio_quality_info.dart';
 import '../../features/player/cubit/player_cubit.dart';
 import '../../features/player/cubit/player_state.dart';
+import 'discord_rpc_protocol.dart';
 
-/// Discord Gateway opcodes as defined by the Discord Real-time Gateway v9.
-abstract class DiscordOpcode {
-  static const int dispatch = 0;
-  static const int heartbeat = 1;
-  static const int identify = 2;
-  static const int presenceUpdate = 3;
-  static const int resume = 6;
-  static const int reconnect = 7;
-  static const int invalidSession = 9;
-  static const int hello = 10;
-  static const int heartbeatAck = 11;
-}
-
-/// Discord Android client super properties mimicking the official Discord Android client.
-/// This prevents external asset 401s and gateway rejections.
-class DiscordSuperProperties {
-  static const String clientVersion = '314.13 - Stable';
-  static const int clientBuildNumber = 314013;
-  static const String releaseChannel = 'googleRelease';
-  static const String userAgent = 'Discord-Android/314013;RNA';
-
-  static String? _deviceVendorId;
-  static String? _clientUuid;
-  static String? _clientLaunchId;
-
-  static String generateUuidV4([math.Random? random]) {
-    final rng = random ?? _safeSecureRandom();
-    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    String hex(int b) => b.toRadixString(16).padLeft(2, '0');
-    final h = bytes.map(hex).join();
-    return '${h.substring(0, 8)}-${h.substring(8, 12)}-'
-        '${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20, 32)}';
-  }
-
-  static math.Random _safeSecureRandom() {
-    try {
-      return math.Random.secure();
-    } catch (e, st) {
-      ErrorLogger.log(
-        'Random.secure unavailable for Discord UUID generation',
-        error: e,
-        stackTrace: st,
-        category: 'DiscordRPC',
-      );
-      return math.Random();
-    }
-  }
-
-  static void configure({
-    String? vendorId,
-    String? clientUuid,
-    String? launchId,
-  }) {
-    if (vendorId != null && vendorId.isNotEmpty) _deviceVendorId = vendorId;
-    if (clientUuid != null && clientUuid.isNotEmpty) _clientUuid = clientUuid;
-    if (launchId != null && launchId.isNotEmpty) _clientLaunchId = launchId;
-  }
-
-  static Map<String, dynamic> createProperties({
-    String? vendorId,
-    String? clientUuid,
-    String? launchId,
-  }) {
-    final resolvedVendorId =
-        vendorId ?? (_deviceVendorId ??= generateUuidV4());
-    final resolvedClientUuid =
-        clientUuid ?? (_clientUuid ??= generateUuidV4());
-    final resolvedLaunchId =
-        launchId ?? (_clientLaunchId ??= generateUuidV4());
-    return {
-      'os': 'Android',
-      'browser': 'Discord Android',
-      'device': 'Generic Android Device',
-      'system_locale': 'en-US',
-      'client_version': clientVersion,
-      'release_channel': releaseChannel,
-      'device_vendor_id': resolvedVendorId,
-      'client_uuid': resolvedClientUuid,
-      'client_launch_id': resolvedLaunchId,
-      'os_version': '14',
-      'os_sdk_version': '34',
-      'client_build_number': clientBuildNumber,
-      'client_event_source': null,
-      'design_id': 0,
-    };
-  }
-
-  static String getBase64() {
-    final jsonStr = jsonEncode(createProperties());
-    return base64.encode(utf8.encode(jsonStr));
-  }
-}
-
-/// Represents the authenticated Discord user.
-class DiscordUser {
-  final String id;
-  final String username;
-  final String globalName;
-  final String? avatarUrl;
-
-  const DiscordUser({
-    required this.id,
-    required this.username,
-    required this.globalName,
-    this.avatarUrl,
-  });
-
-  factory DiscordUser.fromJson(Map<String, dynamic> json) {
-    final id = json['id'] as String? ?? '';
-    final username = json['username'] as String? ?? '';
-    final globalName = (json['global_name'] as String?) ?? username;
-    final avatarHash = json['avatar'] as String?;
-    final avatarUrl = (avatarHash != null && avatarHash.isNotEmpty)
-        ? 'https://cdn.discordapp.com/avatars/$id/$avatarHash.png'
-        : null;
-    return DiscordUser(
-      id: id,
-      username: username,
-      globalName: globalName,
-      avatarUrl: avatarUrl,
-    );
-  }
-}
+export 'discord_rpc_protocol.dart';
 
 /// Manages Discord Rich Presence (RPC) over the Discord Gateway WebSocket.
+///
+/// **ToS caution:** See [discordUserTokenTosWarning]. Authenticating to the
+/// Discord Gateway with a personal user token violates Discord's Terms of
+/// Service. Keep this integration strictly opt-in and never log tokens.
 class DiscordRpcService {
   static final DiscordRpcService instance = DiscordRpcService._internal();
 
@@ -166,6 +45,7 @@ class DiscordRpcService {
     return instance;
   }
 
+  static const String tosWarning = discordUserTokenTosWarning;
   static const String defaultApplicationId = '1411019391843172514';
   static const String defaultGatewayUrl =
       'wss://gateway.discord.gg/?v=9&encoding=json';
@@ -227,26 +107,10 @@ class DiscordRpcService {
   }
 
   static bool isFatalCloseCode(int? code) =>
-      code == 4004 ||
-      code == 4010 ||
-      code == 4011 ||
-      code == 4012 ||
-      code == 4013 ||
-      code == 4014;
+      DiscordRpcProtocol.isFatalCloseCode(code);
 
-  static bool isSafeRemoteArtworkUrl(String? rawUrl) {
-    if (rawUrl == null) return false;
-    final trimmed = rawUrl.trim();
-    if (trimmed.isEmpty) return false;
-    final lower = trimmed.toLowerCase();
-    if (lower.startsWith('file:') ||
-        lower.startsWith('content:') ||
-        lower.startsWith('/')) {
-      return false;
-    }
-    if (lower.startsWith('mp:')) return true;
-    return RemoteTargetPolicy.isAllowed(trimmed);
-  }
+  static bool isSafeRemoteArtworkUrl(String? rawUrl) =>
+      DiscordRpcProtocol.isSafeRemoteArtworkUrl(rawUrl);
 
   Map<String, dynamic>? _lastPresencePayload;
   SongsTableData? _lastSong;
@@ -512,14 +376,22 @@ class DiscordRpcService {
     }
   }
 
+  void _closeSocketSafely(String where) {
+    final socket = _webSocket;
+    _webSocket = null;
+    if (socket == null) return;
+    unawaited(socket.close().catchError((Object e, StackTrace st) {
+      ErrorLogger.logSwallowed(where, e, st);
+    }));
+  }
+
   void _onDisconnect({int? closeCode}) {
     _isConnected = false;
     _sessionReady = false;
     _awaitingAck = false;
     _heartbeatTimer?.cancel();
     _heartbeatTimer = null;
-    unawaited(_webSocket?.close().catchError((Object _) {}));
-    _webSocket = null;
+    _closeSocketSafely('DiscordRpcService._onDisconnect.closeSocket');
 
     if (isFatalCloseCode(closeCode)) {
       debugPrint(
@@ -535,7 +407,8 @@ class DiscordRpcService {
         return;
       }
       _reconnectTimer?.cancel();
-      final delaySeconds = math.min(60, 5 * (1 << (_reconnectAttempts - 1)));
+      final delaySeconds =
+          DiscordRpcProtocol.computeBackoffSeconds(_reconnectAttempts);
       _reconnectTimer = Timer(Duration(seconds: delaySeconds), () {
         if (_enabled && !_disposed && !_isNetworkBlocked && !_isConnected) {
           connect();
@@ -562,26 +435,17 @@ class DiscordRpcService {
     _heartbeatTimer = null;
     _isConnected = false;
     _sessionReady = false;
-    unawaited(_webSocket?.close().catchError((Object _) {}));
-    _webSocket = null;
+    _closeSocketSafely('DiscordRpcService.disconnect.closeSocket');
   }
 
   void _onMessage(dynamic raw) {
     try {
-      final Map<String, dynamic> data = jsonDecode(raw as String);
-      final op = data['op'] as int?;
-      final seq = data['s'] as int?;
-      final t = data['t'] as String?;
-      final d = data['d'];
+      final frame = DiscordRpcProtocol.decodeFrame(raw as String);
+      if (frame.sequence != null) _sequence = frame.sequence!;
 
-      if (seq != null) _sequence = seq;
-
-      switch (op) {
+      switch (frame.op) {
         case DiscordOpcode.hello:
-          final interval =
-              (d is Map ? d['heartbeat_interval'] as num? : null)?.toInt() ??
-                  41250;
-          _handleHello(interval);
+          _handleHello(frame.heartbeatIntervalMs);
           break;
 
         case DiscordOpcode.heartbeat:
@@ -612,7 +476,8 @@ class DiscordRpcService {
           break;
 
         case DiscordOpcode.dispatch:
-          if (t == 'READY') {
+          if (frame.eventName == 'READY') {
+            final d = frame.data;
             if (d is Map) {
               _sessionId = d['session_id'] as String?;
               final resumeUrl = d['resume_gateway_url'] as String?;
@@ -623,7 +488,7 @@ class DiscordRpcService {
             _reconnectAttempts = 0;
             _sessionReady = true;
             _replayLastPresence();
-          } else if (t == 'RESUMED') {
+          } else if (frame.eventName == 'RESUMED') {
             _reconnectAttempts = 0;
             _sessionReady = true;
             _replayLastPresence();
@@ -665,44 +530,23 @@ class DiscordRpcService {
   }
 
   void _sendIdentify() {
-    final payload = {
-      'token': _token,
-      'capabilities': 16381,
-      'properties': DiscordSuperProperties.createProperties(),
-      'presence': {
-        'status': 'online',
-        'since': 0,
-        'activities': [],
-        'afk': false,
-      },
-      'compress': false,
-      'client_state': {
-        'guild_versions': {},
-        'highest_last_message_id': '0',
-        'read_state_version': 0,
-        'user_guild_settings_version': -1,
-        'user_settings_version': -1,
-        'private_channels_version': '0',
-        'api_code_version': 0,
-      },
-    };
+    final payload = DiscordRpcProtocol.buildIdentifyPayload(token: _token);
     _send(DiscordOpcode.identify, payload);
   }
 
   void _sendResume() {
-    final payload = {
-      'token': _token,
-      'session_id': _sessionId,
-      'seq': _sequence,
-    };
+    final payload = DiscordRpcProtocol.buildResumePayload(
+      token: _token,
+      sessionId: _sessionId,
+      sequence: _sequence,
+    );
     _send(DiscordOpcode.resume, payload);
   }
 
   void _send(int op, dynamic d) {
     if (_webSocket == null || !_isConnected) return;
     try {
-      final msg = jsonEncode({'op': op, 'd': d});
-      _webSocket!.add(msg);
+      _webSocket!.add(DiscordRpcProtocol.encodeFrame(op, d));
     } catch (e) {
       debugPrint('[DiscordRPC] Error sending frame op=$op: $e');
     }
@@ -775,73 +619,27 @@ class DiscordRpcService {
 
     final epoch = ++_presenceEpoch;
     final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final speed =
-        (playbackSpeed.isFinite && playbackSpeed > 0) ? playbackSpeed : 1.0;
-
-    final adjustedPosMs = (position.inMilliseconds / speed).round();
-    final startTime = nowMs - adjustedPosMs;
-
-    final durationMs = duration.inMilliseconds;
-    final remainingMs =
-        (durationMs - position.inMilliseconds).clamp(0, durationMs);
-    final adjustedRemainingMs = (remainingMs / speed).round();
-    final endTime = durationMs > 0 ? nowMs + adjustedRemainingMs : null;
-
-    final speedSuffix = (speed != 1.0) ? ' [${speed.toStringAsFixed(2)}x]' : '';
-    final details = '${song.title}$speedSuffix';
-    final state = song.artist.isNotEmpty ? song.artist : 'Unknown Artist';
 
     String largeImage = fallbackArtUrl;
     final artUrl = song.remoteArtworkUrl ?? song.artworkUri;
     if (artUrl != null && artUrl.isNotEmpty && isSafeRemoteArtworkUrl(artUrl)) {
       final proxied = await fetchExternalAsset(artUrl);
       if (_disposed || epoch != _presenceEpoch || _isNetworkBlocked) return;
-      if (proxied != null) {
-        largeImage = proxied;
-      } else {
-        largeImage = artUrl;
-      }
+      largeImage = proxied ?? artUrl;
     }
 
-    final audioQuality = formatAudioQuality(song);
-    final watchUrl = getWatchUrl(song);
-
-    final activity = {
-      'name': 'Pulsr',
-      'type': 2, // LISTENING
-      'details': details,
-      'state': state,
-      'timestamps': {
-        'start': startTime,
-        if (endTime != null) 'end': endTime,
-      },
-      'assets': {
-        'large_image': largeImage,
-        if (audioQuality != null && audioQuality.isNotEmpty)
-          'large_text': audioQuality,
-        'small_image': fallbackArtUrl,
-        'small_text': isPlaying ? 'Playing' : 'Paused',
-      },
-      'buttons': [
-        'Listen on YouTube Music',
-        'Download Pulsr',
-      ],
-      'metadata': {
-        'button_urls': [
-          watchUrl,
-          githubRepoUrl,
-        ],
-      },
-      'application_id': _applicationId,
-      'status_display_type': 1,
-    };
-
-    final presencePayload = {
-      'since': nowMs,
-      'activities': [activity],
-      'status': 'online',
-      'afk': true,
-    };
+    final presencePayload = DiscordRpcProtocol.buildListeningPresencePayload(
+      song: song,
+      position: position,
+      duration: duration,
+      nowMs: nowMs,
+      applicationId: _applicationId,
+      largeImage: largeImage,
+      fallbackArtUrl: fallbackArtUrl,
+      githubRepoUrl: githubRepoUrl,
+      playbackSpeed: playbackSpeed,
+      isPlaying: isPlaying,
+    );
 
     if (_disposed ||
         epoch != _presenceEpoch ||
@@ -865,12 +663,7 @@ class DiscordRpcService {
   /// Clears user activity from Discord presence.
   Future<void> clearPresence() async {
     ++_presenceEpoch;
-    final clearPayload = {
-      'since': 0,
-      'activities': [],
-      'status': 'online',
-      'afk': true,
-    };
+    final clearPayload = DiscordRpcProtocol.buildClearPresencePayload();
     _lastPresencePayload = clearPayload;
     if (_isConnected && _sessionReady) {
       _send(DiscordOpcode.presenceUpdate, clearPayload);
@@ -878,61 +671,12 @@ class DiscordRpcService {
   }
 
   /// Formats the audio quality line from track metadata.
-  static String? formatAudioQuality(SongsTableData? song) {
-    if (song == null) return null;
-    final info = AudioQualityInfo.fromSong(song);
-
-    final isAtmos = (song.codec?.toLowerCase().contains('atmos') ?? false) ||
-        song.title.toLowerCase().contains('dolby atmos') ||
-        song.album.toLowerCase().contains('dolby atmos');
-
-    final isHiRes = info.tier == AudioQualityTier.hiResLossless;
-    final isLossless = info.tier == AudioQualityTier.lossless;
-
-    if (!isAtmos && !isHiRes && !isLossless) return null;
-
-    final parts = <String>[];
-    if (isAtmos) {
-      parts.add('◗◖ Dolby Atmos');
-    } else if (isHiRes) {
-      parts.add('Hi-Res Lossless');
-    } else if (isLossless) {
-      parts.add('Lossless');
-    }
-
-    if (info.format.isNotEmpty && info.format != 'AUDIO') {
-      parts.add(info.format.toUpperCase());
-    }
-    if (info.bitrateKbps != null && info.bitrateKbps! > 0) {
-      parts.add('${info.bitrateKbps} kbps');
-    }
-    if (info.bitDepth.isNotEmpty && info.bitDepth != 'Unknown') {
-      parts.add(info.bitDepth);
-    }
-    if (info.sampleRate.isNotEmpty && info.sampleRate != 'Unknown') {
-      parts.add(info.sampleRate);
-    }
-
-    if (parts.isEmpty) return null;
-    final line = parts.join(' · ');
-    return line.length > 128 ? line.substring(0, 128).trim() : line;
-  }
+  static String? formatAudioQuality(SongsTableData? song) =>
+      DiscordRpcProtocol.formatAudioQuality(song);
 
   /// Returns YouTube Music watch URL or search URL for the song.
-  static String getWatchUrl(SongsTableData song) {
-    if (song.remoteId != null && song.remoteId!.isNotEmpty) {
-      return 'https://music.youtube.com/watch?v=${song.remoteId}';
-    }
-    if (song.source == SongSource.youtube) {
-      final uri = Uri.tryParse(song.path);
-      final v = uri?.queryParameters['v'];
-      if (v != null && v.isNotEmpty) {
-        return 'https://music.youtube.com/watch?v=$v';
-      }
-    }
-    final query = Uri.encodeComponent('${song.title} ${song.artist}');
-    return 'https://music.youtube.com/search?q=$query';
-  }
+  static String getWatchUrl(SongsTableData song) =>
+      DiscordRpcProtocol.getWatchUrl(song);
 
   /// Attaches presence listener to [PlayerCubit].
   void bindToPlayerCubit(PlayerCubit playerCubit) {
