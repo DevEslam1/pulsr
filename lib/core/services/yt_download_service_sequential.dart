@@ -51,9 +51,8 @@ extension YtDownloadServiceSequential on YtDownloadService {
             ErrorLogger.log('Failed to delete mismatched partial download', error: e, stackTrace: st, category: 'Download');
           }
           resumeOffset = 0;
-        }
-        // Keep resume only if meaningful (>64k) to avoid overhead for tiny partials
-        if (resumeOffset < 64 * 1024) {
+        } else if (resumeOffset < 64 * 1024) {
+          // Keep resume only if meaningful (>64k) to avoid overhead for tiny partials
           try {
             await partFile.delete();
           } catch (e, st) {
