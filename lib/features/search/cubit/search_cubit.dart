@@ -217,8 +217,10 @@ class SearchCubit extends PulsrCubit<SearchState> {
           _executeSearch(state.query);
         }
       });
-    } catch (_) {
+    } catch (e, st) {
       // Optional in unit tests whose mock repository leaves watchExcludedFolders unstubbed.
+      ErrorLogger.log('watchExcludedFolders subscription unavailable',
+          error: e, stackTrace: st, category: 'SearchCubit');
     }
   }
 
@@ -421,8 +423,10 @@ class SearchCubit extends PulsrCubit<SearchState> {
       await stream
           .firstWhere((s) => !s.isLoading)
           .timeout(const Duration(seconds: 10));
-    } catch (_) {
+    } catch (e, st) {
       // Timeout / closed: the indicator just stops.
+      ErrorLogger.log('Timed out waiting for search loading to finish',
+          error: e, stackTrace: st, category: 'SearchCubit');
     }
   }
 
@@ -489,8 +493,10 @@ class SearchCubit extends PulsrCubit<SearchState> {
           return (query: q, filter: filterOptions.contains(f) ? f : 'All');
         }
       }
-    } catch (_) {
+    } catch (e, st) {
       // Legacy/plain-text entry.
+      ErrorLogger.log('Failed to decode JSON search history entry',
+          error: e, stackTrace: st, category: 'SearchCubit');
     }
     return (query: entry, filter: 'All');
   }

@@ -346,7 +346,9 @@ class YtmExtractorPlugin : MethodChannel.MethodCallHandler {
                                 PoTokenManager.invalidate()
                                 PoTokenManager.preWarm(ctx)
                             }
-                        } catch (_: Throwable) {}
+                        } catch (e: Throwable) {
+                            Log.w(TAG, "Failed to refresh PoToken manager: ${e.message}")
+                        }
                         true
                     }
                 }
@@ -2039,7 +2041,9 @@ class YtmExtractorPlugin : MethodChannel.MethodCallHandler {
         }
         try {
             executor.shutdownNow()
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.d(TAG, "Failed to shut down extractor executor: ${e.message}")
+        }
         runCatching { PoTokenManager.invalidate() }
         runCatching { InnertubeClient.shutdown() }
     }

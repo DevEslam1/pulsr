@@ -44,7 +44,10 @@ class StreamResolutionPipeline {
   }) async {
     try {
       getLatencyTracker?.call()?.markStage(PlaybackStage.resolutionRequested);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to mark resolutionRequested stage',
+          error: e, stackTrace: st, category: 'StreamResolutionPipeline');
+    }
 
     final videoId = song.remoteId;
     if (videoId == null || videoId.isEmpty) {
@@ -80,7 +83,10 @@ class StreamResolutionPipeline {
     try {
       getLatencyTracker?.call()?.markStage(PlaybackStage.pluginEntered);
       getLatencyTracker?.call()?.markStage(PlaybackStage.clientRequestSent);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to mark plugin/client request stages',
+          error: e, stackTrace: st, category: 'StreamResolutionPipeline');
+    }
 
     // The native extractor already hedges its top two clients and bounds each
     // call, so racing a second independent chain here only doubled native
@@ -123,7 +129,10 @@ class StreamResolutionPipeline {
 
     try {
       getLatencyTracker?.call()?.markStage(PlaybackStage.urlObtained);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to mark urlObtained stage',
+          error: e, stackTrace: st, category: 'StreamResolutionPipeline');
+    }
 
     return (
       url: stream.url,

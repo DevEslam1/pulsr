@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../core/services/scrobbler_service.dart';
 import '../../../../core/telemetry/playback_latency_tracker.dart';
+import '../../../../core/utils/error_logger.dart';
 import '../../../../data/db/app_database.dart';
 import '../../../widgets/widget_service.dart';
 import '../player_scrobble_coordinator.dart';
@@ -70,13 +71,19 @@ class PlayerWidgetBridge {
         _latencyTracker?.markStage(PlaybackStage.firstBytesReady);
         _latencyTracker?.markStage(PlaybackStage.playing);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to mark playback started latency stages',
+          error: e, stackTrace: st, category: 'PlayerWidgetBridge');
+    }
   }
 
   void onPlaybackError(String error) {
     try {
       _latencyTracker?.finishWithError(error, stage: PlaybackStage.playing);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to record playback error in latency tracker',
+          error: e, stackTrace: st, category: 'PlayerWidgetBridge');
+    }
   }
 
   void updateWidgetThrottled(PlayerState state,
@@ -102,7 +109,10 @@ class PlayerWidgetBridge {
   void trackStage(PlaybackStage stage) {
     try {
       _latencyTracker?.markStage(stage);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to track playback stage ($stage)',
+          error: e, stackTrace: st, category: 'PlayerWidgetBridge');
+    }
   }
 
   void dispose() {

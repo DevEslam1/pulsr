@@ -1841,7 +1841,11 @@ internal class InnertubeClient(
         }
         playbackContext.put("contentPlaybackContext", contentPlaybackContext)
         if (sts != null) {
-            try { playbackContext.put("signatureTimestamp", sts) } catch (_: Throwable) {}
+            try {
+                playbackContext.put("signatureTimestamp", sts)
+            } catch (e: Throwable) {
+                Log.d(TAG, "Failed to set signatureTimestamp on playbackContext: ${e.message}")
+            }
         }
         root.put("playbackContext", playbackContext)
 
@@ -2109,10 +2113,14 @@ internal class InnertubeClient(
         fun shutdown() {
             try {
                 _streamResolverPool?.shutdownNow()
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d(TAG, "Failed to shut down stream resolver pool: ${e.message}")
+            }
             try {
                 _preConnectExecutor?.shutdownNow()
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d(TAG, "Failed to shut down pre-connect executor: ${e.message}")
+            }
             _streamResolverPool = null
             _preConnectExecutor = null
         }

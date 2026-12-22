@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/prefs_keys.dart';
 import '../../../../core/theme/aura_theme.dart';
+import '../../../../core/utils/error_logger.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../data/audio/headset_control_config.dart';
 import 'settings_section.dart';
@@ -111,7 +112,10 @@ class _HeadsetControlsSectionState extends State<HeadsetControlsSection> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(key, v.wireValue);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to persist headset control action ($key)',
+          error: e, stackTrace: st, category: 'HeadsetControlsSection');
+    }
   }
 
   @override
@@ -145,7 +149,10 @@ class _HeadsetControlsSectionState extends State<HeadsetControlsSection> {
               try {
                 final prefs = await SharedPreferences.getInstance();
                 await prefs.setInt(PrefsKeys.autoResumeTimeoutSec, v.round());
-              } catch (_) {}
+              } catch (e, st) {
+                ErrorLogger.log('Failed to persist auto-resume timeout',
+                    error: e, stackTrace: st, category: 'HeadsetControlsSection');
+              }
             },
           ),
         settingsCardDivider(p),
@@ -203,7 +210,10 @@ class _HeadsetControlsSectionState extends State<HeadsetControlsSection> {
             try {
               final prefs = await SharedPreferences.getInstance();
               await prefs.setInt(PrefsKeys.headsetClickWindowMs, v.round());
-            } catch (_) {}
+            } catch (e, st) {
+              ErrorLogger.log('Failed to persist headset click window',
+                  error: e, stackTrace: st, category: 'HeadsetControlsSection');
+            }
           },
         ),
         SettingSliderRow(
@@ -226,7 +236,10 @@ class _HeadsetControlsSectionState extends State<HeadsetControlsSection> {
             try {
               final prefs = await SharedPreferences.getInstance();
               await prefs.setInt(PrefsKeys.headsetSeekSeconds, v.round());
-            } catch (_) {}
+            } catch (e, st) {
+              ErrorLogger.log('Failed to persist headset seek seconds',
+                  error: e, stackTrace: st, category: 'HeadsetControlsSection');
+            }
           },
         ),
       ],

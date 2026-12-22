@@ -486,8 +486,10 @@ mixin PulsrAudioStreaming on BaseAudioHandler {
               _safeFileExists(localSong.path))) {
         return _createAudioSource(localSong, tag);
       }
-    } catch (_) {
+    } catch (e, st) {
       // If local check fails, fall through to stream resolution
+      ErrorLogger.log('Local song check failed before stream resolution',
+          error: e, stackTrace: st, category: 'AudioHandlerStreaming');
     }
 
     // Fast-path: check if YouTube track is already cached in local disk stream cache
@@ -670,7 +672,10 @@ mixin PulsrAudioStreaming on BaseAudioHandler {
         final keep = _songs.map((s) => s.id.toString()).toSet();
         mgr.bpmOverrides.removeWhere((k, _) => !keep.contains(k));
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to prune stale BPM overrides',
+          error: e, stackTrace: st, category: 'AudioHandlerStreaming');
+    }
   }
 
   /// Sets (or clears with null) the manual BPM override for [song].
@@ -712,7 +717,10 @@ mixin PulsrAudioStreaming on BaseAudioHandler {
         // Apply mild loudness normalization for streams without ReplayGain tags only if user hasn't set custom boost
         await _equalizerManager.setVolumeBoost(_kNormalizationBoost);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to apply fallback stream normalization boost',
+          error: e, stackTrace: st, category: 'AudioHandlerStreaming');
+    }
   }
 
   Future<void> setAudioNormalizationEnabled(bool enabled) async {

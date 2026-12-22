@@ -48,7 +48,10 @@ class AutomationTriggerService with WidgetsBindingObserver {
   static T _resolve<T extends Object>(T Function() fallback) {
     try {
       if (getIt.isRegistered<T>()) return getIt<T>();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('DI resolution failed for $T in AutomationTriggerService',
+          error: e, stackTrace: st, category: 'AutomationTriggerService');
+    }
     return fallback();
   }
 
@@ -62,7 +65,10 @@ class AutomationTriggerService with WidgetsBindingObserver {
     _streamReceivedFirstEvent = false;
     try {
       WidgetsBinding.instance.addObserver(this);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to add WidgetsBinding observer',
+          error: e, stackTrace: st, category: 'AutomationTriggerService');
+    }
     try {
       _outputSub = _hiResAudioService.outputDeviceStream.listen(
         _onStreamOutputChanged,
@@ -190,7 +196,10 @@ class AutomationTriggerService with WidgetsBindingObserver {
     _outputSub = null;
     try {
       WidgetsBinding.instance.removeObserver(this);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to remove WidgetsBinding observer',
+          error: e, stackTrace: st, category: 'AutomationTriggerService');
+    }
     _started = false;
     _initialized = false;
     _streamReceivedFirstEvent = false;

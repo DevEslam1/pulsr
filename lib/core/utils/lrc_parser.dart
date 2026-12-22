@@ -317,7 +317,10 @@ class LrcParser {
       final content = decodeLrcBytes(bytes);
       final lines = parse(content, source: source);
       if (lines.isNotEmpty) return lines;
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to parse local .lrc file',
+          error: e, stackTrace: st, category: 'LrcParser');
+    }
     return null;
   }
 
@@ -375,7 +378,10 @@ class LrcParser {
             // If not synced, try plain-text fallback from generic file
             final plain = parsePlainText(content, source: source);
             if (plain.isNotEmpty) return plain;
-          } catch (_) {}
+          } catch (e, st) {
+            ErrorLogger.log('Failed to parse candidate external .lrc file',
+                error: e, stackTrace: st, category: 'LrcParser');
+          }
         }
       }
     } catch (e, st) {
@@ -648,7 +654,10 @@ class LrcParser {
       if (await file.exists()) {
         await file.delete();
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to delete cached lyrics entry',
+          error: e, stackTrace: st, category: 'LrcParser');
+    }
   }
 
   static Future<void> _clearDiskCache() async {
@@ -659,7 +668,10 @@ class LrcParser {
         await dir.delete(recursive: true);
         _diskCacheDir = null;
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to clear lyrics disk cache',
+          error: e, stackTrace: st, category: 'LrcParser');
+    }
   }
 
   static void _putMemCache(String key, LyricsResult? result) {

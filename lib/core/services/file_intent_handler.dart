@@ -125,8 +125,10 @@ class FileIntentHandler {
       }
     } on MissingPluginException {
       // Fall back to legacy single-URI channel method in tests/older hosts.
-    } catch (_) {
+    } catch (e, st) {
       // Ignore mocked handlers that only implement getInitialAudioUri.
+      ErrorLogger.log('Failed to fetch initial audio URIs',
+          error: e, stackTrace: st, category: 'FileIntentHandler');
     }
     return const <String>[];
   }
@@ -574,8 +576,10 @@ class FileIntentHandler {
           // in filenames are not truncated as fragment/query delimiters.
           return Uri.decodeComponent(parsed.path);
         }
-      } catch (_) {
+      } catch (e, st) {
         // Fall through to literal fallback below.
+        ErrorLogger.log('Failed to parse file URI path',
+            error: e, stackTrace: st, category: 'FileIntentHandler');
       }
       final stripped = uriOrPath.replaceFirst('file://', '');
       try {
@@ -625,8 +629,10 @@ class FileIntentHandler {
                 return null;
               }
             }
-          } catch (_) {
+          } catch (e, st) {
             // Fall through to unsupported format notice on unreadable files.
+            ErrorLogger.log('Failed to read intent file payload',
+                error: e, stackTrace: st, category: 'FileIntentHandler');
           }
         } else {
           final parsedProxies = ProxyEntry.parseList(uriOrPath);

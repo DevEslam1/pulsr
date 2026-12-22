@@ -84,10 +84,18 @@ class CastMediaServer {
 
     fun stop() {
         running.set(false)
-        try { serverSocket?.close() } catch (_: Exception) {}
+        try {
+            serverSocket?.close()
+        } catch (e: Exception) {
+            logD(TAG, "Failed to close server socket: ${e.message}")
+        }
         serverSocket = null
         thread = null
-        try { workerPool?.shutdownNow() } catch (_: Exception) {}
+        try {
+            workerPool?.shutdownNow()
+        } catch (e: Exception) {
+            logD(TAG, "Failed to shut down worker pool: ${e.message}")
+        }
         workerPool = null
         currentlyServingToken = null
         servedFiles.clear()
@@ -212,11 +220,20 @@ class CastMediaServer {
                         } catch (e: Exception) {
                             logW(TAG, "handle failed: ${e.message}")
                         } finally {
-                            try { socket.close() } catch (_: Exception) {}
+                            try {
+                                socket.close()
+                            } catch (e: Exception) {
+                                logD(TAG, "Failed to close worker socket: ${e.message}")
+                            }
                         }
                     }
-                } catch (_: Exception) {
-                    try { socket.close() } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    logW(TAG, "Worker submission failed: ${e.message}")
+                    try {
+                        socket.close()
+                    } catch (closeErr: Exception) {
+                        logD(TAG, "Failed to close rejected socket: ${closeErr.message}")
+                    }
                 }
             } else {
                 try {
@@ -224,7 +241,11 @@ class CastMediaServer {
                 } catch (e: Exception) {
                     logW(TAG, "handle failed: ${e.message}")
                 } finally {
-                    try { socket.close() } catch (_: Exception) {}
+                    try {
+                        socket.close()
+                    } catch (e: Exception) {
+                        logD(TAG, "Failed to close socket: ${e.message}")
+                    }
                 }
             }
         }
@@ -449,7 +470,9 @@ class CastMediaServer {
             try {
                 out.write("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n".toByteArray())
                 out.flush()
-            } catch (_: Exception) {}
+            } catch (writeErr: Exception) {
+                logD(TAG, "Failed to write 502 response: ${writeErr.message}")
+            }
         } finally {
             conn?.disconnect()
         }

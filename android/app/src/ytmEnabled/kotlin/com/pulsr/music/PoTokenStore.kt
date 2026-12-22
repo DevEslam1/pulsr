@@ -77,7 +77,9 @@ internal object PoTokenStore {
                 if (legacy.all.isNotEmpty()) {
                     legacy.edit().clear().apply()
                 }
-            } catch (_: Throwable) {}
+            } catch (e: Throwable) {
+                Log.w(TAG, "Failed to clear legacy PoToken preferences", e)
+            }
 
             val p = try {
                 val masterKey = MasterKey.Builder(context.applicationContext)

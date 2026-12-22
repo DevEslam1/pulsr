@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/prefs_keys.dart';
+import '../utils/error_logger.dart';
 import '../utils/pulsr_haptics.dart';
 
 /// Semantic verbs for UI sound feedback cues.
@@ -67,7 +68,10 @@ class SoundFeedbackService {
       final prefs = await SharedPreferences.getInstance();
       final val = prefs.getBool(PrefsKeys.soundFeedbackEnabled) ?? false;
       _enabledNotifier.value = val;
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to load sound feedback preference',
+          error: e, stackTrace: st, category: 'SoundFeedbackService');
+    }
   }
 
   /// Sets whether UI sound feedback is active and optionally persists to SharedPreferences.
@@ -99,13 +103,19 @@ class SoundFeedbackService {
     if (!_shouldPlay(verb)) return;
     try {
       playAction?.call();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to play UI sound feedback ($verb)',
+          error: e, stackTrace: st, category: 'SoundFeedbackService');
+    }
   }
 
   static void _triggerHaptic(VoidCallback hapticAction) {
     try {
       hapticAction();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to trigger haptic feedback',
+          error: e, stackTrace: st, category: 'SoundFeedbackService');
+    }
   }
 
   /// Emits a subtle click sound for selection or button presses.

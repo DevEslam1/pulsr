@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/prefs_keys.dart';
 import '../di/injection.dart';
 import '../network/network_access_guard.dart';
+import '../utils/error_logger.dart';
 
 class SponsorBlockSegment {
   final String category;
@@ -39,8 +40,10 @@ class SponsorBlockService {
       if (getIt.isRegistered<SponsorBlockService>()) {
         return getIt<SponsorBlockService>();
       }
-    } catch (_) {
+    } catch (e, st) {
       // DI unavailable (early startup / tests without a graph) — fall through.
+      ErrorLogger.log('SponsorBlockService DI lookup failed',
+          error: e, stackTrace: st, category: 'SponsorBlockService');
     }
     return _fallbackInstance ??= SponsorBlockService();
   }
@@ -97,7 +100,10 @@ class SponsorBlockService {
       if (saved != null) {
         _enabledCategories = saved.where(supportedCategories.contains).toSet();
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to load SponsorBlock preferences',
+          error: e, stackTrace: st, category: 'SponsorBlockService');
+    }
   }
 
   Future<void> setSkipEnabled(bool enabled) async {
@@ -112,7 +118,10 @@ class SponsorBlockService {
     }
     try {
       await _prefs?.setBool(PrefsKeys.sponsorBlockEnabled, enabled);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to persist SponsorBlock enabled flag',
+          error: e, stackTrace: st, category: 'SponsorBlockService');
+    }
   }
 
   Future<void> setEnabledCategories(Set<String> categories) async {
@@ -122,7 +131,10 @@ class SponsorBlockService {
     try {
       await _prefs?.setStringList(
           PrefsKeys.sponsorBlockCategories, _enabledCategories.toList());
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to persist SponsorBlock categories',
+          error: e, stackTrace: st, category: 'SponsorBlockService');
+    }
   }
 
   /// Retrieves skip segments for a YouTube video. Results are cached in-memory.

@@ -7,7 +7,7 @@
 String decodeXmlEntities(String value) {
   if (!value.contains('&')) return value;
   return value.replaceAllMapped(
-    RegExp(r'&(#x?[0-9A-Fa-f]+|[A-Za-z]+);'),
+    RegExp(r'&(#[xX]?[0-9A-Fa-f]+|[A-Za-z]+);'),
     (match) {
       final token = match.group(1) ?? '';
       switch (token) {

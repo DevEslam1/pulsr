@@ -307,14 +307,20 @@ extension EqualizerRestoreOps on EqualizerManager {
         try {
           final raw = json.decode(trimsJson);
           if (raw is List) channelManagerTrimDb = normalizeEight(raw);
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to decode channel manager trims',
+              error: e, stackTrace: st, category: 'EqualizerRestoreOps');
+        }
       }
       final delaysJson = prefs.getString(PrefsKeys.channelManagerDelays);
       if (delaysJson != null) {
         try {
           final raw = json.decode(delaysJson);
           if (raw is List) channelManagerDelayMs = normalizeEight(raw);
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to decode channel manager delays',
+              error: e, stackTrace: st, category: 'EqualizerRestoreOps');
+        }
       }
 
       isLfeCrossoverEnabled =
@@ -361,7 +367,10 @@ extension EqualizerRestoreOps on EqualizerManager {
               .map(MultibandCompressorBandConfig.fromJson)
               .toList();
           if (decoded.isNotEmpty) multibandCompressorBands = decoded;
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to decode multiband compressor bands',
+              error: e, stackTrace: st, category: 'EqualizerRestoreOps');
+        }
       }
       isDynamicBassEnabled =
           prefs.getBool(PrefsKeys.dynamicBassEnabled) ?? false;

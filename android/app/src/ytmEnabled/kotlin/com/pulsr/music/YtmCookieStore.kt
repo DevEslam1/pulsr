@@ -2,6 +2,7 @@ package com.pulsr.music
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import android.webkit.CookieManager
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -377,9 +378,10 @@ internal class YtmCookieStore private constructor(context: Context) {
             } else {
                 prefs?.edit()?.remove(KEY_SIGNED_OUT)?.apply()
             }
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
             // In-memory flag already set; a keystore failure must not make a
             // disconnect look like a fresh install.
+            Log.w("YtmCookieStore", "Failed to persist signed-out flag", e)
         }
     }
 

@@ -142,7 +142,10 @@ class ArtistBioService {
               fanCount = (first['nb_fan'] as num?)?.toInt();
             }
           }
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to parse Deezer artist response',
+              error: e, stackTrace: st, category: 'ArtistBioService');
+        }
       }
 
       String? bio;
@@ -170,7 +173,10 @@ class ArtistBioService {
                     break;
                   }
                 }
-              } catch (_) {}
+              } catch (e, st) {
+                ErrorLogger.log('Failed to fetch fallback Wikipedia summary',
+                    error: e, stackTrace: st, category: 'ArtistBioService');
+              }
             }
           }
 
@@ -230,7 +236,10 @@ class ArtistBioService {
               bio = wikiData['extract'] as String?;
             }
           }
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to parse Wikipedia artist bio response',
+              error: e, stackTrace: st, category: 'ArtistBioService');
+        }
       }
 
       final hasSuccess =

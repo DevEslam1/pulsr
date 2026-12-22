@@ -559,7 +559,10 @@ class _AdvancedSpeedSettingTileState extends State<_AdvancedSpeedSettingTile> {
     try {
       final prefs = await SharedPreferences.getInstance();
       value = prefs.getBool(PrefsKeys.advancedPlaybackSpeed) ?? false;
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to load advancedPlaybackSpeed preference',
+          error: e, stackTrace: st, category: 'PlaybackSection');
+    }
     if (!mounted) return;
     setState(() => _value = value);
   }
@@ -573,7 +576,10 @@ class _AdvancedSpeedSettingTileState extends State<_AdvancedSpeedSettingTile> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool(PrefsKeys.advancedPlaybackSpeed, value);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to persist advancedPlaybackSpeed preference',
+          error: e, stackTrace: st, category: 'PlaybackSection');
+    }
   }
 
   @override
@@ -617,7 +623,10 @@ class _AudioNormalizationSettingTileState
         final prefs = await SharedPreferences.getInstance();
         value = prefs.getBool(PrefsKeys.audioNormalizationEnabled) ?? false;
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to load audioNormalizationEnabled preference',
+          error: e, stackTrace: st, category: 'PlaybackSection');
+    }
     if (!mounted) return;
     setState(() => _value = value);
   }
@@ -631,7 +640,10 @@ class _AudioNormalizationSettingTileState
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool(PrefsKeys.audioNormalizationEnabled, value);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to persist audioNormalizationEnabled preference',
+          error: e, stackTrace: st, category: 'PlaybackSection');
+    }
   }
 
   @override

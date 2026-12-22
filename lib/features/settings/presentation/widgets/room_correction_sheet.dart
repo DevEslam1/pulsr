@@ -268,7 +268,10 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
             playerCubit?.pause();
           }
         }
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to pause PlayerCubit before room correction sweep',
+            error: e, stackTrace: st, category: 'RoomCorrectionSheet');
+      }
 
       final player = AudioPlayer();
       _player = player;
@@ -337,12 +340,18 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
       try {
         await _player?.stop();
         await _player?.dispose();
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to stop/dispose room correction sweep player',
+            error: e, stackTrace: st, category: 'RoomCorrectionSheet');
+      }
       _player = null;
       if (captureActive || _service.isCapturing) {
         try {
           await _service.stopCapture();
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to stop room correction capture',
+              error: e, stackTrace: st, category: 'RoomCorrectionSheet');
+        }
       }
     }
   }

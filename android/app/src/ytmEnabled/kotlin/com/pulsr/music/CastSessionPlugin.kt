@@ -118,7 +118,9 @@ class CastSessionPlugin(
             try {
                 client.registerCallback(mediaClientCallback)
                 observedMediaClient = client
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to register media client callback", e)
+            }
         }
     }
 
@@ -127,7 +129,9 @@ class CastSessionPlugin(
         observedMediaClient = null
         try {
             prev.unregisterCallback(mediaClientCallback)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.d(TAG, "Failed to unregister media client callback", e)
+        }
     }
 
     private val routeCallback = object : MediaRouter.Callback() {
@@ -178,7 +182,9 @@ class CastSessionPlugin(
             castContext?.sessionManager?.removeSessionManagerListener(
                 sessionListener, CastSession::class.java,
             )
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.d(TAG, "Failed to remove session manager listener", e)
+        }
         mediaServer.stop()
         methodChannel.setMethodCallHandler(null)
         eventChannel.setStreamHandler(null)
@@ -222,7 +228,9 @@ class CastSessionPlugin(
                     ensureCast {
                         try {
                             castContext?.sessionManager?.endCurrentSession(true)
-                        } catch (_: Exception) {}
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Failed to end current cast session", e)
+                        }
                         selectedRouteId = null
                         detachMediaClient()
                         mediaServer.stop()
@@ -359,7 +367,11 @@ class CastSessionPlugin(
     private fun stopDiscovery() {
         discovering = false
         val router = mediaRouter ?: return
-        try { router.removeCallback(routeCallback) } catch (_: Exception) {}
+        try {
+            router.removeCallback(routeCallback)
+        } catch (e: Exception) {
+            Log.d(TAG, "Failed to remove MediaRouter callback", e)
+        }
     }
 
     private fun routeList(): List<Map<String, Any?>> {
@@ -639,7 +651,9 @@ class CastSessionPlugin(
                         "routes" to routeList(),
                     )
                 )
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d(TAG, "Failed to emit cast routes", e)
+            }
         }
     }
 
@@ -687,7 +701,9 @@ class CastSessionPlugin(
         mainHandler.post {
             try {
                 sink.success(payload)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d(TAG, "Failed to emit cast session payload", e)
+            }
         }
     }
 
@@ -696,7 +712,9 @@ class CastSessionPlugin(
         mainHandler.post {
             try {
                 sink.success(mapOf("type" to "error", "error" to code))
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d(TAG, "Failed to emit cast error event ($code)", e)
+            }
         }
     }
 

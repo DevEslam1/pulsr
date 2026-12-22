@@ -243,7 +243,10 @@ class _CanvasBackdropState extends State<CanvasBackdrop>
       if (controller != null) {
         try {
           await controller.dispose();
-        } catch (_) {}
+        } catch (disposeErr, disposeSt) {
+          ErrorLogger.log('Failed to dispose Canvas VideoPlayerController after init error',
+              error: disposeErr, stackTrace: disposeSt, category: 'CanvasBackdrop');
+        }
       }
       ErrorLogger.log('Canvas VideoPlayerController initialization failed',
           error: e, stackTrace: st, category: 'CanvasBackdrop');
@@ -260,7 +263,10 @@ class _CanvasBackdropState extends State<CanvasBackdrop>
       try {
         await controller.pause();
         await controller.dispose();
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to pause/dispose Canvas VideoPlayerController',
+            error: e, stackTrace: st, category: 'CanvasBackdrop');
+      }
     }
   }
 
@@ -278,7 +284,10 @@ class _CanvasBackdropState extends State<CanvasBackdrop>
       canvasEnabled = context.select<SettingsCubit, bool>(
         (c) => c.state.canvasEnabled,
       );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to select canvasEnabled from SettingsCubit',
+          error: e, stackTrace: st, category: 'CanvasBackdrop');
+    }
 
     final showVideo = canvasEnabled &&
         _controller != null &&
@@ -292,7 +301,10 @@ class _CanvasBackdropState extends State<CanvasBackdrop>
     SettingsCubit? settingsCubit;
     try {
       settingsCubit = context.read<SettingsCubit>();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to read SettingsCubit in CanvasBackdrop',
+          error: e, stackTrace: st, category: 'CanvasBackdrop');
+    }
 
     if (settingsCubit == null) {
       return child;

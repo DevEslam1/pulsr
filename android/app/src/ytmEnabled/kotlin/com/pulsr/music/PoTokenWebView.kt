@@ -346,7 +346,9 @@ internal class PoTokenWebView private constructor(
         popAllPoTokenFutures().forEach { (_, f) -> f.completeExceptionally(exception) }
         try {
             executor.shutdownNow()
-        } catch (_: Throwable) {}
+        } catch (e: Throwable) {
+            Log.d(TAG, "Failed to shut down PoTokenWebView executor: ${e.message}")
+        }
 
         try {
             webView.clearHistory()

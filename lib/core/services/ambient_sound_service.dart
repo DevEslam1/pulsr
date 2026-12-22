@@ -299,8 +299,10 @@ class AmbientSoundService extends ChangeNotifier {
           }));
         }
       });
-    } catch (_) {
+    } catch (e, st) {
       // No audio session available (e.g. unit tests): ducking is optional.
+      ErrorLogger.log('Ambient audio session ducking unavailable',
+          error: e, stackTrace: st, category: 'AmbientSoundService');
     }
   }
 
@@ -622,7 +624,10 @@ class AmbientSoundService extends ChangeNotifier {
         try {
           await p.setVolume(0);
           if (!p.playing) unawaited(p.play().catchError((Object _) {}));
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to resume ambient sound player',
+              error: e, stackTrace: st, category: 'AmbientSoundService');
+        }
       }
       await _fadeAll(1, epoch);
     } else {
@@ -633,7 +638,10 @@ class AmbientSoundService extends ChangeNotifier {
       for (final p in players) {
         try {
           unawaited(p.pause().catchError((Object _) {}));
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to pause ambient sound player',
+              error: e, stackTrace: st, category: 'AmbientSoundService');
+        }
       }
     }
   }
@@ -669,7 +677,10 @@ class AmbientSoundService extends ChangeNotifier {
               }
             });
           }
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to restore ambient sound preset state',
+              error: e, stackTrace: st, category: 'AmbientSoundService');
+        }
       }
 
       // Load volumes
