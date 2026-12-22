@@ -11,7 +11,10 @@ import java.net.Proxy
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
 
 /**
  * Layer 4: Generic Network Proxy Pool & Path Rotation Engine.
@@ -98,8 +101,55 @@ object ProxyPool {
     @Volatile
     private var activeProxyId: String? = null
     private var autoRotateEnabled = true
-    private val executor = Executors.newFixedThreadPool(8)
-    private val probeExecutor = Executors.newCachedThreadPool()
+    private val executorLock = Any()
+    @Volatile
+    private var executor: ExecutorService = Executors.newFixedThreadPool(8)
+    @Volatile
+    private var probeExecutor: ExecutorService = Executors.newCachedThreadPool()
+
+    private fun ensureExecutor(): ExecutorService {
+        val current = executor
+        if (!current.isShutdown) return current
+        synchronized(executorLock) {
+            if (executor.isShutdown) {
+                executor = Executors.newFixedThreadPool(8)
+            }
+            return executor
+        }
+    }
+
+    private fun ensureProbeExecutor(): ExecutorService {
+        val current = probeExecutor
+        if (!current.isShutdown) return current
+        synchronized(executorLock) {
+            if (probeExecutor.isShutdown) {
+                probeExecutor = Executors.newCachedThreadPool()
+            }
+            return probeExecutor
+        }
+    }
+
+    /** Idempotent teardown: clears listeners/failure counts and shuts down worker pools. */
+    fun shutdown() {
+        legacyPathListener = null
+        pathListeners.clear()
+        failureCounts.clear()
+        val pools = synchronized(executorLock) { listOf(executor, probeExecutor) }
+        for (pool in pools) {
+            if (!pool.isShutdown) {
+                try {
+                    pool.shutdownNow()
+                    pool.awaitTermination(100, TimeUnit.MILLISECONDS)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                } catch (e: Exception) {
+                    logW(TAG, "executor shutdown failed: ${e.message}")
+                }
+            }
+        }
+    }
+
+    fun close() = shutdown()
 
     @Volatile
     var hasExplicitPool: Boolean = false
@@ -381,14 +431,19 @@ object ProxyPool {
             return
         }
         if (candidates.size == 1) {
-            probeExecutor.execute {
-                val success = testSingleProxy(candidates[0], probeUrl, timeoutMs)
-                callback(if (success) candidates[0] else null)
+            try {
+                ensureProbeExecutor().execute {
+                    val success = testSingleProxy(candidates[0], probeUrl, timeoutMs)
+                    callback(if (success) candidates[0] else null)
+                }
+            } catch (_: RejectedExecutionException) {
+                callback(null)
             }
             return
         }
 
-        probeExecutor.execute {
+        try {
+            ensureProbeExecutor().execute {
             val winnerRef = java.util.concurrent.atomic.AtomicReference<ProxyNode?>(null)
             val decided = java.util.concurrent.atomic.AtomicBoolean(false)
             val completedCount = java.util.concurrent.atomic.AtomicInteger(0)
@@ -398,18 +453,24 @@ object ProxyPool {
             for (i in 0 until total) {
                 if (decided.get() || winnerRef.get() != null) break
                 val node = candidates[i]
-                probeExecutor.execute {
-                    if (decided.get()) {
+                try {
+                    ensureProbeExecutor().execute {
+                        if (decided.get()) {
+                            if (completedCount.incrementAndGet() >= total) {
+                                latch.countDown()
+                            }
+                            return@execute
+                        }
+                        val success = testSingleProxy(node, probeUrl, timeoutMs)
+                        if (success && decided.compareAndSet(false, true)) {
+                            winnerRef.compareAndSet(null, node)
+                            latch.countDown()
+                        }
                         if (completedCount.incrementAndGet() >= total) {
                             latch.countDown()
                         }
-                        return@execute
                     }
-                    val success = testSingleProxy(node, probeUrl, timeoutMs)
-                    if (success && decided.compareAndSet(false, true)) {
-                        winnerRef.compareAndSet(null, node)
-                        latch.countDown()
-                    }
+                } catch (_: RejectedExecutionException) {
                     if (completedCount.incrementAndGet() >= total) {
                         latch.countDown()
                     }
@@ -445,6 +506,9 @@ object ProxyPool {
                 notifyPathChanged(label)
             }
             callback(winner)
+            }
+        } catch (_: RejectedExecutionException) {
+            callback(null)
         }
     }
 
@@ -497,86 +561,94 @@ object ProxyPool {
             return
         }
 
-        executor.execute {
-            val results = java.util.concurrent.ConcurrentHashMap<String, Map<String, Any?>>()
-            val latch = java.util.concurrent.CountDownLatch(snapshot.size)
+        try {
+            ensureExecutor().execute {
+                val results = java.util.concurrent.ConcurrentHashMap<String, Map<String, Any?>>()
+                val latch = java.util.concurrent.CountDownLatch(snapshot.size)
 
-            for (node in snapshot) {
-                probeExecutor.execute {
-                    val start = System.currentTimeMillis()
-                    var conn: HttpURLConnection? = null
+                for (node in snapshot) {
                     try {
-                        val url = URL(probeUrl)
-                        conn = url.openConnection(node.toJavaProxy()) as HttpURLConnection
-                        conn.connectTimeout = timeoutMs
-                        conn.readTimeout = timeoutMs
-                        conn.instanceFollowRedirects = true
-                        conn.requestMethod = "GET"
-                        applyAuthHeader(conn, node)
+                        ensureProbeExecutor().execute {
+                            val start = System.currentTimeMillis()
+                            var conn: HttpURLConnection? = null
+                            try {
+                                val url = URL(probeUrl)
+                                conn = url.openConnection(node.toJavaProxy()) as HttpURLConnection
+                                conn.connectTimeout = timeoutMs
+                                conn.readTimeout = timeoutMs
+                                conn.instanceFollowRedirects = true
+                                conn.requestMethod = "GET"
+                                applyAuthHeader(conn, node)
 
-                        val code = conn.responseCode
-                        val latency = System.currentTimeMillis() - start
-                        val success = code in 200..399
+                                val code = conn.responseCode
+                                val latency = System.currentTimeMillis() - start
+                                val success = code in 200..399
 
-                        synchronized(node.nodeLock) {
-                            node.latencyMs = if (success) latency else -1L
-                            if (success) {
-                                node.consecutiveFailures = 0
-                                node.deadUntilTimestamp = 0L
-                            } else {
-                                node.lastFailureType = if (code == 401 || code == 407) FailureType.AUTH else FailureType.NETWORK
-                                node.consecutiveFailures++
-                                val timeout = if (node.lastFailureType == FailureType.AUTH) DEAD_TIMEOUT_MS else 30_000L
-                                if (node.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-                                    node.deadUntilTimestamp = nowMs() + timeout
-                                    logW(TAG, "Proxy ${node.host}:${node.port} tripped circuit breaker during health check (HTTP $code); disabled for ${timeout / 1000}s")
+                                synchronized(node.nodeLock) {
+                                    node.latencyMs = if (success) latency else -1L
+                                    if (success) {
+                                        node.consecutiveFailures = 0
+                                        node.deadUntilTimestamp = 0L
+                                    } else {
+                                        node.lastFailureType = if (code == 401 || code == 407) FailureType.AUTH else FailureType.NETWORK
+                                        node.consecutiveFailures++
+                                        val timeout = if (node.lastFailureType == FailureType.AUTH) DEAD_TIMEOUT_MS else 30_000L
+                                        if (node.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+                                            node.deadUntilTimestamp = nowMs() + timeout
+                                            logW(TAG, "Proxy ${node.host}:${node.port} tripped circuit breaker during health check (HTTP $code); disabled for ${timeout / 1000}s")
+                                        }
+                                    }
                                 }
-                            }
-                        }
 
-                        results[node.id] = mapOf(
-                            "id" to node.id,
-                            "host" to node.host,
-                            "port" to node.port,
-                            "success" to success,
-                            "latencyMs" to latency.toInt(),
-                            "error" to if (!success) "HTTP $code" else null
-                        )
-                    } catch (e: Throwable) {
-                        val latency = System.currentTimeMillis() - start
-                        val isTimeout = e is java.net.SocketTimeoutException
-                        synchronized(node.nodeLock) {
-                            node.lastFailureType = if (isTimeout) FailureType.TIMEOUT else FailureType.NETWORK
-                            node.consecutiveFailures++
-                            val timeout = if (isTimeout) 60_000L else 30_000L
-                            if (node.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-                                node.deadUntilTimestamp = nowMs() + timeout
-                                logW(TAG, "Proxy ${node.host}:${node.port} tripped circuit breaker during health check (${e.message}); disabled for ${timeout / 1000}s")
+                                results[node.id] = mapOf(
+                                    "id" to node.id,
+                                    "host" to node.host,
+                                    "port" to node.port,
+                                    "success" to success,
+                                    "latencyMs" to latency.toInt(),
+                                    "error" to if (!success) "HTTP $code" else null
+                                )
+                            } catch (e: Throwable) {
+                                val latency = System.currentTimeMillis() - start
+                                val isTimeout = e is java.net.SocketTimeoutException
+                                synchronized(node.nodeLock) {
+                                    node.lastFailureType = if (isTimeout) FailureType.TIMEOUT else FailureType.NETWORK
+                                    node.consecutiveFailures++
+                                    val timeout = if (isTimeout) 60_000L else 30_000L
+                                    if (node.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+                                        node.deadUntilTimestamp = nowMs() + timeout
+                                        logW(TAG, "Proxy ${node.host}:${node.port} tripped circuit breaker during health check (${e.message}); disabled for ${timeout / 1000}s")
+                                    }
+                                }
+                                results[node.id] = mapOf(
+                                    "id" to node.id,
+                                    "host" to node.host,
+                                    "port" to node.port,
+                                    "success" to false,
+                                    "latencyMs" to latency.toInt(),
+                                    "error" to (e.message ?: e.javaClass.simpleName)
+                                )
+                            } finally {
+                                conn?.disconnect()
+                                latch.countDown()
                             }
                         }
-                        results[node.id] = mapOf(
-                            "id" to node.id,
-                            "host" to node.host,
-                            "port" to node.port,
-                            "success" to false,
-                            "latencyMs" to latency.toInt(),
-                            "error" to (e.message ?: e.javaClass.simpleName)
-                        )
-                    } finally {
-                        conn?.disconnect()
+                    } catch (_: RejectedExecutionException) {
                         latch.countDown()
                     }
                 }
-            }
 
-            try {
-                latch.await(timeoutMs * 2L, java.util.concurrent.TimeUnit.MILLISECONDS)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-            }
+                try {
+                    latch.await(timeoutMs * 2L, java.util.concurrent.TimeUnit.MILLISECONDS)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
 
-            val ordered = snapshot.mapNotNull { results[it.id] }
-            callback(ordered)
+                val ordered = snapshot.mapNotNull { results[it.id] }
+                callback(ordered)
+            }
+        } catch (_: RejectedExecutionException) {
+            callback(emptyList())
         }
     }
 }

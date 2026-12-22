@@ -42,6 +42,14 @@ if(ANDROID_ABI STREQUAL "armeabi-v7a")
     add_compile_options(-mfpu=neon-vfpv4 -mfloat-abi=softfp)
 endif()
 
+# Explicit arm64-v8a optimization tuning (never use -ffast-math: DSP relies on std::isfinite NaN/Inf guards)
+if(ANDROID_ABI STREQUAL "arm64-v8a")
+    add_compile_options(
+        -march=armv8-a
+        -ffp-contract=fast
+    )
+endif()
+
 # Fast float32 recurrence and SIMD for biquad stages (ParametricEQ, DynamicEQ, LoudnessContour, ViperDdc)
 option(PULSR_F32_BIQUADS "Enable float32 fast path for biquad filter stages" OFF)
 if(PULSR_F32_BIQUADS)
@@ -100,9 +108,11 @@ set_source_files_properties(${DSP_CORE_SOURCES} PROPERTIES
 )
 
 # Configuration-specific optimization flags:
+# - Hidden symbol visibility reduces .so symbol table bloat and improves LTO (JNIEXPORT marks JNI entry points default visibility)
 # - Debug: -O1 -g (instead of -O0) so real-time audio deadlines are testable on device without buffer underruns
 # - Release / RelWithDebInfo: -O3 -flto=thin with linker LTO
 target_compile_options(pulsr_dsp PRIVATE
+    -fvisibility=hidden
     $<$<CONFIG:Debug>:-O1 -g>
     $<$<CONFIG:RelWithDebInfo>:-O3 -g -flto=thin>
     $<$<CONFIG:Release>:-O3 -flto=thin>

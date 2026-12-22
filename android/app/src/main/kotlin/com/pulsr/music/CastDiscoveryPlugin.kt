@@ -11,6 +11,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Google Cast device discovery via Android Network Service Discovery
@@ -54,6 +55,7 @@ class CastDiscoveryPlugin(
     private val resolveQueue = ArrayDeque<NsdServiceInfo>()
     private var isResolving = false
     private val resolveLock = Any()
+    private val disposed = AtomicBoolean(false)
 
     init {
         methodChannel.setMethodCallHandler(this)
@@ -123,12 +125,18 @@ class CastDiscoveryPlugin(
     }
 
     fun dispose() {
+        if (!disposed.compareAndSet(false, true)) return
+        eventSink = null
+        mainHandler.removeCallbacksAndMessages(null)
         stopDiscovery()
         methodChannel.setMethodCallHandler(null)
         eventChannel.setStreamHandler(null)
     }
 
+    fun close() = dispose()
+
     private fun startDiscovery() {
+        if (disposed.get()) return
         val nsd = nsdManager ?: run {
             emitError("nsd_unavailable")
             return
@@ -163,8 +171,9 @@ class CastDiscoveryPlugin(
             override fun onStartDiscoveryFailed(serviceType: String?, errorCode: Int) {
                 discovering = false
                 discoveryListener = null
-                lastError = "start_failed_$errorCode"
-                emitError(lastError!!)
+                val err = "start_failed_$errorCode"
+                lastError = err
+                emitError(err)
             }
 
             override fun onStopDiscoveryFailed(serviceType: String?, errorCode: Int) {
@@ -286,9 +295,11 @@ class CastDiscoveryPlugin(
     }
 
     private fun emitDevices() {
+        if (disposed.get()) return
         val sink = eventSink ?: return
         val snapshot = devices.values.toList()
         mainHandler.post {
+            if (disposed.get()) return@post
             try {
                 sink.success(
                     mapOf(
@@ -303,8 +314,10 @@ class CastDiscoveryPlugin(
     }
 
     private fun emitError(code: String) {
+        if (disposed.get()) return
         val sink = eventSink ?: return
         mainHandler.post {
+            if (disposed.get()) return@post
             try {
                 sink.success(mapOf("type" to "error", "error" to code))
             } catch (e: Exception) {

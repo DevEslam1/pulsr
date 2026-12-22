@@ -18,7 +18,7 @@ public final class AaudioNativeBridge {
     public static final int ENCODING_PCM_I32 = 4;
 
     private static volatile boolean loadAttempted = false;
-    private static boolean available = false;
+    private static volatile boolean available = false;
 
     private AaudioNativeBridge() {}
 

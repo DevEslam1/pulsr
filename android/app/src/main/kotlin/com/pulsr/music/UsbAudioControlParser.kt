@@ -1205,14 +1205,15 @@ internal class UsbHardwareVolume(
             values[channel] = raw
         }
         ranges = discovered
-        currentDb = values.values.maxOrNull()!! / 256.0
+        val maxRaw = values.values.maxOrNull() ?: return fail()
+        currentDb = maxRaw / 256.0
         // Use per-channel tolerance instead of strict map equality: many DACs
         // quantize SET_CUR writes to an internal lookup table that may differ
         // from the integer floor we computed by ±1 LSB (1/256 dB) or half a
         // `res` step. Without tolerance, expected != values clears the flag and
         // setDb reports "volume_not_verified" even though attenuation was applied.
-        if (expected != null) {
-            val exp = expected!!
+        val exp = expected
+        if (exp != null) {
             val withinTolerance = exp.keys == values.keys && exp.all { (ch, expRaw) ->
                 val actual = values[ch] ?: return@all false
                 // Narrow tolerance to ±1 raw LSB (1/256 dB). A full resolution step (res)
@@ -1515,12 +1516,13 @@ internal object UsbAudioProtocol {
         transport: UsbControlTransfer, version: Int, clock: UsbAudioControlParser.ClockSource?,
         endpoint: Int, rate: Int, fixedUac1: Boolean,
     ): RateSetResult {
-        if (rate <= 0 || version !in 1..2 || (version == 2 && clock == null)) return RateSetResult.FAILED
+        if (rate <= 0 || version !in 1..2) return RateSetResult.FAILED
+        val uac2Clock = if (version == 2) clock ?: return RateSetResult.FAILED else null
         val size = if (version == 2) 4 else 3
         if (size == 3 && rate > 0xFFFFFF) return RateSetResult.FAILED
-        val index = if (version == 2) (clock!!.clockId shl 8) or clock.controlInterface else endpoint
+        val index = if (uac2Clock != null) (uac2Clock.clockId shl 8) or uac2Clock.controlInterface else endpoint
         val setType = if (version == 2) 0x21 else 0x22
-        val programmable = if (version == 2) clock!!.frequencyProgrammable else !fixedUac1
+        val programmable = if (uac2Clock != null) uac2Clock.frequencyProgrammable else !fixedUac1
         return try {
             if (programmable) {
                 val data = ByteArray(size) { (rate shr (8 * it)).toByte() }

@@ -43,8 +43,23 @@ object DnsOverHttpsResolver {
         }
     }
 
-    private val executor = Executors.newCachedThreadPool { runnable ->
+    private val executorLock = Any()
+    @Volatile
+    private var executor = newExecutor()
+
+    private fun newExecutor() = Executors.newCachedThreadPool { runnable ->
         Thread(runnable, "PulsrDoH").apply { isDaemon = true }
+    }
+
+    private fun ensureExecutor(): java.util.concurrent.ExecutorService {
+        val current = executor
+        if (!current.isShutdown) return current
+        synchronized(executorLock) {
+            if (executor.isShutdown) {
+                executor = newExecutor()
+            }
+            return executor
+        }
     }
 
     @Volatile
@@ -54,6 +69,27 @@ object DnsOverHttpsResolver {
     fun initialize(context: Context) {
         appContext = context.applicationContext
     }
+
+    /** Idempotent teardown: clears context/cache and shuts down the DoH executor pool. */
+    fun close() {
+        appContext = null
+        synchronized(cacheLock) {
+            dnsCache.clear()
+        }
+        val toShutdown = synchronized(executorLock) { executor }
+        if (!toShutdown.isShutdown) {
+            try {
+                toShutdown.shutdownNow()
+                toShutdown.awaitTermination(100, java.util.concurrent.TimeUnit.MILLISECONDS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            } catch (e: Exception) {
+                Log.d("DnsOverHttpsResolver", "executor shutdown failed", e)
+            }
+        }
+    }
+
+    fun shutdown() = close()
 
     private fun now(): Long = System.currentTimeMillis()
 
@@ -172,7 +208,7 @@ object DnsOverHttpsResolver {
             for (recordType in listOf("A", "AAAA")) {
                 inFlight.incrementAndGet()
                 try {
-                    executor.execute {
+                    ensureExecutor().execute {
                         try {
                             val remaining = deadline - now()
                             if (remaining > 0) {

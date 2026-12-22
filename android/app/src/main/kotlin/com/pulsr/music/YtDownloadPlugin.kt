@@ -572,13 +572,12 @@ class YtDownloadPlugin : FlutterPlugin, MethodCallHandler {
                         if (nameIdx >= 0) resolvedName = c.getString(nameIdx)?.takeIf { it.isNotBlank() }
                     }
                 }
-                if (path.isNullOrEmpty()) {
+                val finalPath = path?.takeIf { it.isNotEmpty() } ?: run {
                     @Suppress("DEPRECATION")
                     val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
                     val fallbackName = sanitizeDisplayName(resolvedName ?: cleanDisplayName)
-                    path = File(musicDir, fallbackName).absolutePath
+                    File(musicDir, fallbackName).absolutePath
                 }
-                val finalPath = path!!
                 MediaScannerConnection.scanFile(context, arrayOf(finalPath), arrayOf(resolvedMimeType), null)
                 return SavedAudio(finalPath, uri.toString())
             } finally {

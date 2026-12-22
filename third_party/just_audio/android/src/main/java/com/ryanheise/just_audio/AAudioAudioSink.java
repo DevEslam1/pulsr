@@ -16,6 +16,8 @@ import androidx.media3.exoplayer.audio.AudioSink;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
  * Pulsr fork: Media3 {@link AudioSink} backed by a native AAudio stream.
@@ -128,9 +130,10 @@ public final class AAudioAudioSink implements AudioSink {
     private int targetBufferMs;
     private final boolean preferExclusive;
 
-    private long handle = 0L;
-    private int sampleRate;
-    private int channelCount;
+    private final AtomicLong handle = new AtomicLong(0L);
+    private final ReentrantReadWriteLock handleLock = new ReentrantReadWriteLock();
+    private volatile int sampleRate;
+    private volatile int channelCount;
     // Tracks the PCM encoding of the currently-open stream so handleBuffer
     // knows whether 32-bit int samples pass through raw (API 31+ exclusive)
     // or must be transcoded to float32 before writing.
@@ -163,16 +166,16 @@ public final class AAudioAudioSink implements AudioSink {
     FloatDspAudioSink.PcmFrameEditor frameEditor() { return frameEditor; }
     void adoptFrameEditor(FloatDspAudioSink.PcmFrameEditor editor) { frameEditor = editor; }
 
-    private float volume = 1.0f;
+    private volatile float volume = 1.0f;
     // App-level bit-perfect / DoP request mirrored from PulsrAudioSink. Cached
     // so the per-buffer push is free and only a change reaches JNI.
-    private boolean bitPerfectRequested = false;
-    private boolean dopRequested = false;
-    private boolean bitPerfectUnconfirmedLogged = false;
-    private boolean bitPerfectJniUnavailable = false;
-    private PlaybackParameters playbackParameters = PlaybackParameters.DEFAULT;
-    private AudioAttributes audioAttributes = AudioAttributes.DEFAULT;
-    private boolean skipSilenceEnabled = false;
+    private volatile boolean bitPerfectRequested = false;
+    private volatile boolean dopRequested = false;
+    private volatile boolean bitPerfectUnconfirmedLogged = false;
+    private volatile boolean bitPerfectJniUnavailable = false;
+    private volatile PlaybackParameters playbackParameters = PlaybackParameters.DEFAULT;
+    private volatile AudioAttributes audioAttributes = AudioAttributes.DEFAULT;
+    private volatile boolean skipSilenceEnabled = false;
 
     private volatile boolean playing = false;
     private volatile int[] measuredStream = new int[] {0, 0, 0};
@@ -181,13 +184,13 @@ public final class AAudioAudioSink implements AudioSink {
     // write. configure() and a pending route change force the next query.
     private static final int ROUTE_QUERY_INTERVAL_BUFFERS = 32;
     private int buffersSinceRouteQuery;
-    private boolean forceRouteQuery = true;
-    private int preferredDeviceId = 0;
-    private int openedDeviceId = 0;
-    private int openedEncoding = 0;
-    private boolean openedPreferExclusive = false;
-    private int openedTargetBufferMs = 0;
-    private boolean routePending = false;
+    private volatile boolean forceRouteQuery = true;
+    private volatile int preferredDeviceId = 0;
+    private volatile int openedDeviceId = 0;
+    private volatile int openedEncoding = 0;
+    private volatile boolean openedPreferExclusive = false;
+    private volatile int openedTargetBufferMs = 0;
+    private volatile boolean routePending = false;
     private Format pendingConfigureFormat;
     private int pendingConfigureBufferSize;
     private int[] pendingConfigureOutputChannels;
@@ -204,22 +207,22 @@ public final class AAudioAudioSink implements AudioSink {
     void setPreferredDeviceId(int id) {
         if (id == preferredDeviceId) return;
         preferredDeviceId = id;
-        routePending = handle != 0L;
+        routePending = handle.get() != 0L;
         // Report the new route on the first buffer after the change.
         forceRouteQuery = true;
         buffersSinceRouteQuery = 0;
     }
 
-    private boolean eosWritten = false;
-    private boolean handledEndOfStream = false;
+    private volatile boolean eosWritten = false;
+    private volatile boolean handledEndOfStream = false;
     // Position base: the presentation time of the first buffer written after
     // the last (re)configuration/discontinuity, per the AudioSink contract.
-    private boolean pendingBasePosition = true;
-    private long basePositionUs = 0L;
+    private volatile boolean pendingBasePosition = true;
+    private volatile long basePositionUs = 0L;
     // Frames already written when the position timeline was last re-based.
     // Without this, frames read from the previous stream (or before a gapless
     // discontinuity) are added to the new base position, jumping the timeline.
-    private long baseFramesWritten = 0L;
+    private volatile long baseFramesWritten = 0L;
 
     public AAudioAudioSink(boolean preferExclusive, int targetBufferMs) {
         this.preferExclusive = preferExclusive;
@@ -273,33 +276,53 @@ public final class AAudioAudioSink implements AudioSink {
         // After configure/flush/discontinuity the timeline has been re-based but
         // the new base presentation time is not known until the next buffer:
         // reporting the old base here would expose a stale position.
-        if (handle == 0L || sampleRate <= 0 || pendingBasePosition) {
+        final int sr = sampleRate;
+        if (sr <= 0 || pendingBasePosition) {
             return CURRENT_POSITION_NOT_SET;
         }
-        long framesWritten = bridge.getFramesWritten(handle);
-        long framesRead = bridge.getFramesRead(handle);
+        final long framesWritten;
+        long framesRead;
+        handleLock.readLock().lock();
+        try {
+            final long h = handle.get();
+            if (h == 0L) {
+                return CURRENT_POSITION_NOT_SET;
+            }
+            framesWritten = bridge.getFramesWritten(h);
+            framesRead = bridge.getFramesRead(h);
+        } finally {
+            handleLock.readLock().unlock();
+        }
         if (framesRead > framesWritten) {
             framesRead = framesWritten;
         }
-        long deltaRead = Math.max(0L, framesRead - baseFramesWritten);
-        long positionUs = basePositionUs
-                + (long) (deltaRead * (1_000_000.0 / sampleRate));
+        final long baseWritten = baseFramesWritten;
+        final long baseUs = basePositionUs;
+        long deltaRead = Math.max(0L, framesRead - baseWritten);
+        long positionUs = baseUs
+                + (long) (deltaRead * (1_000_000.0 / sr));
         if (!sourceEnded) {
             // Never report beyond what the app has actually written since the
             // timeline base.
-            long deltaWritten = Math.max(0L, framesWritten - baseFramesWritten);
-            long maxUs = basePositionUs
-                    + (long) (deltaWritten * (1_000_000.0 / sampleRate));
+            long deltaWritten = Math.max(0L, framesWritten - baseWritten);
+            long maxUs = baseUs
+                    + (long) (deltaWritten * (1_000_000.0 / sr));
             if (positionUs > maxUs) positionUs = maxUs;
         }
         return positionUs;
     }
 
     private boolean hasQueuedFrames() {
-        if (handle == 0L) return false;
-        long read = bridge.getFramesRead(handle);
-        long written = bridge.getFramesWritten(handle);
-        return read >= 0L && written > read;
+        handleLock.readLock().lock();
+        try {
+            final long h = handle.get();
+            if (h == 0L) return false;
+            long read = bridge.getFramesRead(h);
+            long written = bridge.getFramesWritten(h);
+            return read >= 0L && written > read;
+        } finally {
+            handleLock.readLock().unlock();
+        }
     }
 
     @Override
@@ -336,7 +359,7 @@ public final class AAudioAudioSink implements AudioSink {
         } catch (IllegalArgumentException | ArithmeticException e) {
             throw new ConfigurationException(e, inputFormat);
         }
-        final boolean sameStreamParams = handle != 0L
+        final boolean sameStreamParams = handle.get() != 0L
                 && !routePending
                 && pendingConfigureFormat == null
                 && inputFormat.sampleRate == sampleRate
@@ -357,7 +380,7 @@ public final class AAudioAudioSink implements AudioSink {
             pendingBasePosition = true;
             return;
         }
-        if (handle != 0L && !routePending && hasQueuedFrames()) {
+        if (handle.get() != 0L && !routePending && hasQueuedFrames()) {
             pendingConfigureFormat = inputFormat;
             pendingConfigureBufferSize = specifiedBufferSize;
             pendingConfigureOutputChannels = null;
@@ -389,45 +412,61 @@ public final class AAudioAudioSink implements AudioSink {
                     + inputFormat.sampleRate + "Hz/" + inputFormat.channelCount
                     + "ch", inputFormat);
         }
-        handle = newHandle;
-        openedDeviceId = preferredDeviceId;
-        openedEncoding = encoding;
-        openedPreferExclusive = preferExclusive;
-        openedTargetBufferMs = targetBufferMs;
-        routePending = false;
-        // Report what the stream was actually OPENED as, not what the decoder
-        // handed us: an int32 input arriving here is a float stream.
-        measuredStream = new int[] {bridge.getDeviceId(handle), inputFormat.sampleRate,
-                encoding == AaudioNativeBridge.ENCODING_PCM_I16 ? AudioFormat.ENCODING_PCM_16BIT
-                    : encoding == AaudioNativeBridge.ENCODING_PCM_I24_PACKED
-                        ? AudioFormat.ENCODING_PCM_24BIT_PACKED
-                        : encoding == AaudioNativeBridge.ENCODING_PCM_I32
-                            ? AudioFormat.ENCODING_PCM_32BIT
-                            : AudioFormat.ENCODING_PCM_FLOAT};
-        configuredFormat = inputFormat;
-        sampleRate = inputFormat.sampleRate;
-        channelCount = inputFormat.channelCount;
-        pcmEncoding = inputFormat.pcmEncoding;
-        transcodingPcm32 = (inputFormat.pcmEncoding == C.ENCODING_PCM_32BIT && !useNative32);
-        eosWritten = false;
-        handledEndOfStream = false;
-        pendingBasePosition = true;
-        baseFramesWritten = 0L;
-        bridge.setVolume(handle, volume);
-        // The native flag is per stream: re-assert the cached request on open.
-        bitPerfectUnconfirmedLogged = false;
-        pushBitPerfectToNative();
-        if (playing) bridge.play(handle);
-        else bridge.pause(handle);
-        Log.i(TAG, "AAudio sink configured: " + sampleRate + "Hz/" + channelCount
-                + "ch pcm=" + inputFormat.pcmEncoding
-                + " exclusive=" + bridge.isExclusive(handle));
+        handle.set(newHandle);
+        try {
+            openedDeviceId = preferredDeviceId;
+            openedEncoding = encoding;
+            openedPreferExclusive = preferExclusive;
+            openedTargetBufferMs = targetBufferMs;
+            routePending = false;
+            // Report what the stream was actually OPENED as, not what the decoder
+            // handed us: an int32 input arriving here is a float stream.
+            measuredStream = new int[] {bridge.getDeviceId(newHandle), inputFormat.sampleRate,
+                    encoding == AaudioNativeBridge.ENCODING_PCM_I16 ? AudioFormat.ENCODING_PCM_16BIT
+                        : encoding == AaudioNativeBridge.ENCODING_PCM_I24_PACKED
+                            ? AudioFormat.ENCODING_PCM_24BIT_PACKED
+                            : encoding == AaudioNativeBridge.ENCODING_PCM_I32
+                                ? AudioFormat.ENCODING_PCM_32BIT
+                                : AudioFormat.ENCODING_PCM_FLOAT};
+            configuredFormat = inputFormat;
+            sampleRate = inputFormat.sampleRate;
+            channelCount = inputFormat.channelCount;
+            pcmEncoding = inputFormat.pcmEncoding;
+            transcodingPcm32 = (inputFormat.pcmEncoding == C.ENCODING_PCM_32BIT && !useNative32);
+            eosWritten = false;
+            handledEndOfStream = false;
+            pendingBasePosition = true;
+            baseFramesWritten = 0L;
+            bridge.setVolume(newHandle, volume);
+            // The native flag is per stream: re-assert the cached request on open.
+            bitPerfectUnconfirmedLogged = false;
+            pushBitPerfectToNative();
+            if (playing) bridge.play(newHandle);
+            else bridge.pause(newHandle);
+            Log.i(TAG, "AAudio sink configured: " + sampleRate + "Hz/" + channelCount
+                    + "ch pcm=" + inputFormat.pcmEncoding
+                    + " exclusive=" + bridge.isExclusive(newHandle));
+        } catch (RuntimeException | UnsatisfiedLinkError e) {
+            closeHandle();
+            configuredFormat = null;
+            sampleRate = 0;
+            channelCount = 0;
+            pcmEncoding = C.ENCODING_PCM_FLOAT;
+            transcodingPcm32 = false;
+            throw new ConfigurationException(e, inputFormat);
+        }
     }
 
     @Override
     public void play() {
         playing = true;
-        if (handle != 0L) bridge.play(handle);
+        handleLock.readLock().lock();
+        try {
+            final long h = handle.get();
+            if (h != 0L) bridge.play(h);
+        } finally {
+            handleLock.readLock().unlock();
+        }
     }
 
     @Override
@@ -479,28 +518,41 @@ public final class AAudioAudioSink implements AudioSink {
                 Exception errorToReport = refused;
                 try {
                     configure(previousFormat, 0, null);
-                    restored = (handle != 0L);
+                    restored = (handle.get() != 0L);
                 } catch (ConfigurationException restoreFailed) {
                     errorToReport = restoreFailed;
                 }
                 if (!restored && listener != null) {
                     listener.onAudioSinkError(errorToReport);
                 }
-                if (handle == 0L) {
+                if (handle.get() == 0L) {
                     // Do not proceed to write into a dead stream handle
                     return false;
                 }
             }
             frameEditor = previousEditor;
         }
-        if (handle == 0L) {
+        if (handle.get() == 0L) {
             throw new InitializationException("AAudio stream is not open", 0,
                     configuredFormat, false, null);
         }
+        if (buffer == null) {
+            return true;
+        }
         if (pendingBasePosition) {
-            basePositionUs = presentationStartUs;
-            baseFramesWritten = bridge.getFramesWritten(handle);
-            pendingBasePosition = false;
+            handleLock.readLock().lock();
+            try {
+                final long h = handle.get();
+                if (h == 0L) {
+                    throw new InitializationException("AAudio stream is not open", 0,
+                            configuredFormat, false, null);
+                }
+                basePositionUs = presentationStartUs;
+                baseFramesWritten = bridge.getFramesWritten(h);
+                pendingBasePosition = false;
+            } finally {
+                handleLock.readLock().unlock();
+            }
         }
         int remaining = buffer.remaining();
         if (remaining == 0) {
@@ -521,11 +573,12 @@ public final class AAudioAudioSink implements AudioSink {
                 throw new IllegalStateException("Retry the same PCM buffer");
             }
             if (pendingEditedOutput.hasRemaining()) {
-                int written = bridge.write(handle, pendingEditedOutput,
-                        pendingEditedOutput.position(), pendingEditedOutput.remaining());
-                if (written < 0 || written > pendingEditedOutput.remaining())
+                int len = pendingEditedOutput.remaining();
+                int offset = pendingEditedOutput.position();
+                int written = writeDirectLocked(pendingEditedOutput, offset, len);
+                if (written < 0 || written > len)
                     throw new WriteException(-1, configuredFormat, true);
-                pendingEditedOutput.position(pendingEditedOutput.position() + written);
+                pendingEditedOutput.position(offset + written);
                 updateMeasuredRoute();
                 if (pendingEditedOutput.hasRemaining()) return false;
             }
@@ -560,8 +613,7 @@ public final class AAudioAudioSink implements AudioSink {
             nonDirectScratchBuffer.clear();
             nonDirectScratchBuffer.put(writeBuffer.duplicate());
             nonDirectScratchBuffer.flip();
-            int written = bridge.write(handle, nonDirectScratchBuffer, 0,
-                    remaining);
+            int written = writeDirectLocked(nonDirectScratchBuffer, 0, remaining);
             if (written < 0 || written > remaining) {
                 throw new WriteException(-1, configuredFormat,
                         /* isRecoverable= */ true);
@@ -571,8 +623,7 @@ public final class AAudioAudioSink implements AudioSink {
             return !buffer.hasRemaining();
         }
         int offset = writeBuffer.position();
-        int written = bridge.write(handle, writeBuffer, offset,
-                remaining);
+        int written = writeDirectLocked(writeBuffer, offset, remaining);
         if (written < 0 || written > remaining) {
             throw new WriteException(-1, configuredFormat,
                     /* isRecoverable= */ true);
@@ -580,6 +631,25 @@ public final class AAudioAudioSink implements AudioSink {
         updateMeasuredRoute();
         if (!advanceAfterPcmWrite(buffer, written)) return false;
         return !buffer.hasRemaining();
+    }
+
+    private int writeDirectLocked(ByteBuffer buffer, int offset, int length)
+            throws InitializationException, WriteException {
+        if (buffer == null || !buffer.isDirect() || offset < 0 || length < 0
+                || (long) offset + (long) length > buffer.capacity()) {
+            throw new WriteException(-1, configuredFormat, /* isRecoverable= */ false);
+        }
+        handleLock.readLock().lock();
+        try {
+            final long h = handle.get();
+            if (h == 0L) {
+                throw new InitializationException("AAudio stream is not open", 0,
+                        configuredFormat, false, null);
+            }
+            return bridge.write(h, buffer, offset, length);
+        } finally {
+            handleLock.readLock().unlock();
+        }
     }
 
     /**
@@ -636,7 +706,7 @@ public final class AAudioAudioSink implements AudioSink {
 
     @Override
     public void playToEndOfStream() throws WriteException {
-        if (handle == 0L || eosWritten) {
+        if (handle.get() == 0L || eosWritten) {
             return;
         }
         if (pendingEditedOutput != null && pendingEditedInput != null) {
@@ -655,16 +725,26 @@ public final class AAudioAudioSink implements AudioSink {
 
     @Override
     public boolean isEnded() {
-        return pendingEditedOutput == null && handledEndOfStream && handle != 0L
-                && bridge.getFramesRead(handle)
-                        >= bridge.getFramesWritten(handle);
+        if (pendingEditedOutput != null || !handledEndOfStream) return false;
+        handleLock.readLock().lock();
+        try {
+            final long h = handle.get();
+            return h != 0L && bridge.getFramesRead(h) >= bridge.getFramesWritten(h);
+        } finally {
+            handleLock.readLock().unlock();
+        }
     }
 
     @Override
     public boolean hasPendingData() {
-        return pendingEditedOutput != null || (handle != 0L
-                && bridge.getFramesRead(handle)
-                        < bridge.getFramesWritten(handle));
+        if (pendingEditedOutput != null) return true;
+        handleLock.readLock().lock();
+        try {
+            final long h = handle.get();
+            return h != 0L && bridge.getFramesRead(h) < bridge.getFramesWritten(h);
+        } finally {
+            handleLock.readLock().unlock();
+        }
     }
 
     // PulsrAudioSink suspends AAUDIO and swaps to the AudioTrack path whenever
@@ -736,8 +816,14 @@ public final class AAudioAudioSink implements AudioSink {
     @Override
     public void setVolume(float volume) {
         this.volume = volume;
-        if (handle != 0L) {
-            bridge.setVolume(handle, volume);
+        handleLock.readLock().lock();
+        try {
+            final long h = handle.get();
+            if (h != 0L) {
+                bridge.setVolume(h, volume);
+            }
+        } finally {
+            handleLock.readLock().unlock();
         }
     }
 
@@ -759,34 +845,49 @@ public final class AAudioAudioSink implements AudioSink {
      * missing JNI export degrades the verdict; it must never fail playback.
      */
     private void pushBitPerfectToNative() {
-        final long current = handle;
-        if (current == 0L || bitPerfectJniUnavailable) return;
+        if (bitPerfectJniUnavailable) return;
+        handleLock.readLock().lock();
         try {
-            bridge.setBitPerfect(current, bitPerfectRequested, dopRequested);
-            if (bitPerfectRequested && !bridge.isBitPerfectSink(current)
-                    && !bitPerfectUnconfirmedLogged) {
-                bitPerfectUnconfirmedLogged = true;
-                Log.w(TAG, "AAudio stream did not assert bit-perfect output (dop="
-                        + dopRequested + "); Bit-Perfect output cannot be certified");
+            final long current = handle.get();
+            if (current == 0L) return;
+            try {
+                bridge.setBitPerfect(current, bitPerfectRequested, dopRequested);
+                if (bitPerfectRequested && !bridge.isBitPerfectSink(current)
+                        && !bitPerfectUnconfirmedLogged) {
+                    bitPerfectUnconfirmedLogged = true;
+                    Log.w(TAG, "AAudio stream did not assert bit-perfect output (dop="
+                            + dopRequested + "); Bit-Perfect output cannot be certified");
+                }
+            } catch (UnsatisfiedLinkError e) {
+                // Older libpulsr_dsp builds lack this export: stop calling it
+                // instead of throwing UnsatisfiedLinkError out of configure().
+                bitPerfectJniUnavailable = true;
+                Log.w(TAG, "AAudio bit-perfect JNI unavailable: " + e.getMessage());
             }
-        } catch (UnsatisfiedLinkError e) {
-            // Older libpulsr_dsp builds lack this export: stop calling it
-            // instead of throwing UnsatisfiedLinkError out of configure().
-            bitPerfectJniUnavailable = true;
-            Log.w(TAG, "AAudio bit-perfect JNI unavailable: " + e.getMessage());
+        } finally {
+            handleLock.readLock().unlock();
         }
     }
 
     @Override
     public void pause() {
         playing = false;
-        if (handle != 0L) bridge.pause(handle);
+        handleLock.readLock().lock();
+        try {
+            final long h = handle.get();
+            if (h != 0L) bridge.pause(h);
+        } finally {
+            handleLock.readLock().unlock();
+        }
     }
 
     @Override
     public void flush() {
         pendingEditedInput = null;
         pendingEditedOutput = null;
+        pendingEditedEnd = 0;
+        pendingEditedTimeUs = 0L;
+        pendingEditedUnits = 0;
         if (frameEditor != null) frameEditor.flush();
         eosWritten = false;
         handledEndOfStream = false;
@@ -800,19 +901,33 @@ public final class AAudioAudioSink implements AudioSink {
             }
             return;
         }
-        if (handle != 0L) bridge.flush(handle);
-        if (playing && handle != 0L) bridge.play(handle);
+        handleLock.readLock().lock();
+        try {
+            final long h = handle.get();
+            if (h != 0L) {
+                bridge.flush(h);
+                if (playing) bridge.play(h);
+            }
+        } finally {
+            handleLock.readLock().unlock();
+        }
     }
 
     @Override
     public void reset() {
         pendingEditedInput = null;
         pendingEditedOutput = null;
+        pendingEditedEnd = 0;
+        pendingEditedTimeUs = 0L;
+        pendingEditedUnits = 0;
         pendingConfigureFormat = null;
         pendingConfigureOutputChannels = null;
         pendingConfigureBufferSize = 0;
         drainDeadlineElapsedMs = 0L;
         frameEditor = null;
+        routePending = false;
+        buffersSinceRouteQuery = 0;
+        forceRouteQuery = true;
         closeHandle();
         eosWritten = false;
         handledEndOfStream = false;
@@ -833,7 +948,26 @@ public final class AAudioAudioSink implements AudioSink {
 
     @Override
     public void release() {
+        playing = false;
+        pendingEditedInput = null;
+        pendingEditedOutput = null;
+        pendingEditedEnd = 0;
+        pendingEditedTimeUs = 0L;
+        pendingEditedUnits = 0;
+        pendingConfigureFormat = null;
+        pendingConfigureOutputChannels = null;
+        pendingConfigureBufferSize = 0;
+        drainDeadlineElapsedMs = 0L;
+        frameEditor = null;
+        routePending = false;
         closeHandle();
+        configuredFormat = null;
+        sampleRate = 0;
+        channelCount = 0;
+        pcm32ScratchBuffer = null;
+        nonDirectScratchBuffer = null;
+        pcmEncoding = C.ENCODING_PCM_FLOAT;
+        transcodingPcm32 = false;
     }
 
     private void updateMeasuredRoute() {
@@ -845,25 +979,37 @@ public final class AAudioAudioSink implements AudioSink {
         }
         forceRouteQuery = false;
         buffersSinceRouteQuery = 0;
-        int device = bridge.getDeviceId(handle);
+        final int device;
+        handleLock.readLock().lock();
+        try {
+            final long h = handle.get();
+            if (h == 0L) return;
+            device = bridge.getDeviceId(h);
+        } finally {
+            handleLock.readLock().unlock();
+        }
         int[] previous = measuredStream;
         if (previous[0] != device) measuredStream = new int[] {device, previous[1], previous[2]};
     }
 
     private void closeHandle() {
-        measuredStream = new int[] {0, 0, 0};
-        openedDeviceId = 0;
-        openedEncoding = 0;
-        openedPreferExclusive = false;
-        openedTargetBufferMs = 0;
-        if (handle != 0L) {
-            long toClose = handle;
-            handle = 0L;
-            try {
-                bridge.close(toClose);
-            } catch (RuntimeException | UnsatisfiedLinkError e) {
-                Log.w(TAG, "nativeClose failed: " + e.getMessage());
+        handleLock.writeLock().lock();
+        try {
+            measuredStream = new int[] {0, 0, 0};
+            openedDeviceId = 0;
+            openedEncoding = 0;
+            openedPreferExclusive = false;
+            openedTargetBufferMs = 0;
+            long toClose = handle.getAndSet(0L);
+            if (toClose != 0L) {
+                try {
+                    bridge.close(toClose);
+                } catch (RuntimeException | UnsatisfiedLinkError e) {
+                    Log.w(TAG, "nativeClose failed: " + e.getMessage());
+                }
             }
+        } finally {
+            handleLock.writeLock().unlock();
         }
     }
 }

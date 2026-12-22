@@ -337,8 +337,8 @@ class TtsPlugin : FlutterPlugin, MethodCallHandler {
             if (hasVoiceChoice) {
                 Log.w(TAG, "Voice $voiceId is not installed; using the default voice")
             }
-            val requestedLocale = if (hasLocaleChoice) {
-                Locale.forLanguageTag(localeId!!)
+            val requestedLocale = if (hasLocaleChoice && localeId != null) {
+                Locale.forLanguageTag(localeId)
             } else {
                 null
             }

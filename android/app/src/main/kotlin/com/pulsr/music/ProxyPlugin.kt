@@ -118,6 +118,8 @@ class ProxyPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             val remaining = activeEngines.updateAndGet { count -> if (count > 0) count - 1 else 0 }
             if (remaining == 0) {
                 ProxyManager.dispose()
+                ProxyPool.shutdown()
+                DnsOverHttpsResolver.close()
             }
         }
     }

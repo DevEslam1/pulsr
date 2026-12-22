@@ -89,8 +89,8 @@ public class NativeDspAudioProcessor extends BaseAudioProcessor {
     private int lastResyncSampleRate = -1;
     private int lastResyncChannels = -1;
 
-    private boolean loggedJniFailure = false;
-    private boolean loggedShortProcess = false;
+    private volatile boolean loggedJniFailure = false;
+    private volatile boolean loggedShortProcess = false;
     private volatile Object cleanToken;
 
     // Cleaner on API 33+; loaded lazily so older runtimes never resolve the
@@ -158,7 +158,7 @@ public class NativeDspAudioProcessor extends BaseAudioProcessor {
     // historical behaviour where AudioTrack opens at the source rate.
     private volatile int tapSrcTargetRate = 0;
     // Playback-thread mirror: true while the configured format is converted.
-    private boolean tapSrcActive = false;
+    private volatile boolean tapSrcActive = false;
     // When tapSrcActive and Direct USB returns DIRECT_USB_RETRY, resampleScratch
     // already holds the resampled output for the pending inputBuffer; reuse it
     // instead of double-feeding tapResampler_ on retry (BUG-P1-1).
@@ -204,6 +204,11 @@ public class NativeDspAudioProcessor extends BaseAudioProcessor {
         engineLock.writeLock().lock();
         try {
             releaseUsbProducer();
+            sampleRate = 0;
+            tapSrcActive = false;
+            directUsbBackpressured = false;
+            pendingTapSrcRetryFrames = -1;
+            tapSrcFailure = null;
             long h = nativeEngineHandle.getAndSet(0);
             if (h != 0 && NATIVE_AVAILABLE) {
                 try {
@@ -265,8 +270,13 @@ public class NativeDspAudioProcessor extends BaseAudioProcessor {
         }
         float[] curve = new float[gains.length];
         for (int i = 0; i < gains.length; i++) {
-            float g = (float) gains[i];
-            curve[i] = Math.max(0.0f, Math.min(1.0f, g));
+            double raw = gains[i];
+            if (Double.isNaN(raw)) {
+                curve[i] = 0.0f;
+            } else {
+                float g = (float) raw;
+                curve[i] = Math.max(0.0f, Math.min(1.0f, g));
+            }
         }
         synchronized (rampLock) {
             rampGains = curve;
@@ -327,8 +337,11 @@ public class NativeDspAudioProcessor extends BaseAudioProcessor {
      */
     void copyContinuousStateTo(NativeDspAudioProcessor target) {
         if (target == null || target == this) return;
-        synchronized (rampLock) {
-            synchronized (target.rampLock) {
+        final Object first = System.identityHashCode(this.rampLock) <= System.identityHashCode(target.rampLock)
+                ? this.rampLock : target.rampLock;
+        final Object second = (first == this.rampLock) ? target.rampLock : this.rampLock;
+        synchronized (first) {
+            synchronized (second) {
                 target.rampGains = rampGains == null ? null : rampGains.clone();
                 target.rampSegmentMs = rampSegmentMs;
                 target.rampPosFrames = rampPosFrames;
@@ -481,17 +494,42 @@ public class NativeDspAudioProcessor extends BaseAudioProcessor {
         TapSrcException(String message, Throwable cause) { super(message, cause); }
     }
 
-    private TapSrcException tapSrcFailure;
+    private volatile TapSrcException tapSrcFailure;
 
     // These seams execute the actual production handoff, including the original
     // byte offset. JVM tests override only JNI, not queueInput/conversion.
     int processNativeBlock(ByteBuffer buffer, int frames, int channels, ByteBuffer gains,
             ByteBuffer source, int sourceOffset, int sourceDepth, int sourceRate) {
+        if (!NATIVE_AVAILABLE || buffer == null || !buffer.isDirect() || frames <= 0 || channels <= 0) {
+            return 0;
+        }
+        final long requiredFloatBytes = (long) frames * channels * 4L;
+        if (requiredFloatBytes <= 0 || requiredFloatBytes > buffer.capacity()) {
+            return 0;
+        }
+        ByteBuffer safeGains = null;
+        if (gains != null && gains.isDirect() && gains.capacity() >= (long) frames * 4L) {
+            safeGains = gains;
+        }
+        ByteBuffer safeSource = null;
+        int safeSourceOffset = 0;
+        int safeSourceDepth = 0;
+        if (source != null && source.isDirect() && sourceOffset >= 0
+                && (sourceDepth == 16 || sourceDepth == 24 || sourceDepth == 32)) {
+            final long requiredSourceBytes = (long) frames * channels * (sourceDepth / 8);
+            if (requiredSourceBytes > 0
+                    && (long) sourceOffset + requiredSourceBytes <= source.capacity()) {
+                safeSource = source;
+                safeSourceOffset = sourceOffset;
+                safeSourceDepth = sourceDepth;
+            }
+        }
         engineLock.readLock().lock();
         try {
             long handle = nativeEngineHandle.get();
             return handle == 0 ? 0 : nativeProcessDirectFloatBuffer(handle, buffer, 0,
-                    frames, channels, gains, source, sourceOffset, sourceDepth, sourceRate);
+                    frames, channels, safeGains, safeSource, safeSourceOffset,
+                    safeSourceDepth, sourceRate);
         } finally {
             engineLock.readLock().unlock();
         }
@@ -499,6 +537,16 @@ public class NativeDspAudioProcessor extends BaseAudioProcessor {
 
     int resampleTapBlock(ByteBuffer input, int frames, int channels,
             ByteBuffer output, int maxFrames, int sourceRate, int destinationRate) {
+        if (!NATIVE_AVAILABLE) throw new TapSrcException("Tap SRC native library unavailable", null);
+        if (input == null || !input.isDirect() || output == null || !output.isDirect()
+                || frames <= 0 || channels <= 0 || maxFrames <= 0) {
+            throw new TapSrcException("Invalid Tap SRC direct buffer arguments", null);
+        }
+        final long inBytes = (long) frames * channels * 4L;
+        final long outBytes = (long) maxFrames * channels * 4L;
+        if (inBytes <= 0 || inBytes > input.capacity() || outBytes <= 0 || outBytes > output.capacity()) {
+            throw new TapSrcException("Tap SRC buffer capacity exceeded", null);
+        }
         engineLock.readLock().lock();
         try {
             long handle = nativeEngineHandle.get();
@@ -511,6 +559,7 @@ public class NativeDspAudioProcessor extends BaseAudioProcessor {
     }
 
     void prepareTapSrc(int sourceRate, int destinationRate, int channels) {
+        if (!NATIVE_AVAILABLE) throw new TapSrcException("Tap SRC native library unavailable", null);
         engineLock.readLock().lock();
         try {
             long handle = nativeEngineHandle.get();
@@ -522,6 +571,7 @@ public class NativeDspAudioProcessor extends BaseAudioProcessor {
     }
 
     public void releaseUsbProducer() {
+        if (!NATIVE_AVAILABLE) return;
         engineLock.readLock().lock();
         try {
             long handle = nativeEngineHandle.get();
@@ -597,15 +647,21 @@ public class NativeDspAudioProcessor extends BaseAudioProcessor {
     public void queueInput(ByteBuffer inputBuffer, ByteBuffer sourcePcm,
             int sourceBitDepth, int sourceSampleRate) {
         directUsbBackpressured = false;
+        if (inputBuffer == null) return;
+        final int bytesPerFrame = inputAudioFormat.bytesPerFrame;
+        final int channelCount = inputAudioFormat.channelCount;
+        if (bytesPerFrame <= 0 || channelCount <= 0) {
+            inputBuffer.position(inputBuffer.limit());
+            return;
+        }
         int position = inputBuffer.position();
         int limit = inputBuffer.limit();
-        int frameCount = (limit - position) / inputAudioFormat.bytesPerFrame;
+        int frameCount = (limit - position) / bytesPerFrame;
         if (frameCount <= 0) {
             inputBuffer.position(limit);
             return;
         }
 
-        final int channelCount = inputAudioFormat.channelCount;
         final boolean inputIsFloat = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT;
         final int sampleCount = frameCount * channelCount;
         FloatBuffer floats = ensureScratch(sampleCount);
@@ -756,6 +812,7 @@ public class NativeDspAudioProcessor extends BaseAudioProcessor {
                     && directSourcePcm != null && directSourcePcm.isDirect()
                     && (sourceBitDepth == 16 || sourceBitDepth == 24 || sourceBitDepth == 32)
                     && sourceSampleRate == inputAudioFormat.sampleRate
+                    && expectedSourceBytes > 0
                     && directSourcePcm.remaining() == expectedSourceBytes;
             try {
                 processed = processNativeBlock(emitNativeBuffer, emitFrames, channelCount,
@@ -838,7 +895,8 @@ public class NativeDspAudioProcessor extends BaseAudioProcessor {
             // rampLock above, and the engine confirmed sample-identical bypass:
             // emit the decoded bytes verbatim.
             ByteBuffer original = inputBuffer.duplicate();
-            original.limit(position + processed * inputAudioFormat.bytesPerFrame);
+            original.position(position);
+            original.limit(Math.min(limit, position + processed * inputAudioFormat.bytesPerFrame));
             output.put(original);
             output.flip();
             inputBuffer.position(limit);
@@ -926,6 +984,7 @@ public class NativeDspAudioProcessor extends BaseAudioProcessor {
         transitionMuted = false;
         transitionGain = 1.0f;
         tapSrcActive = false;
+        tapSrcFailure = null;
         scratch = null;
         scratchFloats = null;
         gainScratch = null;

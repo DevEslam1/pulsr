@@ -118,32 +118,33 @@ final class PulsrAudioSink implements AudioSink, OutputSinkControl {
     @Nullable private PlayerId playerId;
     @Nullable private Clock clock;
     @Nullable private AudioAttributes audioAttributes;
-    private int audioSessionId = C.AUDIO_SESSION_ID_UNSET;
+    private volatile int audioSessionId = C.AUDIO_SESSION_ID_UNSET;
     @Nullable private AuxEffectInfo auxEffectInfo;
     @Nullable private AudioDeviceInfo preferredDevice;
-    private PlaybackParameters playbackParameters = PlaybackParameters.DEFAULT;
-    private boolean skipSilenceEnabled;
-    private float volume = 1f;
+    private volatile PlaybackParameters playbackParameters = PlaybackParameters.DEFAULT;
+    private volatile boolean skipSilenceEnabled;
+    private volatile float volume = 1f;
     private volatile boolean playWhenReady;
-    private boolean tunnelingEnabled;
-    private long outputStreamOffsetUs = C.TIME_UNSET;
-    private int offloadMode = OFFLOAD_MODE_DISABLED;
-    private int offloadDelayFrames;
-    private int offloadPaddingFrames;
-    private boolean enableAudioTrackPlaybackParams;
+    private volatile boolean tunnelingEnabled;
+    private volatile long outputStreamOffsetUs = C.TIME_UNSET;
+    private volatile int offloadMode = OFFLOAD_MODE_DISABLED;
+    private volatile int offloadDelayFrames;
+    private volatile int offloadPaddingFrames;
+    private volatile boolean enableAudioTrackPlaybackParams;
     private volatile boolean released;
     private volatile boolean precisionFallback;
-    private boolean tapSrcFailed;
-    private boolean pendingModeRequested;
-    private boolean pendingForce;
-    private boolean aaudioSuspendedByParams;
-    private String lastSuspensionReason = "speed_requires_audiotrack";
-    private int lastReportedFormatSupport = -1;
+    private volatile boolean tapSrcFailed;
+    private volatile boolean pendingModeRequested;
+    private volatile boolean pendingForce;
+    private volatile boolean aaudioSuspendedByParams;
+    private volatile String lastSuspensionReason = "speed_requires_audiotrack";
+    private volatile int lastReportedFormatSupport = -1;
     @Nullable private NativeDspAudioProcessor continuousState;
 
     private boolean hasStagedInput() {
-        return inner instanceof FloatDspAudioSink && ((FloatDspAudioSink) inner).hasStagedInput()
-                || inner instanceof AAudioAudioSink && ((AAudioAudioSink) inner).hasStagedInput();
+        final AudioSink current = inner;
+        return current instanceof FloatDspAudioSink && ((FloatDspAudioSink) current).hasStagedInput()
+                || current instanceof AAudioAudioSink && ((AAudioAudioSink) current).hasStagedInput();
     }
     private volatile int[] decodedPcm = new int[] {0, 0, 0};
 
@@ -192,15 +193,15 @@ final class PulsrAudioSink implements AudioSink, OutputSinkControl {
 
     // Current configuration and inner sink.
     @Nullable private volatile Format format;
-    private int bufferSize;
+    private volatile int bufferSize;
     @Nullable private int[] outputChannels;
-    private boolean endOfStreamQueued;
+    private volatile boolean endOfStreamQueued;
     // Written on the playback thread, read from telemetry/polling threads:
     // volatile so a cross-thread read cannot pair a stale sink with a new mode.
     @Nullable private volatile Inner currentInner;
-    @Nullable private Mode mode;
+    @Nullable private volatile Mode mode;
     @Nullable private volatile AudioSink inner;
-    private boolean currentInnerSkippedForLowPower = false;
+    private volatile boolean currentInnerSkippedForLowPower = false;
 
     PulsrAudioSink(Context context, BooleanFlag aaudioEnabled, BooleanFlag preferExclusive,
             IntFlag targetBufferMs, BooleanFlag floatEnabled, PlayerSupplier playerSupplier,
@@ -553,14 +554,15 @@ final class PulsrAudioSink implements AudioSink, OutputSinkControl {
     @Override
     public boolean handleBuffer(ByteBuffer buffer, long presentationTimeUs,
             int encodedAccessUnitCount) throws InitializationException, WriteException {
-        if (inner == null) {
+        final AudioSink activeInner = inner;
+        if (activeInner == null) {
             final Format fmt = format != null ? format : new Format.Builder().build();
             throw new InitializationException(
                     "configure() has not been called", 0, fmt, false, null);
         }
         pushBitPerfectStateToAaudio();
         try {
-            boolean consumed = inner.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount);
+            boolean consumed = activeInner.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount);
             processPendingModeIfReady();
             return consumed;
         } catch (NativeDspAudioProcessor.TapSrcException e) {
@@ -575,11 +577,18 @@ final class PulsrAudioSink implements AudioSink, OutputSinkControl {
                 throw new InitializationException("Source-rate fallback configuration failed", 0,
                         format, false, failure);
             }
-            return inner.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount);
+            final AudioSink retryInner = inner;
+            if (retryInner == null) {
+                throw new InitializationException("Source-rate fallback sink unavailable", 0,
+                        format, false, e);
+            }
+            return retryInner.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount);
         } catch (WriteException | InitializationException e) {
             if (mode == Mode.AAUDIO) {
                 if (fallbackFromAaudio(e)) {
-                    return inner.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount);
+                    final AudioSink retryInner = inner;
+                    if (retryInner == null) throw e;
+                    return retryInner.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount);
                 }
             }
             if (mode == Mode.FLOAT) {
@@ -591,7 +600,9 @@ final class PulsrAudioSink implements AudioSink, OutputSinkControl {
                     notifySinkError(failure);
                     throw e;
                 }
-                return inner.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount);
+                final AudioSink retryInner = inner;
+                if (retryInner == null) throw e;
+                return retryInner.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount);
             }
             throw e;
         }
@@ -733,16 +744,19 @@ final class PulsrAudioSink implements AudioSink, OutputSinkControl {
     @Override
     public void pause() {
         playWhenReady = false;
-        if (inner != null) inner.pause();
-        if (currentInner != null && currentInner.processor != null)
-            currentInner.processor.releaseUsbProducer();
+        final AudioSink activeInner = inner;
+        if (activeInner != null) activeInner.pause();
+        final Inner current = currentInner;
+        if (current != null && current.processor != null)
+            current.processor.releaseUsbProducer();
         processPendingModeIfReady();
     }
 
     @Override
     public void flush() {
         endOfStreamQueued = false;
-        if (inner != null) inner.flush();
+        final AudioSink activeInner = inner;
+        if (activeInner != null) activeInner.flush();
         // Default mode inserts the processor in the DefaultAudioSink chain, so
         // Media3 flushes it without FloatDspAudioSink's explicit native reset.
         // Clear the DSP history here after the sink flush (whose onFlush may
@@ -765,25 +779,35 @@ final class PulsrAudioSink implements AudioSink, OutputSinkControl {
         tapSrcFailed = false;
         if (fallbackListener != null) fallbackListener.onSinkReset();
         decodedPcm = new int[] {0, 0, 0};
-        if (currentInner != null && currentInner.processor != null)
-            currentInner.processor.releaseUsbProducer();
-        if (inner != null) inner.reset();
+        final Inner current = currentInner;
+        if (current != null && current.processor != null)
+            current.processor.releaseUsbProducer();
+        final AudioSink activeInner = inner;
+        if (activeInner != null) activeInner.reset();
     }
 
     @Override
     public void release() {
-        if (released) return;
-        released = true;
-        continuousState = null;
-        aaudioSuspendedByParams = false;
-        decodedPcm = new int[] {0, 0, 0};
-        PulsrOutputRouting.unobserveDecoded(this);
-        if (currentInner != null) {
-            releaseInner(currentInner);
+        final Inner toRelease;
+        synchronized (this) {
+            if (released) return;
+            released = true;
+            format = null;
+            pendingModeRequested = false;
+            pendingForce = false;
+            endOfStreamQueued = false;
+            continuousState = null;
+            aaudioSuspendedByParams = false;
+            decodedPcm = new int[] {0, 0, 0};
+            toRelease = currentInner;
             currentInner = null;
+            inner = null;
+            mode = null;
         }
-        inner = null;
-        mode = null;
+        PulsrOutputRouting.unobserveDecoded(this);
+        if (toRelease != null) {
+            releaseInner(toRelease);
+        }
         if (processorListener != null) processorListener.onActiveProcessorChanged(null);
     }
 
@@ -1083,26 +1107,42 @@ final class PulsrAudioSink implements AudioSink, OutputSinkControl {
         // Pass the buffer-size provider to AudioTrackAudioOutputProvider because
         // Media3's DefaultAudioSink.Builder forbids setting both
         // audioOutputProvider and audioTrackBufferSizeProvider together.
-        int requestedMs = targetBufferMs.get();
-        int minPcmBufferUs = requestedMs > 0 ? Math.max(250_000, requestedMs * 1_000) : 250_000;
-        int maxPcmBufferUs = Math.max(750_000, minPcmBufferUs * 2);
-        DefaultAudioTrackBufferSizeProvider bufferSizeProvider =
-                new DefaultAudioTrackBufferSizeProvider.Builder()
-                        .setMinPcmBufferDurationUs(minPcmBufferUs)
-                        .setMaxPcmBufferDurationUs(maxPcmBufferUs)
-                        .build();
-        PulsrOutputRouting.CapturingAudioOutputProvider outputProvider =
-                PulsrOutputRouting.createCapturingOutputProvider(context, bufferSizeProvider);
-        DefaultAudioSink defaultSink = new DefaultAudioSink.Builder(context)
-                .setAudioOutputProvider(outputProvider)
-                .setEnableFloatOutput(requested == Mode.FLOAT)
-                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[0])
-                .build();
-        PulsrOutputRouting.observe(defaultSink, outputProvider);
-        AudioSink outer = new FloatDspAudioSink(
-                defaultSink, processor, true, requested == Mode.DEFAULT, true, skipDspProcessor);
-        return new Inner(outer, defaultSink, null, processor, skipDspProcessor);
+        DefaultAudioSink defaultSink = null;
+        try {
+            int requestedMs = targetBufferMs.get();
+            int minPcmBufferUs = requestedMs > 0 ? Math.max(250_000, requestedMs * 1_000) : 250_000;
+            int maxPcmBufferUs = Math.max(750_000, minPcmBufferUs * 2);
+            DefaultAudioTrackBufferSizeProvider bufferSizeProvider =
+                    new DefaultAudioTrackBufferSizeProvider.Builder()
+                            .setMinPcmBufferDurationUs(minPcmBufferUs)
+                            .setMaxPcmBufferDurationUs(maxPcmBufferUs)
+                            .build();
+            PulsrOutputRouting.CapturingAudioOutputProvider outputProvider =
+                    PulsrOutputRouting.createCapturingOutputProvider(context, bufferSizeProvider);
+            defaultSink = new DefaultAudioSink.Builder(context)
+                    .setAudioOutputProvider(outputProvider)
+                    .setEnableFloatOutput(requested == Mode.FLOAT)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[0])
+                    .build();
+            PulsrOutputRouting.observe(defaultSink, outputProvider);
+            AudioSink outer = new FloatDspAudioSink(
+                    defaultSink, processor, true, requested == Mode.DEFAULT, true, skipDspProcessor);
+            return new Inner(outer, defaultSink, null, processor, skipDspProcessor);
+        } catch (RuntimeException failure) {
+            if (defaultSink != null) {
+                PulsrOutputRouting.unobserve(defaultSink);
+                try {
+                    defaultSink.release();
+                } catch (RuntimeException ignored) {}
+            }
+            if (processor != null) {
+                try {
+                    processor.release();
+                } catch (RuntimeException ignored) {}
+            }
+            throw failure;
+        }
     }
 
     private void releaseInner(Inner holder) {

@@ -2330,13 +2330,14 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
         // 200 ms after startup! Only an active Bluetooth route overrides it.
         val directStream = UsbExclusivePlugin.confirmedDirectStream()
         val routeIsBluetooth = routeDevice != null && isBluetoothOutputType(routeDevice.type)
-        val directOwnsUsb = directStream != null && !routeIsBluetooth
+        val activeDirectStream = if (!routeIsBluetooth) directStream else null
+        val directOwnsUsb = activeDirectStream != null
 
         val isUsb = routeUsbDevice != null || directOwnsUsb
         val deviceName = when {
             routeUsbDevice != null -> getCleanDeviceName(routeUsbDevice)
-            directOwnsUsb -> {
-                val n = directStream!!.deviceName.trim()
+            activeDirectStream != null -> {
+                val n = activeDirectStream.deviceName.trim()
                 when {
                     n.isEmpty() -> "USB Audio DAC"
                     n.contains("(USB DAC)", ignoreCase = true) -> n

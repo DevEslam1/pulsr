@@ -58,7 +58,7 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
     // thread, written by configure() on it.
     private volatile boolean bypassedForBitPerfect;
     private ByteBuffer quantizedOutput;
-    private boolean processFloat;
+    private volatile boolean processFloat;
     private int inputEncoding;
     // Reusable conversion staging: direct float bytes (written directly via FloatBuffer).
     private ByteBuffer converted;
@@ -82,7 +82,7 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
     private Format deferredFormat;
     private int deferredBufferSize;
     private int[] deferredChannels;
-    private boolean playing = false;
+    private volatile boolean playing = false;
     private boolean streamStarted = false;
     private boolean usbClockActive = false;
     private long usbStartPresentationTimeUs = C.TIME_UNSET;
@@ -337,6 +337,15 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
             }
             pendingOutput = null;
             pendingInput = null;
+            pendingInputEnd = 0;
+            pendingPresentationTimeUs = 0L;
+            pendingAccessUnits = 0;
+            pendingDirectUsbRetryPcm = null;
+            pendingDirectUsbRetryEncoding = C.ENCODING_INVALID;
+            lastSampleRate = -1;
+            lastChannelCount = -1;
+            lastPcmEncoding = C.ENCODING_INVALID;
+            eosQueued = false;
             processFloat = false;
             processorOutputFormat = AudioProcessor.AudioFormat.NOT_SET;
             // The delegate is configured with the decoded integer Format, so on
@@ -379,6 +388,9 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
         if (!sameFormat) {
             pendingOutput = null;
             pendingInput = null;
+            pendingInputEnd = 0;
+            pendingPresentationTimeUs = 0L;
+            pendingAccessUnits = 0;
             processor.flush();
         }
         processFloat = active;
@@ -399,7 +411,14 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
                     .setPcmEncoding(pcm16Boundary ? C.ENCODING_PCM_16BIT : (active ? output.encoding : encoding))
                     .setEncoderDelay(0).setEncoderPadding(0).build();
             super.configure(configuredOutputFormat, bufferSize, null);
-        } catch (RuntimeException e) {
+        } catch (ConfigurationException | RuntimeException e) {
+            lastSampleRate = -1;
+            lastChannelCount = -1;
+            lastPcmEncoding = C.ENCODING_INVALID;
+            processFloat = false;
+            processorOutputFormat = AudioProcessor.AudioFormat.NOT_SET;
+            configuredOutputFormat = null;
+            if (e instanceof ConfigurationException) throw (ConfigurationException) e;
             throw new ConfigurationException(e, format);
         }
     }
@@ -430,7 +449,7 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
     @Override
     public boolean handleBuffer(ByteBuffer input, long presentationTimeUs, int accessUnits)
             throws InitializationException, WriteException {
-        if (!input.hasRemaining()) return true;
+        if (input == null || !input.hasRemaining()) return true;
         // The integer bypass policy is latched by configure() only. Re-entering
         // configure() here used to flush the DSP, rebuild the delegate and drop
         // the encoder delay (gapless trimming) mid-buffer, which is exactly
@@ -617,11 +636,14 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
     private void applyDeferredConfiguration() throws ConfigurationException {
         if (deferredFormat == null) return;
         Format next = deferredFormat;
+        int nextBufferSize = deferredBufferSize;
         int[] channels = deferredChannels;
         deferredFormat = null;
+        deferredChannels = null;
+        deferredBufferSize = 0;
         PcmFrameEditor previous = frameEditor;
         Format previousFormat = lastInputFormat;
-        configure(next, deferredBufferSize, channels);
+        configure(next, nextBufferSize, channels);
         if (previous != null && next.equals(previousFormat)
                 && java.util.Arrays.equals(previous.channels, channels)) frameEditor = previous;
     }
@@ -930,6 +952,9 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
         if (frameEditor != null) frameEditor.flush();
         pendingOutput = null;
         pendingInput = null;
+        pendingInputEnd = 0;
+        pendingPresentationTimeUs = 0L;
+        pendingAccessUnits = 0;
         try { applyDeferredConfiguration(); }
         catch (ConfigurationException e) { throw new IllegalStateException("Deferred PCM configuration failed", e); }
         if (processor != null) {
@@ -961,8 +986,12 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
         frameEditor = null;
         deferredFormat = null;
         deferredChannels = null;
+        deferredBufferSize = 0;
         quantizedOutput = null;
         lastInputFormat = null;
+        configuredOutputFormat = null;
+        lastBufferSize = 0;
+        inputEncoding = C.ENCODING_INVALID;
         eosQueued = false;
         if (processor != null) {
             processor.setUsbPaused(true);
@@ -971,6 +1000,9 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
         }
         pendingOutput = null;
         pendingInput = null;
+        pendingInputEnd = 0;
+        pendingPresentationTimeUs = 0L;
+        pendingAccessUnits = 0;
         converted = null;
         convertedFloats = null;
         lastSampleRate = -1;

@@ -3959,11 +3959,14 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                     val legacyList: List<Double>? = if (doubleArray == null && rawSamples is List<*>) {
                         rawSamples.mapNotNull { (it as? Number)?.toDouble() }
                     } else null
-                    if (doubleArray == null && legacyList == null) {
-                        result.error("INVALID_ARGUMENT", "irSamples must be a Float64List or List", null)
-                        return
+                    val sampleCount = when {
+                        doubleArray != null -> doubleArray.size
+                        legacyList != null -> legacyList.size
+                        else -> {
+                            result.error("INVALID_ARGUMENT", "irSamples must be a Float64List or List", null)
+                            return
+                        }
                     }
-                    val sampleCount = doubleArray?.size ?: legacyList!!.size
                     if (sampleCount == 0) {
                         result.error("INVALID_ARGUMENT", "Impulse response is empty", null)
                         return
@@ -4001,10 +4004,13 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                             return@safeReverbExecute
                         }
                         try {
-                            val floatArray = if (doubleArray != null) {
-                                FloatArray(doubleArray.size) { doubleArray[it].toFloat() }
-                            } else {
-                                FloatArray(legacyList!!.size) { legacyList[it].toFloat() }
+                            val floatArray = when {
+                                doubleArray != null -> FloatArray(doubleArray.size) { doubleArray[it].toFloat() }
+                                legacyList != null -> FloatArray(legacyList.size) { legacyList[it].toFloat() }
+                                else -> {
+                                    replySuccess(false)
+                                    return@safeReverbExecute
+                                }
                             }
                             val loaded = synchronized(reverbNativeLock) {
                                 nativeLoadImpulseResponse(floatArray, channels)

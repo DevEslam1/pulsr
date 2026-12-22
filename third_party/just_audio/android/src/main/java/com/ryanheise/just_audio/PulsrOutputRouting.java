@@ -97,6 +97,7 @@ public final class PulsrOutputRouting {
     }
 
     static synchronized void observeDecoded(PulsrAudioSink sink, @Nullable ExoPlayer player) {
+        if (sink == null) return;
         if (player == null) {
             decodedOwners.remove(sink);
         } else {
@@ -104,7 +105,10 @@ public final class PulsrOutputRouting {
         }
     }
 
-    static synchronized void unobserveDecoded(PulsrAudioSink sink) { decodedOwners.remove(sink); }
+    static synchronized void unobserveDecoded(PulsrAudioSink sink) {
+        if (sink == null) return;
+        decodedOwners.remove(sink);
+    }
     private static AudioDeviceInfo preferred;
     private static Field audioTrackField;
     private static Field audioOutputField;
@@ -212,11 +216,15 @@ public final class PulsrOutputRouting {
     private PulsrOutputRouting() {}
 
     public static synchronized void register(ExoPlayer player) {
+        if (player == null) return;
         players.add(player);
         player.setPreferredAudioDevice(preferred);
     }
 
-    public static synchronized void unregister(ExoPlayer player) { players.remove(player); }
+    public static synchronized void unregister(ExoPlayer player) {
+        if (player == null) return;
+        players.remove(player);
+    }
 
     public static synchronized void observe(DefaultAudioSink sink) {
         observe(sink, null);
@@ -224,6 +232,7 @@ public final class PulsrOutputRouting {
 
     static synchronized void observe(DefaultAudioSink sink,
             @Nullable CapturingAudioOutputProvider provider) {
+        if (sink == null) return;
         sinks.add(sink);
         if (provider != null) {
             capturedProviders.put(sink, provider);
@@ -231,13 +240,20 @@ public final class PulsrOutputRouting {
     }
 
     public static synchronized void unobserve(DefaultAudioSink sink) {
+        if (sink == null) return;
         sinks.remove(sink);
         capturedProviders.remove(sink);
     }
 
-    public static synchronized void observe(AAudioAudioSink sink) { nativeSinks.add(sink); }
+    public static synchronized void observe(AAudioAudioSink sink) {
+        if (sink == null) return;
+        nativeSinks.add(sink);
+    }
 
-    public static synchronized void unobserve(AAudioAudioSink sink) { nativeSinks.remove(sink); }
+    public static synchronized void unobserve(AAudioAudioSink sink) {
+        if (sink == null) return;
+        nativeSinks.remove(sink);
+    }
 
     public static synchronized boolean select(AudioDeviceInfo device) {
         // Best-effort per player: one released/failed player must neither abort
@@ -302,7 +318,8 @@ public final class PulsrOutputRouting {
             sinksCopy = new ArrayList<>(sinks);
         }
         for (AAudioAudioSink sink : nativeCopy) {
-            if (sink.isPlaying() && sink.measuredStream()[1] > 0) return true;
+            int[] measured = sink.measuredStream();
+            if (sink.isPlaying() && measured != null && measured.length > 1 && measured[1] > 0) return true;
         }
         for (DefaultAudioSink sink : sinksCopy) {
             AudioTrack track = getAudioTrackFromSink(sink);
@@ -331,7 +348,7 @@ public final class PulsrOutputRouting {
      */
     public static synchronized int[] decodedPcmSnapshotIncludingPaused() {
         int[] playing = decodedPcmSnapshotInternal(/*includePaused=*/false);
-        if (playing[1] > 0) return playing;
+        if (playing != null && playing.length > 1 && playing[1] > 0) return playing;
         return decodedPcmSnapshotInternal(/*includePaused=*/true);
     }
 
@@ -411,7 +428,7 @@ public final class PulsrOutputRouting {
         PulsrAudioSink nativeFallbackOwner = null;
         for (AAudioAudioSink sink : nativeSinksSnapshot) {
             int[] measured = sink.measuredStream();
-            if (measured[1] == 0) continue;
+            if (measured == null || measured.length < 2 || measured[1] == 0) continue;
             nativeFallback = measured;
             nativeFallbackOwner = owners.get(sink);
             if (sink.isPlaying()) return withDecodedPath(measured, nativeFallbackOwner);
@@ -468,7 +485,7 @@ public final class PulsrOutputRouting {
         if (innerSink == null) return null;
         PulsrAudioSink owner = null;
         for (PulsrAudioSink candidate : decodedOwners.keySet()) {
-            if (!candidate.ownsInnerSink(innerSink)) continue;
+            if (candidate == null || !candidate.ownsInnerSink(innerSink)) continue;
             // Two players claiming one backend would mean a half-finished swap;
             // report unknown instead of guessing.
             if (owner != null) return null;
