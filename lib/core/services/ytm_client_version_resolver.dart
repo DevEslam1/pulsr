@@ -27,7 +27,9 @@ class YtmClientVersionResolver {
     try {
       await _nativeChannel
           .invokeMethod<bool>('setClientVersion', {'clientVersion': version});
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('YtmClientVersionResolver._pushToNative', e, st);
+    }
   }
 
   static String get defaultDynamicVersion {
@@ -214,7 +216,9 @@ class YtmClientVersionResolver {
               'Accept-Language': 'en-US,en;q=0.9',
             },
           ).timeout(const Duration(seconds: 8));
-        } catch (_) {}
+        } catch (e, st) {
+      ErrorLogger.logSwallowed('YtmClientVersionResolver._refreshImpl', e, st);
+    }
       }
 
       if (response != null && response.statusCode == 200) {

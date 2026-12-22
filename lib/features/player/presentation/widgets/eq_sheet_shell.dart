@@ -10,7 +10,9 @@ extension _EqSheetShell on _EqualizerSheetState {
       context.read<SettingsCubit>().setExperienceMode(
             studio ? ExperienceMode.professional : ExperienceMode.normal,
           );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('_EqSheetShell._setStudioMode', e, st);
+    }
   }
 
   double _getBassGain(PlayerState state) => EqSheetMath.macroGain(
@@ -125,7 +127,9 @@ extension _EqSheetShell on _EqualizerSheetState {
           _setStateSafe(() {});
         },
       );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('_EqSheetShell._listenForDspAutoDegrade', e, st);
+    }
   }
 
   Future<void> _loadHeadphoneProfiles() async {

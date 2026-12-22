@@ -73,7 +73,9 @@ class YtmRateLimiter {
           _backoffUntil = deadline;
         }
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('YtmRateLimiter._refill', e, st);
+    }
   }
 
   void _persist({bool immediate = false}) {

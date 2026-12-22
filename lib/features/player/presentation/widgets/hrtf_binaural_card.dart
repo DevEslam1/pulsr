@@ -145,7 +145,9 @@ class _HrtfBinauralCardState extends State<HrtfBinauralCard> {
         elevation: _elevation,
         sofaPath: _sofaPath,
       );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('_HrtfBinauralCardState._updateAzimuth', e, st);
+    }
   }
 
   Future<void> _updateElevation(BuildContext context, double val) async {
@@ -157,7 +159,9 @@ class _HrtfBinauralCardState extends State<HrtfBinauralCard> {
         elevation: val,
         sofaPath: _sofaPath,
       );
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('_HrtfBinauralCardState._updateElevation', e, st);
+    }
   }
 
   /// True when the manager actually adopted [path]. The cubit's

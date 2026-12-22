@@ -41,7 +41,9 @@ class _AudioQualityTabbedScaffoldState
       if (saved != _showDiagnostics) {
         setState(() => _showDiagnostics = saved);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('_AudioQualityTabbedScaffoldState._loadShowDiagnostics', e, st);
+    }
   }
 
   Future<void> _setShowDiagnostics(bool value) async {
@@ -57,7 +59,9 @@ class _AudioQualityTabbedScaffoldState
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(PrefsKeys.audioQualityShowDiagnostics, value);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('_AudioQualityTabbedScaffoldState._setShowDiagnostics', e, st);
+    }
   }
 
   @override

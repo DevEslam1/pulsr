@@ -20,6 +20,7 @@ import '../widgets/radio_now_playing_recommendations.dart';
 import 'player_theme.dart';
 import 'player_theme_chrome.dart';
 import 'package:pulsr/core/constants/app_spacing.dart';
+import '../../../../core/utils/error_logger.dart';
 
 /// Computed responsive metrics used across player themes.
 class PlayerThemeMetrics {
@@ -507,7 +508,9 @@ class PlayerThemeScaffold extends StatelessWidget {
         try {
           mode = context.select<SettingsCubit, ExperienceMode>(
               (c) => c.state.experienceMode);
-        } catch (_) {}
+        } catch (e, st) {
+      ErrorLogger.logSwallowed('PlayerThemeScaffold.readExperienceMode', e, st);
+    }
         final showAbControls = !isPreview &&
             (mode == ExperienceMode.professional ||
                 state.abPointA != null ||

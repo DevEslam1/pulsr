@@ -71,11 +71,10 @@ extension _LibraryScreenActionsPart on _LibraryScreenState {
                       playerCubit.playNext(s);
                     }
                     cubit.clearSelection();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content:
-                            Text(context.l10n.addedToQueue(selected.length)),
-                      ),
+                    PulsrToast.show(
+                      context,
+                      message: context.l10n.addedToQueue(selected.length),
+                      isSuccess: true,
                     );
                   },
                 ),
@@ -93,11 +92,10 @@ extension _LibraryScreenActionsPart on _LibraryScreenState {
                       playerCubit.addToQueue(s);
                     }
                     cubit.clearSelection();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content:
-                            Text(context.l10n.addedToQueue(selected.length)),
-                      ),
+                    PulsrToast.show(
+                      context,
+                      message: context.l10n.addedToQueue(selected.length),
+                      isSuccess: true,
                     );
                   },
                 ),
@@ -158,28 +156,21 @@ extension _LibraryScreenActionsPart on _LibraryScreenState {
                     if (removed <= 0) {
                       final err = cubit.state.errorMessage;
                       if (err != null && err.isNotEmpty) {
-                        ScaffoldMessenger.of(context)
-                          ..clearSnackBars()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text(context.l10n.failedToDelete(err)),
-                              backgroundColor: p.error,
-                            ),
-                          );
+                        PulsrToast.show(
+                          context,
+                          message: context.l10n.failedToDelete(err),
+                          isError: true,
+                        );
                       }
                       return;
                     }
-                    ScaffoldMessenger.of(context)
-                      ..clearSnackBars()
-                      ..showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            removed == 1
-                                ? context.l10n.songDeleted
-                                : context.l10n.songsDeleted,
-                          ),
-                        ),
-                      );
+                    PulsrToast.show(
+                      context,
+                      message: removed == 1
+                          ? context.l10n.songDeleted
+                          : context.l10n.songsDeleted,
+                      isSuccess: true,
+                    );
                   },
                 ),
                 const SizedBox(height: AppSpacing.sm),

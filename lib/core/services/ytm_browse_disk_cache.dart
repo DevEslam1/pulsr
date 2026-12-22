@@ -148,6 +148,8 @@ class YtmBrowseDiskCache {
       if (await file.exists()) {
         await file.delete();
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('YtmBrowseDiskCache.clear', e, st);
+    }
   }
 }

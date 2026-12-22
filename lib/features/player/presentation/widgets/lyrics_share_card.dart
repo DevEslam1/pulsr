@@ -90,7 +90,9 @@ class LyricsShareCardRenderer {
               if (now.difference(stat.modified) >= maxAge) {
                 entity.deleteSync();
               }
-            } catch (_) {}
+            } catch (e, st) {
+      ErrorLogger.logSwallowed('LyricsShareCardRenderer.pruneStaleStoryFiles', e, st);
+    }
           }
         }
       }

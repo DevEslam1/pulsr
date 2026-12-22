@@ -168,7 +168,9 @@ class TidalCanvas {
       if (response.statusCode == 200) {
         return response.body;
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('TidalCanvas._get', e, st);
+    }
     return null;
   }
 }

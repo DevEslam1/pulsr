@@ -6,13 +6,16 @@
 // locale with the same EG/en fallback, so behavior is unchanged for Egyptian
 // devices and correct everywhere else.
 import 'dart:ui' as ui show PlatformDispatcher;
+import 'error_logger.dart';
 
 class YtmLocale {
   static String gl() {
     try {
       final cc = ui.PlatformDispatcher.instance.locale.countryCode;
       if (cc != null && cc.length == 2) return cc.toUpperCase();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('YtmLocale.gl', e, st);
+    }
     return 'EG';
   }
 
@@ -20,7 +23,9 @@ class YtmLocale {
     try {
       final lang = ui.PlatformDispatcher.instance.locale.languageCode;
       if (lang.isNotEmpty) return lang.toLowerCase();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('YtmLocale.hl', e, st);
+    }
     return 'en';
   }
 

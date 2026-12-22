@@ -1,5 +1,6 @@
 // F5: Bluetooth latency auto-calibration (codec table + round-trip probe).
 import 'dart:math' as math;
+import '../utils/error_logger.dart';
 
 /// Estimated downstream buffering latency per Bluetooth codec (ms).
 /// Values are conservative mid-range figures from AOSP codec docs.
@@ -95,7 +96,9 @@ class BluetoothLatencyCalibrator {
             vals.add(v);
             taken++;
           }
-        } catch (_) {}
+        } catch (e, st) {
+      ErrorLogger.logSwallowed('BluetoothLatencyCalibrator.calibrate', e, st);
+    }
       }
       if (vals.isNotEmpty) {
         vals.sort();

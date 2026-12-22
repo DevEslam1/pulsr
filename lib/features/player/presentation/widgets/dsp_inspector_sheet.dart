@@ -36,6 +36,7 @@ import 'package:pulsr/core/constants/app_colors.dart';
 import 'engine_telemetry_panel.dart';
 import 'custody_certificate_card.dart';
 import 'sync_diagnostics_sheet.dart';
+import '../../../../core/utils/error_logger.dart';
 
 class DspInspectorSheet extends StatefulWidget {
   const DspInspectorSheet({super.key});
@@ -197,7 +198,9 @@ class _DspInspectorSheetState extends State<DspInspectorSheet>
                   ?.sampleRate ??
               0;
           if (rate > 0) fallbackRate = rate.toDouble();
-        } catch (_) {}
+        } catch (e, st) {
+      ErrorLogger.logSwallowed('_DspInspectorSheetState._resyncDsp', e, st);
+    }
         await AudioEffectsChannel().resyncForTrack(fallbackRate);
       }
       if (mounted) {
@@ -799,7 +802,9 @@ class _DspInspectorSheetState extends State<DspInspectorSheet>
                   if (sid != null && sid > 0) {
                     try {
                       await AudioEffectsChannel().setAudioSessionId(sid);
-                    } catch (_) {}
+                    } catch (e, st) {
+      ErrorLogger.logSwallowed('_DspInspectorSheetState.reattachAudioSession', e, st);
+    }
                   }
                   // Refresh report after attempt
                   if (!mounted) return;

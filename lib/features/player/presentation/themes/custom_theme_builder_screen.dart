@@ -21,6 +21,7 @@ import '../../../settings/cubit/settings_state.dart';
 import 'player_shape.dart';
 import 'player_theme.dart';
 import 'theme_registry.dart';
+import '../../../../core/utils/error_logger.dart';
 
 class CustomThemeBuilderScreen extends StatefulWidget {
   const CustomThemeBuilderScreen({super.key});
@@ -49,7 +50,9 @@ class _CustomThemeBuilderScreenState extends State<CustomThemeBuilderScreen> {
       _cornerRadius = s.customThemeRadius;
       _glowEnabled = s.customThemeGlow;
       _selectedPreviewTheme = s.playerThemeMode;
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('_CustomThemeBuilderScreenState.didChangeDependencies', e, st);
+    }
   }
 
   static const List<int> _paletteOptions = [
@@ -157,7 +160,9 @@ class _CustomThemeBuilderScreenState extends State<CustomThemeBuilderScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try {
         controller.dispose();
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('_CustomThemeBuilderScreenState.disposeDialogController', e, st);
+    }
     });
 
     if (!mounted) return;

@@ -102,7 +102,9 @@ class AudioVisualizer extends StatefulWidget {
       if (!kIsWeb && Platform.environment['FLUTTER_TEST'] == 'true') {
         return true;
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('AudioVisualizer.isTesting', e, st);
+    }
     return WidgetsBinding.instance is! WidgetsFlutterBinding;
   }
 

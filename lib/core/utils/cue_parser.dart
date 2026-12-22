@@ -261,7 +261,9 @@ class CueParser {
           }
         }
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('CueParser._findCueInVorbisComment', e, st);
+    }
     return null;
   }
 

@@ -26,6 +26,7 @@ import 'themes/theme_registry.dart';
 import 'widgets/canvas_backdrop.dart';
 
 import '../../../core/utils/pulsr_haptics.dart';
+import '../../../core/utils/error_logger.dart';
 
 class NowPlayingScreen extends StatefulWidget {
   const NowPlayingScreen({super.key});
@@ -96,7 +97,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
         if (Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
         }
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('_NowPlayingScreenState._safePop', e, st);
+    }
     }
   }
 

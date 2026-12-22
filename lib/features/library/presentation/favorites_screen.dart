@@ -25,6 +25,7 @@ import '../../ytm_search/cubit/ytm_download_cubit.dart';
 import '../cubit/library_cubit.dart';
 import '../cubit/library_state.dart';
 import 'widgets/favorites_slivers.dart';
+import '../../../core/widgets/pulsr_toast.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
@@ -67,8 +68,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             ? getIt<YtmDownloadCubit>()
             : null);
     if (downloadCubit == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.downloadErrorDisabled)),
+      PulsrToast.show(
+        context,
+        message: context.l10n.downloadErrorDisabled,
+        isError: true,
       );
       return;
     }
@@ -83,15 +86,12 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       skippedLocal: report.skippedLocal,
     );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          queuedCount > 0
-              ? '${context.l10n.browseQueued} $queuedCount ${context.l10n.browseTracksForDownload}$extras'
-              : '${context.l10n.browseAllTracksAlreadyDownloaded}$extras',
-        ),
-        behavior: SnackBarBehavior.floating,
-      ),
+    PulsrToast.show(
+      context,
+      message: queuedCount > 0
+          ? '${context.l10n.browseQueued} $queuedCount ${context.l10n.browseTracksForDownload}$extras'
+          : '${context.l10n.browseAllTracksAlreadyDownloaded}$extras',
+      isSuccess: queuedCount > 0,
     );
   }
 
@@ -107,11 +107,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       try {
         final count = await settingsCubit.rescanLibrary();
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.l10n.scanResult(count)),
-            duration: const Duration(seconds: 2),
-          ),
+        PulsrToast.show(
+          context,
+          message: context.l10n.scanResult(count),
+          duration: const Duration(seconds: 2),
+          isSuccess: true,
         );
       } catch (_) {
         // A failed rescan still falls through to a library re-subscribe.

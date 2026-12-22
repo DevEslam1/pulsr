@@ -127,7 +127,9 @@ class LibraryCacheManager {
           await tmpFile.copy(_snapshotFile!.path);
           try {
             await tmpFile.delete();
-          } catch (_) {}
+          } catch (e, st) {
+      ErrorLogger.logSwallowed('LibraryCacheManager.saveSnapshot', e, st);
+    }
         }
         if (epoch == _cacheEpoch) {
           _inMemorySnapshot = snapshot;
@@ -150,7 +152,9 @@ class LibraryCacheManager {
       if (_snapshotFile != null && await _snapshotFile!.exists()) {
         await _snapshotFile!.delete();
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('LibraryCacheManager.clearSnapshot', e, st);
+    }
   }
 
   @disposeMethod

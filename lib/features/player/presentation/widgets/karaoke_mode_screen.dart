@@ -181,7 +181,9 @@ class _KaraokeModeScreenState extends State<KaraokeModeScreen>
     var pos = state.position;
     try {
       pos -= context.read<SettingsCubit>().state.audibleLatencyOffset;
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('_KaraokeModeScreenState._syncPracticeLoop', e, st);
+    }
     if (pos.isNegative) pos = Duration.zero;
 
     int activeIdx = -1;

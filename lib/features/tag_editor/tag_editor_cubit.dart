@@ -921,6 +921,8 @@ class TagEditorCubit extends PulsrCubit<TagEditorState> {
                     error: e, stackTrace: st, category: 'TagEditor');
               }
             }
+          } on MissingPluginException {
+            rethrow;
           } catch (e, st) {
             ErrorLogger.log('Failed to save tags for ${s.path}',
                 error: e, stackTrace: st, category: 'TagEditor');

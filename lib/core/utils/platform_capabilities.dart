@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../constants/channels.dart';
+import 'error_logger.dart';
 
 @immutable
 class AudioCapabilities {
@@ -117,7 +118,9 @@ class PlatformCapabilities {
       if (caps != null) {
         return AudioCapabilities.fromMap(caps);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('PlatformCapabilities._queryNativeCapabilitiesOrNull', e, st);
+    }
     return null;
   }
 

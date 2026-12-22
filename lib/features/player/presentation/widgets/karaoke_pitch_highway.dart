@@ -13,6 +13,7 @@ import 'package:pulsr/core/performance/gpu_budget.dart';
 import 'package:pulsr/core/theme/aura_theme.dart';
 import 'package:pulsr/core/utils/yin_pitch_detector.dart';
 import 'package:pulsr/domain/models/lyrics_line.dart';
+import '../../../../core/utils/error_logger.dart';
 
 /// Interactive vocal pitch highway for Karaoke mode.
 ///
@@ -51,7 +52,9 @@ class KaraokePitchHighway extends StatefulWidget {
       if (!kIsWeb && Platform.environment['FLUTTER_TEST'] == 'true') {
         return true;
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('KaraokePitchHighway.isTesting', e, st);
+    }
     return WidgetsBinding.instance is! WidgetsFlutterBinding;
   }
 

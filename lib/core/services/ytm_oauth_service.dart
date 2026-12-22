@@ -24,6 +24,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 import '../utils/ytm_rate_limiter.dart';
+import '../utils/error_logger.dart';
 
 /// A pending device-authorization request. The user enters [userCode] at
 /// [verificationUrl] on another device while the app polls for the token.
@@ -416,7 +417,9 @@ class YtmOAuthService {
         await _storage.delete(key: _keyAccess);
         await _storage.delete(key: _keyRefresh);
         await _storage.delete(key: _keyExpiry);
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('YtmOAuthService._clearTokens', e, st);
+    }
     });
   }
 

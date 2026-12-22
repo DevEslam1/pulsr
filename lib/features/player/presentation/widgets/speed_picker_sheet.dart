@@ -13,6 +13,7 @@ import 'package:pulsr/core/constants/app_spacing.dart';
 import 'package:pulsr/core/constants/app_typography.dart';
 
 import '../../../../core/utils/pulsr_haptics.dart';
+import '../../../../core/utils/error_logger.dart';
 
 class SpeedPickerSheet extends StatefulWidget {
   const SpeedPickerSheet({super.key});
@@ -25,10 +26,14 @@ class SpeedPickerSheet extends StatefulWidget {
     SettingsCubit? settingsCubit;
     try {
       playerCubit = context.read<PlayerCubit>();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('SpeedPickerSheet.show.readPlayerCubit', e, st);
+    }
     try {
       settingsCubit = context.read<SettingsCubit>();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('SpeedPickerSheet.show.readSettingsCubit', e, st);
+    }
 
     return PulsrSheetHelper.showPulsrSheet<void>(
       context: context,

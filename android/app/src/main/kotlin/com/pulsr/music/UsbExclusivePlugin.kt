@@ -257,7 +257,7 @@ class UsbExclusivePlugin(
     private var claimedInterface: UsbInterface? = null
     private var uacVersion: Int = UsbAudioControlParser.UAC_NONE
     private var streamInterfaceNumber: Int? = null
-    private var parsedResult: UsbAudioControlParser.Result? = null
+    @Volatile private var parsedResult: UsbAudioControlParser.Result? = null
 
     /**
      * Playback rates this DAC has actually advertised, cached so status polling
@@ -266,16 +266,16 @@ class UsbExclusivePlugin(
      */
     private var advertisedRates: List<Int> = emptyList()
 
-    private var hardwareVolume: UsbHardwareVolume? = null
+    @Volatile private var hardwareVolume: UsbHardwareVolume? = null
     @Volatile var usbHardwareVolumeEnabled: Boolean = false
     private var lastVolumeRefreshAtMs = 0L
 
     /** UAC2 GET_MIN/GET_MAX/GET_RES, read once per device. */
-    private var uac2RangeSnapshot: Uac2RangeSnapshot? = null
+    @Volatile private var uac2RangeSnapshot: Uac2RangeSnapshot? = null
     private var uac2MuteCache: Boolean? = null
     private var uac2RangeDeviceId: Int = -1
 
-    private var nativeLoaded = false
+    @Volatile private var nativeLoaded = false
     @Volatile private var streaming = false
     @Volatile private var streamFormat: UsbAudioProtocol.StreamFormat? = null
     @Volatile private var directStatus: DirectStreamStatus? = null

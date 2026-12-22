@@ -13,6 +13,7 @@ import '../../cubit/player_state.dart';
 import 'package:pulsr/core/constants/app_spacing.dart';
 import 'package:pulsr/core/constants/app_radii.dart';
 import 'package:pulsr/core/constants/app_typography.dart';
+import '../../../../core/utils/error_logger.dart';
 
 class LiveProgSheet extends StatefulWidget {
   const LiveProgSheet({super.key});
@@ -113,7 +114,9 @@ spl1 = spl1 + lp1 * amount;''',
           _sliderValues.addAll(saved);
         });
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('_LiveProgSheetState._restoreSliders', e, st);
+    }
   }
 
   Timer? _persistDebounce;
@@ -127,7 +130,9 @@ spl1 = spl1 + lp1 * amount;''',
           PrefsKeys.liveProgSliders,
           encodeLiveProgSliders(_sliderValues),
         );
-      } catch (_) {}
+      } catch (e, st) {
+      ErrorLogger.logSwallowed('_LiveProgSheetState._debouncedPersistSliders', e, st);
+    }
     });
   }
 

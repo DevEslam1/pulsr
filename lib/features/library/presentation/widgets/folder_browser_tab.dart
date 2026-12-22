@@ -82,8 +82,10 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
           if (context.mounted) {
             await cubit.loadFolders();
             if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(context.l10n.scanComplete(count))),
+            PulsrToast.show(
+              context,
+              message: context.l10n.scanComplete(count),
+              isSuccess: true,
             );
           }
         }
@@ -968,8 +970,10 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
       );
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.couldNotLoadFolderSongs)),
+        PulsrToast.show(
+          context,
+          message: context.l10n.couldNotLoadFolderSongs,
+          isError: true,
         );
       }
     }

@@ -113,7 +113,9 @@ class YtmCacheManager {
             if (entity is File) {
               try {
                 total += await entity.length();
-              } catch (_) {}
+              } catch (e, st) {
+      ErrorLogger.logSwallowed('YtmCacheManager.getCacheSizeBytes', e, st);
+    }
             }
           }
           return total;

@@ -101,7 +101,9 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
         markers.add(seg.start.inMilliseconds.toDouble());
         markers.add(seg.end.inMilliseconds.toDouble());
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('_PlayerSeekBarState._checkHapticBoundaries', e, st);
+    }
 
     final minV = math.min(oldVal, newVal);
     final maxV = math.max(oldVal, newVal);

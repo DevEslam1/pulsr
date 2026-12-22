@@ -68,16 +68,19 @@ mixin LibraryFavoritesTab on State<LibraryScreen> {
     List<SongsTableData> songs,
   ) async {
     if (songs.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.noFavToDownload)),
+      PulsrToast.show(
+        context,
+        message: context.l10n.noFavToDownload,
       );
       return;
     }
 
     final downloadCubit = context.read<YtmDownloadCubit?>();
     if (downloadCubit == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.downloadErrorDisabled)),
+      PulsrToast.show(
+        context,
+        message: context.l10n.downloadErrorDisabled,
+        isError: true,
       );
       return;
     }
@@ -93,23 +96,18 @@ mixin LibraryFavoritesTab on State<LibraryScreen> {
     );
 
     if (queuedCount > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content:
-              Text('${context.l10n.queuedForDownload(queuedCount)}$extras'),
-          behavior: SnackBarBehavior.floating,
-        ),
+      PulsrToast.show(
+        context,
+        message: '${context.l10n.queuedForDownload(queuedCount)}$extras',
+        isSuccess: true,
       );
     } else {
       final hasOnlineTracks =
           songs.any((s) => s.remoteId != null && s.remoteId!.isNotEmpty);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
+      PulsrToast.show(
+        context,
+        message:
             '${hasOnlineTracks ? context.l10n.browseAllOnlineLikedDownloaded : context.l10n.browseAllSongsOffline}$extras',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
       );
     }
   }
@@ -387,12 +385,10 @@ mixin LibraryFavoritesTab on State<LibraryScreen> {
                               if (_favTabFilter != 1) {
                                 setState(() => _favTabFilter = 1);
                               }
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content:
-                                      Text(context.l10n.importedOnline(count)),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
+                              PulsrToast.show(
+                                context,
+                                message: context.l10n.importedOnline(count),
+                                isSuccess: true,
                               );
                               // Trigger cloud sync if authenticated
                               try {

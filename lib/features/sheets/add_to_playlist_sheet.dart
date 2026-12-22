@@ -15,6 +15,7 @@ import 'package:pulsr/core/constants/app_spacing.dart';
 import 'package:pulsr/core/constants/app_radii.dart';
 import 'package:pulsr/core/constants/app_typography.dart';
 import 'package:pulsr/core/constants/app_colors.dart';
+import '../../core/widgets/pulsr_toast.dart';
 
 // FIX-M9: Convert to StatefulWidget with in-flight progress indicator during playlist mutations
 class AddToPlaylistSheet extends StatefulWidget {
@@ -74,8 +75,10 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
       final failure = result.fold<AppFailure?>((f) => f, (_) => null);
       if (failure != null) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(failure.message)),
+          PulsrToast.show(
+            context,
+            message: failure.message,
+            isError: true,
           );
         }
         return null;
@@ -106,8 +109,10 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
         final result = await _useCases.createPlaylist(name);
         if (!context.mounted) return;
         final createdId = result.fold((failure) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(failure.message)),
+          PulsrToast.show(
+            context,
+            message: failure.message,
+            isError: true,
           );
           return null;
         }, (id) => id);
@@ -124,21 +129,21 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
           final insertFailure =
               insertResult.fold<String?>((f) => f.message, (_) => null);
           if (insertFailure != null) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(insertFailure)),
+            PulsrToast.show(
+              context,
+              message: insertFailure,
+              isError: true,
             );
             return;
           }
           if (context.mounted) {
             Navigator.pop(context);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  _allSongs.length == 1
-                      ? '${widget.song.title}: ${context.l10n.addedToPlaylist} ($name)'
-                      : '${context.l10n.addedToPlaylist} (${_allSongs.length}): $name',
-                ),
-              ),
+            PulsrToast.show(
+              context,
+              message: _allSongs.length == 1
+                  ? '${widget.song.title}: ${context.l10n.addedToPlaylist} ($name)'
+                  : '${context.l10n.addedToPlaylist} (${_allSongs.length}): $name',
+              isSuccess: true,
             );
           }
         } finally {
@@ -165,19 +170,21 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
       final insertFailure =
           insertResult.fold<String?>((f) => f.message, (_) => null);
       if (insertFailure != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(insertFailure)),
+        PulsrToast.show(
+          context,
+          message: insertFailure,
+          isError: true,
         );
         return;
       }
       if (context.mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_allSongs.length == 1
-                ? '${context.l10n.browseAdded} ${playlist.name}'
-                : '${context.l10n.browseAdded} ${_allSongs.length} ${context.l10n.browseTracksTo} ${playlist.name}'),
-          ),
+        PulsrToast.show(
+          context,
+          message: _allSongs.length == 1
+              ? '${context.l10n.browseAdded} ${playlist.name}'
+              : '${context.l10n.browseAdded} ${_allSongs.length} ${context.l10n.browseTracksTo} ${playlist.name}',
+          isSuccess: true,
         );
       }
     } finally {

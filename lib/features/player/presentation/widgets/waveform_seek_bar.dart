@@ -14,6 +14,7 @@ import 'package:pulsr/core/constants/app_radii.dart';
 import 'package:pulsr/core/constants/app_typography.dart';
 import '../../cubit/player_constants.dart';
 import '../../cubit/player_cubit.dart';
+import '../../../../core/utils/error_logger.dart';
 
 /// Visual rendering style for the waveform seek bar.
 enum WaveformVisualizerStyle {
@@ -90,7 +91,9 @@ class _WaveformSeekBarState extends State<WaveformSeekBar> {
         markers.add(seg.start.inMilliseconds.toDouble());
         markers.add(seg.end.inMilliseconds.toDouble());
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('_WaveformSeekBarState._checkHapticBoundaries', e, st);
+    }
 
     final minV = math.min(oldVal, newVal);
     final maxV = math.max(oldVal, newVal);

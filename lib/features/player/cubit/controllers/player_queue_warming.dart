@@ -21,7 +21,9 @@ extension PlayerQueueWarmingExtension on PlayerQueueController {
   void warmStream(SongsTableData song) {
     try {
       _audioHandler.streamPreResolver.onTrackEnqueuedOrTapped(song);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('PlayerQueueWarmingExtension.warmStream', e, st);
+    }
   }
 
   /// Fire-and-forget pre-resolution of the first [count] streaming-eligible
@@ -48,7 +50,9 @@ extension PlayerQueueWarmingExtension on PlayerQueueController {
         if (_isClosed()) return;
         try {
           _audioHandler.streamPreResolver.onTrackEnqueuedOrTapped(song);
-        } catch (_) {}
+        } catch (e, st) {
+      ErrorLogger.logSwallowed('PlayerQueueWarmingExtension.warmStreams', e, st);
+    }
       }));
     }
   }

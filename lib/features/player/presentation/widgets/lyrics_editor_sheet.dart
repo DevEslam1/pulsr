@@ -121,7 +121,9 @@ class _LyricsEditorSheetState extends State<LyricsEditorSheet> {
             if (getIt.isRegistered<PlayerCubit>()) {
               isPlaying = getIt<PlayerCubit>().state.isPlaying;
             }
-          } catch (_) {}
+          } catch (e, st) {
+      ErrorLogger.logSwallowed('_LyricsEditorSheetState.fallbackTimer', e, st);
+    }
         }
         if (isPlaying) {
           _livePosition.value =
