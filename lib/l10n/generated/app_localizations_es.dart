@@ -8310,7 +8310,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Une pistas consecutivas con precisión de muestra y sin silencio. Ideal para álbumes en directo. Mutuamente excluyente con Crossfade: activar uno fuerza a desactivar el otro.';
 
   @override
-  String get featureInfoCrossfadeTitle => 'Crossfade';
+  String get featureInfoCrossfadeTitle => 'Fundido cruzado';
 
   @override
   String get featureInfoCrossfadeSubtitle =>
@@ -8481,7 +8481,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'EQ / ReplayGain / Efectos / Crossfade';
 
   @override
-  String get conflictWithCrossfade => 'Crossfade (>0 s)';
+  String get conflictWithCrossfade => 'Fundido cruzado (>0 s)';
 
   @override
   String get conflictWithGapless => 'Sin cortes';
@@ -9151,7 +9151,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String partyShareSubject(Object code) {
-    return 'Pulsr Party $code';
+    return 'Fiesta Pulsr $code';
   }
 
   @override

@@ -500,8 +500,10 @@ void main() {
 
       final marked =
           (await repo.cleanupOrphanedSongs({})).fold((_) => -1, (r) => r);
-      // empty scan guard: nothing marked
-      expect(marked, 0);
+      // An empty scan still verifies each file on disk: only the truly
+      // vanished row is marked (existing/content rows survive), so deleting
+      // every music folder no longer leaves stale rows behind forever.
+      expect(marked, 1);
 
       final res = await repo.cleanupOrphanedSongs({1});
       expect(res.isRight(), isTrue);

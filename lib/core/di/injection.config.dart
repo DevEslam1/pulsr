@@ -40,22 +40,22 @@ import 'package:pulsr/core/services/sponsorblock_service.dart' as _i912;
 import 'package:pulsr/core/services/theme_scheduler_service.dart' as _i991;
 import 'package:pulsr/core/services/yt_download_service.dart' as _i742;
 import 'package:pulsr/core/services/ytm_account_service.dart' as _i631;
-import 'package:pulsr/core/services/ytm_browse_disk_cache.dart' as _i1101;
+import 'package:pulsr/core/services/ytm_browse_disk_cache.dart' as _i780;
 import 'package:pulsr/core/services/ytm_browse_service.dart' as _i222;
 import 'package:pulsr/core/services/ytm_cache_manager.dart' as _i498;
 import 'package:pulsr/core/services/ytm_client_version_resolver.dart' as _i169;
-import 'package:pulsr/core/services/ytm_entity_browse_service.dart' as _i1102;
+import 'package:pulsr/core/services/ytm_entity_browse_service.dart' as _i487;
 import 'package:pulsr/core/services/ytm_search_cache.dart' as _i1004;
 import 'package:pulsr/core/services/ytm_search_suggestions_service.dart'
-    as _i1103;
+    as _i868;
 import 'package:pulsr/core/services/ytm_service.dart' as _i391;
 import 'package:pulsr/core/services/ytm_url_cache.dart' as _i492;
-import 'package:pulsr/core/services/ytm_write_sync_service.dart' as _i1104;
+import 'package:pulsr/core/services/ytm_write_sync_service.dart' as _i990;
 import 'package:pulsr/core/telemetry/clock.dart' as _i622;
 import 'package:pulsr/core/telemetry/playback_latency_tracker.dart' as _i626;
 import 'package:pulsr/core/theme/dynamic_theme_cubit.dart' as _i401;
 import 'package:pulsr/data/audio/audio_handler.dart' as _i366;
-import 'package:pulsr/data/audio/headphone_profiles_repository.dart' as _i780;
+import 'package:pulsr/data/audio/headphone_profiles_repository.dart' as _i781;
 import 'package:pulsr/data/audio/per_song_eq_store.dart' as _i1054;
 import 'package:pulsr/data/audio/per_song_volume_store.dart' as _i866;
 import 'package:pulsr/data/audio/song_rating_store.dart' as _i227;
@@ -169,6 +169,8 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i179.PlaylistSuggestionsService>(
         () => _i179.PlaylistSuggestionsService());
     gh.lazySingleton<_i197.SmartAudioService>(() => _i197.SmartAudioService());
+    gh.lazySingleton<_i780.YtmBrowseDiskCache>(
+        () => _i780.YtmBrowseDiskCache());
     gh.lazySingleton<_i498.YtmCacheManager>(() => _i498.YtmCacheManager());
     gh.lazySingleton<_i1004.YtmSearchCache>(() => _i1004.YtmSearchCache());
     gh.lazySingleton<_i391.YtmService>(
@@ -183,8 +185,8 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i626.PlaybackLatencyTracker(),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i780.HeadphoneProfilesRepository>(
-        () => _i780.HeadphoneProfilesRepository());
+    gh.lazySingleton<_i781.HeadphoneProfilesRepository>(
+        () => _i781.HeadphoneProfilesRepository());
     gh.lazySingleton<_i58.ListenTogetherService>(
       () => _i58.ListenTogetherService(),
       dispose: (i) => i.dispose(),
@@ -347,6 +349,16 @@ extension GetItInjectableX on _i174.GetIt {
           gh<_i320.IMusicRepository>(),
           gh<_i682.AppDatabase>(),
         ));
+    gh.lazySingleton<_i487.YtmEntityBrowseService>(
+        () => _i487.YtmEntityBrowseService(
+              gh<_i169.YtmClientVersionResolver>(),
+              httpClient: gh<_i519.Client>(),
+            ));
+    gh.lazySingleton<_i868.YtmSearchSuggestionsService>(
+        () => _i868.YtmSearchSuggestionsService(
+              gh<_i169.YtmClientVersionResolver>(),
+              httpClient: gh<_i519.Client>(),
+            ));
     gh.singletonAsync<_i366.PulsrAudioHandler>(
       () => _i366.PulsrAudioHandler.create(
         gh<_i320.IMusicRepository>(),
@@ -386,24 +398,6 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i631.YtmAccountService(gh<_i169.YtmClientVersionResolver>()),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i1101.YtmBrowseDiskCache>(
-        () => _i1101.YtmBrowseDiskCache());
-    gh.lazySingleton<_i1102.YtmEntityBrowseService>(
-        () => _i1102.YtmEntityBrowseService(
-              gh<_i169.YtmClientVersionResolver>(),
-              httpClient: gh<_i519.Client>(),
-            ));
-    gh.lazySingleton<_i1103.YtmSearchSuggestionsService>(
-        () => _i1103.YtmSearchSuggestionsService(
-              gh<_i169.YtmClientVersionResolver>(),
-              httpClient: gh<_i519.Client>(),
-            ));
-    gh.lazySingleton<_i1104.YtmWriteSyncService>(
-        () => _i1104.YtmWriteSyncService(
-              gh<_i631.YtmAccountService>(),
-              gh<_i169.YtmClientVersionResolver>(),
-              httpClient: gh<_i519.Client>(),
-            ));
     gh.singleton<_i752.DownloadsCubit>(() => _i752.DownloadsCubit(
           gh<_i634.QueueDownloadUseCase>(),
           gh<_i308.PauseDownloadUseCase>(),
@@ -426,6 +420,11 @@ extension GetItInjectableX on _i174.GetIt {
               await getAsync<_i147.PlayerCubit>(),
               downloadsCubit: gh<_i752.DownloadsCubit>(),
             ));
+    gh.lazySingleton<_i990.YtmWriteSyncService>(() => _i990.YtmWriteSyncService(
+          gh<_i631.YtmAccountService>(),
+          gh<_i169.YtmClientVersionResolver>(),
+          httpClient: gh<_i519.Client>(),
+        ));
     gh.singletonAsync<_i134.FileIntentHandler>(
       () async => _i134.FileIntentHandler(
         gh<_i320.IMusicRepository>(),

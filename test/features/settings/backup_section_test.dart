@@ -91,9 +91,11 @@ class _FakePicker extends FilePickerPlatform {
     required String mimeType,
     String? dialogTitle,
     String? initialDirectory,
+    List<String>? allowedExtensions,
     Function(FilePickerStatus)? onFileSaving,
     WindowsOptions windowsOptions = const WindowsOptions(),
     LinuxOptions linuxOptions = const LinuxOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
     WebOptions webOptions = const WebOptions(),
   }) async {
     saveCalls++;

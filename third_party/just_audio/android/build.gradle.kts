@@ -5,7 +5,7 @@ val args = listOf("-Xlint:deprecation", "-Xlint:unchecked")
 buildscript {
     // Uncomment when moving to Kotlin
     // val kotlinVersion = "2.3.20"
-    val agpVersion = "9.0.1"
+    val agpVersion = "9.5.3"
     repositories {
         google()
         mavenCentral()
@@ -41,7 +41,7 @@ tasks.withType<JavaCompile>().configureEach {
 
 android {
     namespace = "com.ryanheise.just_audio"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 28
@@ -73,7 +73,7 @@ android {
 }
 
 dependencies {
-    val exoplayerVersion = "1.9.2"
+    val exoplayerVersion = "1.11.2"
     implementation("androidx.media3:media3-exoplayer:$exoplayerVersion")
     implementation("androidx.media3:media3-exoplayer-dash:$exoplayerVersion")
     implementation("androidx.media3:media3-exoplayer-hls:$exoplayerVersion")

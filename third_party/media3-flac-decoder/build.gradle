@@ -17,7 +17,7 @@ if (gradle.ext.has("androidxMediaSettingsDir")) {
 } else {
     apply plugin: 'com.android.library'
     android {
-        compileSdk 35
+        compileSdk 37
         defaultConfig {
             minSdk 21
             consumerProguardFiles 'proguard-rules.txt'
@@ -48,12 +48,12 @@ dependencies {
         compileOnly 'org.checkerframework:checker-qual:' + checkerframeworkVersion
         compileOnly 'org.jetbrains.kotlin:kotlin-annotations-jvm:' + kotlinAnnotationsVersion
     } else {
-        def media3Version = '1.9.2'
+        def media3Version = '1.11.2'
         implementation "androidx.media3:media3-decoder:$media3Version"
         implementation "androidx.media3:media3-exoplayer:$media3Version"
         implementation "androidx.media3:media3-extractor:$media3Version"
         implementation "androidx.media3:media3-common:$media3Version"
-        implementation "androidx.annotation:annotation:1.8.0"
+        implementation "androidx.annotation:annotation:1.11.0"
         compileOnly "org.checkerframework:checker-qual:3.42.0"
     }
 }

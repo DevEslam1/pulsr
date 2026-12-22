@@ -47,6 +47,19 @@ extension _EqDynamicsSaturationTab on _EqualizerSheetState {
             blockedReason: dspBlocked,
             nativeAvailable: _nativePcmEffectsAvailable,
           ),
+          const SizedBox(height: AppSpacing.xs),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              icon: const Icon(Icons.surround_sound_rounded, size: 18),
+              label: const Text('Open Channel Manager'),
+              onPressed: () => PulsrSheetHelper.showPulsrSheet<void>(
+                context: context,
+                wrapWithContainer: false,
+                builder: (_) => const ChannelManagerSheet(),
+              ),
+            ),
+          ),
           const SizedBox(height: AppSpacing.md),
 
           // Dynamic Bass

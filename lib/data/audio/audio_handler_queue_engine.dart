@@ -156,8 +156,16 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
 
       if (songs.isNotEmpty) {
         if (isStale()) return;
-        _songs = songs;
-        _currentIndex = targetIndex.clamp(0, songs.length - 1);
+        // A restored queue may point at files deleted while the app was
+        // closed: prune them (and mark the rows missing) before anything
+        // builds a source from a dead path.
+        final prunedRestore =
+            await _pruneMissingLocalSongs(songs, targetIndex);
+        if (isStale()) return;
+        if (prunedRestore.songs.isEmpty) return;
+        if (prunedRestore.missing.isNotEmpty) savedPositionMs = 0;
+        _songs = prunedRestore.songs;
+        _currentIndex = prunedRestore.targetIndex;
         final currentSong = _songs[_currentIndex];
         final artUri = await ArtworkUriResolver.resolveArtworkUri(currentSong);
         if (_playGeneration != restoreGen) return;
@@ -863,10 +871,66 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
     return generation != _playGeneration;
   }
 
+  /// Removes local rows whose backing file vanished from the live queue,
+  /// marks them missing in the library, and remaps [_currentIndex] onto the
+  /// nearest survivor. Returns `stale` when a newer load took over the queue
+  /// while the disk checks were in flight, in which case nothing is applied.
+  Future<({bool hasSongs, bool changed, bool stale})>
+      _pruneCurrentQueueMissingLocalSongs({int? generation}) async {
+    final gen = generation ?? _playGeneration;
+    final original = _songs;
+    if (original.isEmpty) return (hasSongs: false, changed: false, stale: false);
+    final pruned = await _pruneMissingLocalSongs(original, _currentIndex);
+    if (gen != _playGeneration || !identical(_songs, original)) {
+      return (hasSongs: _songs.isNotEmpty, changed: false, stale: true);
+    }
+    if (pruned.missing.isEmpty) {
+      return (hasSongs: true, changed: false, stale: false);
+    }
+    _songs = pruned.songs;
+    _shuffleHistory.clear();
+    _queueDirty = true;
+    _gaplessLoaded = false;
+    _gaplessTargetIndex = null;
+    if (!_errorSubject.isClosed) {
+      _errorSubject.add(
+        pruned.missing.length == 1
+            ? 'File not found for "${pruned.missing.first.title}". Skipping.'
+            : '${pruned.missing.length} files were not found and have been '
+                'removed from the queue.',
+      );
+    }
+    if (_songs.isEmpty) {
+      _currentIndex = 0;
+      _savedQueueIndex = 0;
+      _pendingLazyPosition = null;
+      queue.add([]);
+      mediaItem.add(null);
+      return (hasSongs: false, changed: true, stale: false);
+    }
+    _currentIndex = pruned.targetIndex;
+    _savedQueueIndex = _currentIndex;
+    _publishQueueWithArtwork();
+    return (hasSongs: true, changed: true, stale: false);
+  }
+
   Future<void> _loadSongPaused(int index, {Duration? initialPosition}) async {
     if (index < 0 || index >= _songs.length) return;
     _pendingPlaybackStart = false;
     final generation = ++_playGeneration;
+    // A paused load must never hand a vanished file to the player: prune the
+    // queue first and load the nearest survivor (paused) instead.
+    final prunedQueue =
+        await _pruneCurrentQueueMissingLocalSongs(generation: generation);
+    if (prunedQueue.stale || generation != _playGeneration) return;
+    if (!prunedQueue.hasSongs) {
+      await stop();
+      return;
+    }
+    if (prunedQueue.changed) {
+      await _loadSongPaused(_currentIndex, initialPosition: Duration.zero);
+      return;
+    }
     final song = _songs[index];
     _currentIndex = index;
     _pendingLazyPosition = null;
@@ -909,7 +973,29 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
       _broadcastState(_activePlayer.playbackEvent);
       return;
     }
-    final source = await _resolveAudioSource(song, item);
+    late final AudioSource source;
+    try {
+      source = await _resolveAudioSource(song, item);
+    } on MissingLocalMediaException catch (e, st) {
+      if (await _isGenerationCancelled(generation)) return;
+      ErrorLogger.log(
+        'Local file missing while loading paused track "${e.title}"',
+        error: e,
+        stackTrace: st,
+        category: 'AudioHandler',
+      );
+      // The file vanished between the prune above and resolution: prune
+      // again and load the nearest survivor paused.
+      final racedQueue =
+          await _pruneCurrentQueueMissingLocalSongs(generation: generation);
+      if (racedQueue.stale || generation != _playGeneration) return;
+      if (!racedQueue.hasSongs) {
+        await stop();
+        return;
+      }
+      await _loadSongPaused(_currentIndex, initialPosition: Duration.zero);
+      return;
+    }
     if (await _isGenerationCancelled(generation)) return;
     await _activePlayer.setAudioSource(source,
         initialPosition: initialPosition ?? Duration.zero, preload: false);
@@ -948,6 +1034,28 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
     if (volumeSync != null) await volumeSync;
     if (loadGen != _loadQueueGeneration) return;
     if (songs.isNotEmpty && autoPlay && !_pendingPlaybackStart) return;
+    // Drop local rows whose files were deleted since the last scan before any
+    // engine touches them. Handing a dead path to ExoPlayer used to park the
+    // player in a permanent loading state; pruning here marks the rows
+    // missing once (one transaction) and remaps the start index instead.
+    if (songs.isNotEmpty) {
+      final pruned = await _pruneMissingLocalSongs(songs, initialIndex);
+      if (loadGen != _loadQueueGeneration) return;
+      if (pruned.missing.isNotEmpty) {
+        if (!_errorSubject.isClosed) {
+          _errorSubject.add(
+            pruned.missing.length == 1
+                ? 'File not found for "${pruned.missing.first.title}". '
+                    'Skipping.'
+                : '${pruned.missing.length} files were not found and have '
+                    'been removed from the queue.',
+          );
+        }
+        songs = pruned.songs;
+        initialIndex = pruned.targetIndex;
+        if (songs.isEmpty) _pendingPlaybackStart = false;
+      }
+    }
     if (songs.isEmpty) {
       _songs = [];
       _currentIndex = 0;
@@ -1218,9 +1326,25 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
       {Duration? initialPosition, bool preload = true}) async {
     if (_songs.isEmpty) return;
     _pendingPlaybackStart = preload;
-    final songsSnapshot = List<SongsTableData>.from(_songs);
     final generation = ++_playGeneration;
     _gaplessLoadGeneration++;
+    // Never build a concat containing a vanished file: the native advance
+    // into it errors with no index change and freezes the UI. Prune first;
+    // the snapshot below is taken from the surviving queue.
+    final prunedQueue =
+        await _pruneCurrentQueueMissingLocalSongs(generation: generation);
+    if (prunedQueue.stale || generation != _playGeneration) return;
+    if (!prunedQueue.hasSongs) {
+      _pendingPlaybackStart = false;
+      _gaplessTargetIndex = null;
+      _gaplessLoaded = false;
+      try {
+        await _activePlayer.stop();
+      } catch (_) {}
+      _broadcastState(_activePlayer.playbackEvent);
+      return;
+    }
+    final songsSnapshot = List<SongsTableData>.from(_songs);
     // Quiesce native index events for the whole load: stop()/setAudioSources
     // emit transient indices (playlist attach resets to 0 before the initial
     // seek lands). With the stale _gaplessLoaded=true those transients used
@@ -1285,6 +1409,10 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
           try {
             return await _resolveAudioSource(queuedSong, tag);
           } catch (e, st) {
+            // A vanished local file must never degrade to a plain source: the
+            // dead path would only error later at the native advance. Surface
+            // it to the load-level handler, which skips the track.
+            if (e is MissingLocalMediaException) rethrow;
             // Online rows keep the original behaviour when preloading (the error
             // classifier handles them). On cold-start session restore (!preload),
             // degrade to a plain source so an offline device or expired stream URL
@@ -1373,6 +1501,16 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
           mediaItem.add(PulsrAudioHandler._songToMediaItem(song, artUri));
         }
       }).catchError((_) {});
+    } on MissingLocalMediaException catch (e, st) {
+      if (generation != _playGeneration) return;
+      _gaplessTargetIndex = null;
+      ErrorLogger.log(
+        'Local file missing while loading gapless queue for "${e.title}"',
+        error: e,
+        stackTrace: st,
+        category: 'AudioHandler',
+      );
+      await _failCurrentPlayback(fatal: false, reasonMessage: e.userMessage);
     } on YtmException catch (e, st) {
       if (generation != _playGeneration) return;
       // This load failed before setting _gaplessLoaded; clear the target so the
@@ -1696,6 +1834,15 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
       // _smartPrefetch above, triple-buffer here). minimal=1 holds only N+1,
       // standard=2 adds N+2, generous=3 keeps full lookahead.
       _scheduleLookaheadPreload(index);
+    } on MissingLocalMediaException catch (e, st) {
+      if (generation != _playGeneration) return;
+      ErrorLogger.log(
+        'Local file missing for "${song.title}"; skipping',
+        error: e,
+        stackTrace: st,
+        category: 'AudioHandler',
+      );
+      await _failCurrentPlayback(fatal: false, reasonMessage: e.userMessage);
     } on YtmException catch (e, st) {
       if (generation != _playGeneration) return;
       final info = YtmErrorClassifier.classify(e);
@@ -1749,7 +1896,17 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
   /// otherwise skip forward until [_consecutiveFailures] trips the circuit.
   /// Stops the loop if playback is already paused (user hit pause) or after
   /// 3 consecutive failures — prevents infinite skip loop on bot-blocked IP.
-  Future<void> _failCurrentPlayback({required bool fatal}) async {
+  Future<void> _failCurrentPlayback({
+    required bool fatal,
+    String? reasonMessage,
+  }) async {
+    // A caller-supplied reason (e.g. a vanished local file) is the single
+    // user-facing message for this failure; the generic cascade/skip notices
+    // below are suppressed so the UI does not show two toasts for one track.
+    if (reasonMessage != null && !_errorSubject.isClosed) {
+      _errorSubject.add(reasonMessage);
+    }
+
     Future<void> halt() async {
       _consecutiveFailures = 0;
       // Clear the autoplay intent too, or a later engine switch would think
@@ -1781,7 +1938,8 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
     if (_consecutiveFailures >= 3 ||
         _consecutiveFailures >= _songs.length ||
         !hasNextTarget) {
-      if (!_errorSubject.isClosed &&
+      if (reasonMessage == null &&
+          !_errorSubject.isClosed &&
           (_consecutiveFailures >= 3 ||
               (_songs.length > 1 && _consecutiveFailures >= _songs.length))) {
         _errorSubject.add(
@@ -1791,7 +1949,7 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
       }
       await halt();
     } else {
-      if (!_errorSubject.isClosed && currentSong != null) {
+      if (reasonMessage == null && !_errorSubject.isClosed && currentSong != null) {
         _errorSubject.add(
           '${PulsrAudioHandler.autoSkippedNoticePrefix}'
           'Skipped ${currentSong!.title} (unplayable)',
@@ -1799,6 +1957,100 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
       }
       await skipToNext();
     }
+  }
+
+  /// Recovers from a runtime [PlayerException] reported on the active
+  /// player's `errorStream` *after* a source was loaded (a file deleted
+  /// mid-playback, or a gapless auto-advance into a missing child). Without
+  /// this listener the player went idle with no error, no skip and a
+  /// permanently "playing" UI.
+  ///
+  /// Load-time failures never reach here: `setAudioSource` also throws them
+  /// to [playSongAt]/[_loadGaplessQueue], which own recovery. The pending
+  /// start / gapless target guards below keep the duplicate stream event
+  /// from double-skipping the queue.
+  Future<void> _handlePlaybackRuntimeError(PlayerException error) async {
+    if (_disposed) return;
+    if (_pendingPlaybackStart || _gaplessTargetIndex != null) return;
+    if (_songs.isEmpty) return;
+
+    // The native error index is a playlist position. It only maps onto
+    // [_songs] in gapless mode (a single-source player always reports 0);
+    // under shuffle it is a play-order position, so translate it back
+    // through the player's shuffle order.
+    int? failingIndex;
+    if (_gaplessMode && _gaplessLoaded) {
+      final nativeIndex = error.index ?? _activePlayer.currentIndex;
+      if (nativeIndex != null &&
+          nativeIndex >= 0 &&
+          nativeIndex < _songs.length) {
+        failingIndex = nativeIndex;
+        if (_activePlayer.shuffleModeEnabled) {
+          final order = _activePlayer.shuffleIndices;
+          if (nativeIndex < order.length &&
+              order[nativeIndex] >= 0 &&
+              order[nativeIndex] < _songs.length) {
+            failingIndex = order[nativeIndex];
+          }
+        }
+      }
+    }
+    failingIndex ??= (_currentIndex >= 0 && _currentIndex < _songs.length)
+        ? _currentIndex
+        : null;
+    if (failingIndex == null) return;
+    final song = _songs[failingIndex];
+    final wasPlaying = _activePlayer.playing ||
+        _activePlayer.processingState == ProcessingState.completed;
+
+    // A downloaded YouTube file that vanished is streamable: reloading the
+    // queue makes the resolver fall through to streaming for that row.
+    final downloadedMissing = song.source == SongSource.youtube &&
+        song.isDownloaded == true &&
+        _isPhysicalAudioPath(song.path) &&
+        !await _fileExistsAsync(song.path);
+    if (downloadedMissing) {
+      ErrorLogger.log(
+        'Downloaded file vanished during playback: ${song.path}',
+        error: error,
+        category: 'AudioHandler',
+      );
+      await loadQueue(
+        List<SongsTableData>.from(_songs),
+        initialIndex: failingIndex,
+        autoPlay: wasPlaying,
+      );
+      return;
+    }
+
+    // A vanished local file: reload through loadQueue, whose prune marks
+    // every missing row and lands on the nearest survivor.
+    if (await _isLocalSourceMissing(song)) {
+      ErrorLogger.log(
+        'Local file vanished during playback: ${song.path}',
+        error: error,
+        category: 'AudioHandler',
+      );
+      await loadQueue(
+        List<SongsTableData>.from(_songs),
+        initialIndex: failingIndex,
+        autoPlay: wasPlaying,
+      );
+      return;
+    }
+
+    // Online rows are owned by the resolving-source error handler, which
+    // retries transient failures instead of skipping outright.
+    if (song.source == SongSource.youtube) return;
+    if (_activePlayer.processingState != ProcessingState.idle) return;
+    final info = YtmErrorClassifier.classify(error);
+    ErrorLogger.log(
+      'Playback error on "${song.title}": ${error.message ?? error}',
+      error: error,
+      category: 'AudioHandler',
+    );
+    _currentIndex = failingIndex;
+    await _failCurrentPlayback(fatal: false, reasonMessage: info.message);
   }
 
   // Abstract contract supplied by the composing PulsrAudioHandler (same

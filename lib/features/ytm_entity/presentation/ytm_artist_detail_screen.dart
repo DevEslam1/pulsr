@@ -1,5 +1,5 @@
 // lib/features/ytm_entity/presentation/ytm_artist_detail_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:on_audio_query/on_audio_query.dart';
 
@@ -171,7 +171,7 @@ class _YtmArtistDetailScreenState extends State<YtmArtistDetailScreen> {
             ),
           ),
           if (_isLoading)
-            const SliverFillRemaining(
+            const SliverToBoxAdapter(
               child: SkeletonList(padding: EdgeInsets.all(AppSpacing.md)),
             )
           else if (_error != null)

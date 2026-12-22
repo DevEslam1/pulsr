@@ -407,6 +407,26 @@ extension _PulsrAudioInitExt on PulsrAudioHandler {
         ),
       );
 
+      // Runtime playback errors (file deleted mid-playback, gapless advance
+      // into a missing child): without this listener the player went idle
+      // with no skip and no message, freezing the UI in a "playing" state.
+      _subscriptions.add(
+        player.errorStream.listen(
+          (error) {
+            if (_disposed || _nativeDsdActive || !isTargetActive()) return;
+            unawaited(_handlePlaybackRuntimeError(error)
+                .catchError((Object e, StackTrace st) {
+              ErrorLogger.log('Failed to handle playback runtime error',
+                  error: e, stackTrace: st, category: 'AudioHandler');
+            }));
+          },
+          onError: (e, st) {
+            ErrorLogger.log('Player errorStream error',
+                error: e, stackTrace: st, category: 'AudioHandler');
+          },
+        ),
+      );
+
       _subscriptions.add(
         player.durationStream.listen(
           (dur) {

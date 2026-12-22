@@ -39,6 +39,7 @@ import 'viper_ddc_sheet.dart';
 import 'arbitrary_eq_sheet.dart';
 import 'live_prog_sheet.dart';
 import 'audio_quality_sheet.dart';
+import 'channel_manager_sheet.dart';
 import 'multichannel_bass_card.dart';
 import 'hrtf_binaural_card.dart';
 import '../../../../core/di/injection.dart';

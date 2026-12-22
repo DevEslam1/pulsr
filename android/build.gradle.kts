@@ -4,9 +4,9 @@ import org.gradle.api.tasks.compile.JavaCompile
  * Pulsr Music - Root Build Configuration
  *
  * Requirements:
- * - Android Gradle Plugin (AGP): 9.3.1+
- * - Gradle: 9.5.0+
- * - Kotlin: 2.0+ (JVM Target 17)
+ * - Android Gradle Plugin (AGP): 9.5.3+
+ * - Gradle: 9.9.4+
+ * - Kotlin: 2.5.0+ (JVM Target 17)
  * - Java / JDK: 17
  */
 

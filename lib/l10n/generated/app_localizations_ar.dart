@@ -8195,7 +8195,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'يربط المقاطع المتتالية بدقة العينة دون صمت. مثالي للألبومات الحية. متبادل الاستبعاد مع Crossfade — تفعيل أحدهما يفرض إيقاف الآخر.';
 
   @override
-  String get featureInfoCrossfadeTitle => 'Crossfade';
+  String get featureInfoCrossfadeTitle => 'التداخل الصوتي (Crossfade)';
 
   @override
   String get featureInfoCrossfadeSubtitle => 'تلاشٍ متداخل بمشغلين من 0–12 s';
@@ -8362,7 +8362,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'EQ / ReplayGain / التأثيرات / Crossfade';
 
   @override
-  String get conflictWithCrossfade => 'Crossfade (>0 s)';
+  String get conflictWithCrossfade => 'التداخل الصوتي (>0 ث)';
 
   @override
   String get conflictWithGapless => 'دون فواصل';
@@ -9023,7 +9023,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String partyShareSubject(Object code) {
-    return 'Pulsr Party $code';
+    return 'جلسة استماع Pulsr $code';
   }
 
   @override
@@ -9657,7 +9657,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get autoEqLabel => 'AutoEq';
 
   @override
-  String get outputBluetooth => 'Bluetooth';
+  String get outputBluetooth => 'بلوتوث';
 
   @override
   String get outputUsbDac => 'محول USB DAC';

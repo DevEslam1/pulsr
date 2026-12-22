@@ -4,6 +4,23 @@ part of 'audio_handler.dart';
 const double _kNormalizationBoost = 0.35;
 bool _isNear(double a, double b) => (a - b).abs() < 0.001;
 
+/// Thrown when a local media row points at a file that no longer exists.
+///
+/// Distinct from YouTube/network failures so the playback path can mark the
+/// row missing and skip the track instead of treating it as a fatal stream
+/// error (which previously parked the player and hung the UI).
+class MissingLocalMediaException implements Exception {
+  final String title;
+  final String path;
+
+  const MissingLocalMediaException(this.title, this.path);
+
+  String get userMessage => 'File not found for "$title". Skipping.';
+
+  @override
+  String toString() => 'MissingLocalMediaException($path)';
+}
+
 /// True when Bit-Perfect output and its native DSP bypass are both persisted.
 /// Silence skipping edits the sample stream, so it must stay off on this path
 /// even across restarts (where the settings UI guard is bypassed).
@@ -56,6 +73,121 @@ mixin PulsrAudioStreaming on BaseAudioHandler {
     } catch (_) {
       return false;
     }
+  }
+
+  /// Whether [path] is a physical filesystem path we can stat (as opposed to
+  /// a remote URL, content:// URI or ytmusic pseudo-path).
+  bool _isPhysicalAudioPath(String path) {
+    if (path.isEmpty) return false;
+    if (path.startsWith('content:') || path.startsWith('ytmusic://')) {
+      return false;
+    }
+    final lower = path.toLowerCase();
+    if (lower.startsWith('http://') || lower.startsWith('https://')) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Non-blocking existence check; unreadable/missing both report false.
+  Future<bool> _fileExistsAsync(String path) async {
+    try {
+      // Physical paths never carry a query/fragment, but strip them anyway so
+      // a `?` in a stored path cannot produce a false "missing" verdict.
+      final cleanPath = path.split('?').first.split('#').first;
+      return await File(cleanPath).exists();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// True when [song] is expected to play from a local file that vanished.
+  ///
+  /// `content://` rows are trusted (MediaStore owns resolution) and online
+  /// YouTube rows are never local misses unless their downloaded file is gone,
+  /// in which case they fall back to streaming instead of failing.
+  Future<bool> _isLocalSourceMissing(SongsTableData song) async {
+    if (song.uri?.startsWith('content:') == true) return false;
+    final path = song.path;
+    if (song.source == SongSource.youtube) {
+      if (song.isDownloaded != true) return false;
+      if (!_isPhysicalAudioPath(path)) return false;
+      // A downloaded row whose file vanished is streamable; callers that
+      // require a local file (gapless concat) should check separately.
+      return false;
+    }
+    if (!_isPhysicalAudioPath(path)) return false;
+    return !await _fileExistsAsync(path);
+  }
+
+  /// Best-effort soft-delete of local rows whose backing files are gone.
+  Future<void> _markSongsMissingLocally(Iterable<SongsTableData> songs) async {
+    final ids = <int>[
+      for (final s in songs)
+        if (s.id > 0 && s.source != SongSource.youtube) s.id,
+    ];
+    if (ids.isEmpty) return;
+    try {
+      await _repository.markSongsMissing(ids);
+    } catch (e, st) {
+      ErrorLogger.log('Failed to mark missing songs ${ids.length}',
+          error: e, stackTrace: st, category: 'AudioHandler');
+    }
+  }
+
+  /// Splits [songs] into playable rows and local rows whose file is gone.
+  ///
+  /// Returns the surviving list plus a remapped preferred index (nearest
+  /// surviving entry at/after [preferredIndex], otherwise the last survivor).
+  Future<
+      ({
+        List<SongsTableData> songs,
+        int targetIndex,
+        List<SongsTableData> missing,
+      })> _pruneMissingLocalSongs(
+    List<SongsTableData> songs,
+    int preferredIndex,
+  ) async {
+    final keep = <SongsTableData>[];
+    final missing = <SongsTableData>[];
+    final oldToNew = <int, int>{};
+    // 64-wide like the orphan sweep in MusicRepository: stat calls are cheap
+    // and off-thread, and a 16-wide sweep over a 10k queue would stall the
+    // first tap for seconds.
+    const chunkSize = 64;
+    for (var i = 0; i < songs.length; i += chunkSize) {
+      final end = i + chunkSize < songs.length ? i + chunkSize : songs.length;
+      final chunk = songs.sublist(i, end);
+      final checks = await Future.wait(
+        chunk.map((s) => _isLocalSourceMissing(s)),
+      );
+      for (var j = 0; j < chunk.length; j++) {
+        final song = chunk[j];
+        if (checks[j]) {
+          missing.add(song);
+        } else {
+          oldToNew[i + j] = keep.length;
+          keep.add(song);
+        }
+      }
+    }
+    if (missing.isNotEmpty) {
+      await _markSongsMissingLocally(missing);
+    }
+    if (keep.isEmpty) {
+      return (songs: keep, targetIndex: 0, missing: missing);
+    }
+    final pref = preferredIndex.clamp(0, songs.isEmpty ? 0 : songs.length - 1);
+    int? mapped;
+    for (var i = pref; i < songs.length; i++) {
+      final candidate = oldToNew[i];
+      if (candidate != null) {
+        mapped = candidate;
+        break;
+      }
+    }
+    mapped ??= keep.length - 1;
+    return (songs: keep, targetIndex: mapped, missing: missing);
   }
 
   UriAudioSource _createAudioSource(SongsTableData song, MediaItem tag) {
@@ -220,6 +352,10 @@ mixin PulsrAudioStreaming on BaseAudioHandler {
       return _createAudioSource(song, tag);
     }
     if (song.source != SongSource.youtube) {
+      if (await _isLocalSourceMissing(song)) {
+        await _markSongsMissingLocally([song]);
+        throw MissingLocalMediaException(song.title, song.path);
+      }
       final cleanPath = song.path.split('?').first;
       final dot = cleanPath.lastIndexOf('.');
       final ext = dot >= 0 ? cleanPath.substring(dot + 1).toLowerCase() : '';
@@ -318,13 +454,20 @@ mixin PulsrAudioStreaming on BaseAudioHandler {
       return _createAudioSource(song, tag);
     }
 
-    // Direct fast path for downloaded songs with physical file on disk or content URI
+    // Direct fast path for downloaded songs with a physical file on disk or content URI.
+    // A deleted download must fall through to streaming instead of handing
+    // ExoPlayer a path that no longer exists (which left playback stuck).
+    final hasContentUri = song.path.startsWith('content:') ||
+        (song.uri != null && song.uri!.startsWith('content:'));
+    final physicalPathOk = hasContentUri ||
+        !_isPhysicalAudioPath(song.path) ||
+        await _fileExistsAsync(song.path);
     if (!song.path.startsWith('ytmusic://') &&
         song.path.isNotEmpty &&
+        physicalPathOk &&
         (song.isDownloaded == true ||
-            song.path.startsWith('content:') ||
-            (song.uri != null && song.uri!.startsWith('content:')) ||
-            _safeFileExists(song.path))) {
+            hasContentUri ||
+            await _fileExistsAsync(song.path))) {
       return _createAudioSource(song, tag);
     }
 

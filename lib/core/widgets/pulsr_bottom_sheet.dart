@@ -1,9 +1,7 @@
 // lib/core/widgets/pulsr_bottom_sheet.dart
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:pulsr/core/constants/app_blur.dart';
 import 'package:pulsr/core/constants/app_colors.dart';
 import 'package:pulsr/core/constants/app_strokes.dart';
 import 'package:pulsr/core/constants/app_spacing.dart';
@@ -82,13 +80,14 @@ class PulsrSheetHelper {
         barrierColor: effectiveBarrier,
         builder: (ctx) {
           final built = builder(ctx);
-          final media = MediaQuery.of(ctx);
-          final keyboardInset = media.viewInsets.bottom;
+          final keyboardInset = MediaQuery.viewInsetsOf(ctx).bottom;
+          final mediaSize = MediaQuery.sizeOf(ctx);
+          final mediaPadding = MediaQuery.paddingOf(ctx);
           final availableHeight = math.max(
             AppSpacing.s56,
-            media.size.height -
+            mediaSize.height -
                 keyboardInset -
-                media.padding.vertical -
+                mediaPadding.vertical -
                 AppSpacing.xs,
           );
           final effectiveMaxHeight = math.min(
@@ -213,7 +212,7 @@ class PulsrSheetHelper {
   }
 }
 
-/// A responsive, frosted-glass container wrapper for all bottom sheets.
+/// A responsive, translucent surface container wrapper for all bottom sheets.
 /// Automatically clamps width on tablet and desktop, adds top squircle corners,
 /// top drag handle pill, and edge-to-edge safe area padding.
 typedef PulsrBottomSheet = PulsrBottomSheetContainer;
@@ -363,16 +362,19 @@ class PulsrBottomSheetContainer extends StatelessWidget {
     }
 
     final isHighContrast =
-        (MediaQuery.maybeOf(context)?.highContrast ?? false) ||
+        (MediaQuery.maybeHighContrastOf(context) ?? false) ||
             p.isHighContrast;
 
-    // Real material: enough translucency for the backdrop to read through,
-    // but never below the legibility floor. High Contrast and GPU Saver stay
-    // solid so text contrast is never compromised.
+    // Lightweight translucent surface instead of a full-sheet BackdropFilter.
+    // A real-time blur across a sheet re-rasterizes whenever the sheet slides,
+    // drags, or scrolls (and whenever animated content sits behind it), which
+    // was the single largest source of dropped frames in modal sheets. A
+    // near-opaque layered gradient keeps the same depth as a single cheap draw
+    // pass and matches PulsrAdaptiveSheet.
     final rawSurface = p.isDark ? p.surfaceContainer : p.surfaceElevated;
-    final baseSurfaceColor = (!AppBlur.canBlur(context) || isHighContrast)
+    final baseSurfaceColor = isHighContrast
         ? rawSurface
-        : rawSurface.withValues(alpha: p.isDark ? 0.88 : 0.94);
+        : rawSurface.withValues(alpha: p.isDark ? 0.97 : 0.98);
 
     final topBlendColor = isHighContrast
         ? baseSurfaceColor
@@ -397,31 +399,25 @@ class PulsrBottomSheetContainer extends StatelessWidget {
       child: RepaintBoundary(
         child: ClipRRect(
           borderRadius: effectiveBorderRadius,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: AppBlur.chip,
-              sigmaY: AppBlur.chip,
-            ),
-            enabled: !isHighContrast && AppBlur.canBlur(context),
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [topBlendColor, baseSurfaceColor],
-                  stops: const [0.0, 0.35],
-                ),
-                borderRadius: effectiveBorderRadius,
-                border: Border.all(
-                  color: isHighContrast
-                      ? p.borderStrong
-                      : (p.isDark
-                          ? AppColors.specularAt(p.isAmoled ? 0.16 : 0.11)
-                          : p.hairline),
-                  width: isHighContrast ? 1.5 : AppStrokes.hairline,
-                ),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [topBlendColor, baseSurfaceColor],
+                stops: const [0.0, 0.35],
               ),
-              child: PulsrSheetScope(
+              borderRadius: effectiveBorderRadius,
+              border: Border.all(
+                color: isHighContrast
+                    ? p.borderStrong
+                    : (p.isDark
+                        ? AppColors.specularAt(p.isAmoled ? 0.16 : 0.11)
+                        : p.hairline),
+                width: isHighContrast ? 1.5 : AppStrokes.hairline,
+              ),
+            ),
+            child: PulsrSheetScope(
                 isDialog: isDialog,
                 child: Stack(
                   children: [
@@ -516,8 +512,7 @@ class PulsrBottomSheetContainer extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
 
     if (isDialog) {
       return sheetSurface;
@@ -526,11 +521,12 @@ class PulsrBottomSheetContainer extends StatelessWidget {
     // Lift the sheet above the software keyboard and cap its height to the
     // space that actually remains, so text-field sheets never hide their
     // inputs or overflow behind the IME.
-    final media = MediaQuery.of(context);
-    final keyboardInset = media.viewInsets.bottom;
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final mediaSize = MediaQuery.sizeOf(context);
+    final topPadding = MediaQuery.viewPaddingOf(context).top;
     final availableHeight = math.max(
       AppSpacing.s56,
-      media.size.height - keyboardInset - media.padding.top - AppSpacing.xs,
+      mediaSize.height - keyboardInset - topPadding - AppSpacing.xs,
     );
     final sheetMaxH =
         math.min(Adaptive.sheetMaxHeight(context), availableHeight);

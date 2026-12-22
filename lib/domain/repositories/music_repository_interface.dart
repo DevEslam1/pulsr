@@ -242,6 +242,13 @@ abstract class IMusicRepository {
     List<String> excludedFolderPrefixes = const [],
   });
 
+  /// Marks the given local song rows as missing (`isMissing = true`).
+  ///
+  /// Used when playback discovers that a file vanished from disk between
+  /// scans; the rows (favourites, play counts, ratings) are preserved and a
+  /// later scan that sees the file again clears the flag.
+  Future<Result<void>> markSongsMissing(List<int> ids);
+
   /// Expands single-file CUE sheets into virtual song rows that share the
   /// backing audio file's `path`. Real file rows covered by a cue keep their
   /// row but are tagged with `cueFile` and hidden from the standard library

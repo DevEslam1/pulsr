@@ -313,9 +313,9 @@ class YtmWriteSyncService {
 
       if (response.statusCode == 401) {
         if (!isRetry && _account.isOAuthSession) {
-          final refreshed = await YtmOAuthService.shared.ensureFresh(force: true);
+          final refreshed = await YtmOAuthService.shared.refresh();
           if (refreshed) {
-            return _postAuthorized(endpoint, body, isRetry: true);
+            return await _postAuthorized(endpoint, body, isRetry: true);
           }
         }
         throw const YtmException(

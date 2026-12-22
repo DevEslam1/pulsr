@@ -242,145 +242,168 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
                 minHeight: 140,
                 maxHeight: screenHeight * 0.65,
               ),
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.s20,
-                    AppSpacing.sm, AppSpacing.s20, AppSpacing.lg),
-                child: StreamBuilder(
-                  stream: _playlistsStream ??= _useCases.watchPlaylists(),
-                  builder: (context, snapshot) {
-                    Widget buildError() => Padding(
-                          padding: const EdgeInsets.symmetric(
-                              vertical: AppSpacing.xl),
-                          child: Center(
-                            child: Column(
-                              children: [
-                                Icon(Icons.error_outline_rounded,
-                                    size: 48, color: p.error),
-                                const SizedBox(height: AppSpacing.sm),
-                                Text(
-                                  context.l10n.somethingWentWrong,
-                                  style: TextStyle(
-                                      color: p.textSecondary,
-                                      fontWeight: FontWeight.w600),
-                                ),
-                                const SizedBox(height: AppSpacing.md),
-                                TextButton.icon(
-                                  onPressed: () => setState(() {}),
-                                  icon: const Icon(Icons.refresh_rounded,
-                                      size: 18),
-                                  label: Text(context.l10n.retry),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-
-                    Widget buildEmpty() => Padding(
-                          padding: const EdgeInsets.symmetric(
-                              vertical: AppSpacing.xl),
-                          child: Center(
-                            child: Column(
-                              children: [
-                                Container(
-                                  width: 64,
-                                  height: 64,
-                                  decoration: BoxDecoration(
-                                    color: p.surfaceContainer,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: p.hairline),
-                                  ),
-                                  child: Icon(Icons.queue_music_rounded,
-                                      size: 30, color: p.accent),
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                Text(
-                                  context.l10n.emptyPlaylists,
-                                  style: TextStyle(
-                                      color: p.textSecondary,
-                                      fontWeight: FontWeight.w600),
-                                ),
-                                const SizedBox(height: AppSpacing.md),
-                                FilledButton.icon(
-                                  onPressed: () =>
-                                      _showNewPlaylistDialog(context),
-                                  icon: const Icon(Icons.add_rounded, size: 18),
-                                  label: Text(context.l10n.createPlaylist),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-
-                    return AsyncStateBuilder(
-                      snapshot: snapshot,
-                      // Avoid flashing the empty state during the initial
-                      // subscription.
-                      loadingWidget: const Padding(
-                        padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+              child: StreamBuilder(
+                stream: _playlistsStream ??= _useCases.watchPlaylists(),
+                builder: (context, snapshot) {
+                  Widget buildError() => Padding(
+                        padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.xl),
                         child: Center(
-                          child: SizedBox(
-                            width: AppSpacing.lg,
-                            height: 24,
-                            child: CircularProgressIndicator(strokeWidth: 2.4),
+                          child: Column(
+                            children: [
+                              Icon(Icons.error_outline_rounded,
+                                  size: 48, color: p.error),
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                context.l10n.somethingWentWrong,
+                                style: TextStyle(
+                                    color: p.textSecondary,
+                                    fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              TextButton.icon(
+                                onPressed: () => setState(() {}),
+                                icon: const Icon(Icons.refresh_rounded,
+                                    size: 18),
+                                label: Text(context.l10n.retry),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                      onError: (_) => buildError(),
-                      emptyWidget: buildEmpty(),
-                      isEmpty: (result) => result.fold(
-                        (_) => false,
-                        (playlists) =>
-                            playlists.where((p) => !p.isSmart).isEmpty,
-                      ),
-                      onData: (result) => result.fold(
-                        (_) => buildError(),
-                        (rawPlaylists) {
-                          final playlists =
-                              rawPlaylists.where((p) => !p.isSmart).toList();
-                          return LayoutBuilder(
-                            builder: (context, constraints) {
-                              final useTwoColumns =
-                                  constraints.maxWidth >= 460 &&
-                                      playlists.length >= 4;
-                              if (useTwoColumns) {
-                                return GridView.builder(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  gridDelegate:
-                                      const SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: 2,
-                                    mainAxisExtent: 60,
-                                    crossAxisSpacing: AppSpacing.xs,
-                                    mainAxisSpacing: AppSpacing.xs,
-                                  ),
-                                  itemCount: playlists.length,
-                                  itemBuilder: (context, index) =>
-                                      _buildPlaylistCard(
-                                          context, p, playlists[index]),
-                                );
-                              }
+                      );
 
-                              return Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  for (int index = 0;
-                                      index < playlists.length;
-                                      index++) ...[
-                                    if (index > 0)
-                                      const SizedBox(height: AppSpacing.xs),
-                                    _buildPlaylistCard(
-                                        context, p, playlists[index]),
-                                  ],
-                                ],
-                              );
-                            },
-                          );
-                        },
+                  Widget buildEmpty() => Padding(
+                        padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.xl),
+                        child: Center(
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 64,
+                                height: 64,
+                                decoration: BoxDecoration(
+                                  color: p.surfaceContainer,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: p.hairline),
+                                ),
+                                child: Icon(Icons.queue_music_rounded,
+                                    size: 30, color: p.accent),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                context.l10n.emptyPlaylists,
+                                style: TextStyle(
+                                    color: p.textSecondary,
+                                    fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              FilledButton.icon(
+                                onPressed: () =>
+                                    _showNewPlaylistDialog(context),
+                                icon: const Icon(Icons.add_rounded, size: 18),
+                                label: Text(context.l10n.createPlaylist),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+
+                  Widget scrollable(Widget child) => SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                            AppSpacing.s20,
+                            AppSpacing.sm,
+                            AppSpacing.s20,
+                            AppSpacing.lg),
+                        child: child,
+                      );
+
+                  return AsyncStateBuilder(
+                    snapshot: snapshot,
+                    // Avoid flashing the empty state during the initial
+                    // subscription.
+                    loadingWidget: scrollable(const Padding(
+                      padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                      child: Center(
+                        child: SizedBox(
+                          width: AppSpacing.lg,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2.4),
+                        ),
                       ),
-                    );
-                  },
-                ),
+                    )),
+                    onError: (_) => scrollable(buildError()),
+                    emptyWidget: scrollable(buildEmpty()),
+                    isEmpty: (result) => result.fold(
+                      (_) => false,
+                      (playlists) =>
+                          playlists.where((p) => !p.isSmart).isEmpty,
+                    ),
+                    onData: (result) => result.fold(
+                      (_) => scrollable(buildError()),
+                      (rawPlaylists) {
+                        final playlists =
+                            rawPlaylists.where((p) => !p.isSmart).toList();
+                        return LayoutBuilder(
+                          builder: (context, constraints) {
+                            final useTwoColumns =
+                                constraints.maxWidth >= 460 &&
+                                    playlists.length >= 4;
+                            return CustomScrollView(
+                              shrinkWrap: true,
+                              physics: const BouncingScrollPhysics(),
+                              slivers: [
+                                SliverPadding(
+                                  padding: const EdgeInsetsDirectional.fromSTEB(
+                                    AppSpacing.s20,
+                                    AppSpacing.sm,
+                                    AppSpacing.s20,
+                                    AppSpacing.lg,
+                                  ),
+                                  sliver: useTwoColumns
+                                      ? SliverGrid(
+                                          gridDelegate:
+                                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                            crossAxisCount: 2,
+                                            mainAxisExtent: 60,
+                                            crossAxisSpacing: AppSpacing.xs,
+                                            mainAxisSpacing: AppSpacing.xs,
+                                          ),
+                                          delegate: SliverChildBuilderDelegate(
+                                            (context, index) =>
+                                                _buildPlaylistCard(
+                                                    context, p, playlists[index]),
+                                            childCount: playlists.length,
+                                          ),
+                                        )
+                                      : SliverList(
+                                          delegate: SliverChildBuilderDelegate(
+                                            (context, index) {
+                                              final isLast =
+                                                  index == playlists.length - 1;
+                                              return Padding(
+                                                padding:
+                                                    EdgeInsetsDirectional.only(
+                                                  bottom: isLast
+                                                      ? 0
+                                                      : AppSpacing.xs,
+                                                ),
+                                                child: _buildPlaylistCard(
+                                                    context, p, playlists[index]),
+                                              );
+                                            },
+                                            childCount: playlists.length,
+                                          ),
+                                        ),
+                                ),
+                              ],
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  );
+                },
               ),
             ),
           ),

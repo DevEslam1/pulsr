@@ -141,7 +141,7 @@ class _SongInfoSheetState extends State<SongInfoSheet> {
     return PulsrBottomSheetContainer(
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.85,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
         ),
         child: SingleChildScrollView(
           padding: const EdgeInsetsDirectional.fromSTEB(
@@ -1276,8 +1276,9 @@ class _EqPresetPickerSheetState extends State<_EqPresetPickerSheet> {
         : allOptions
             .where((option) => option.label.toLowerCase().contains(query))
             .toList();
-    final media = MediaQuery.of(context);
-    final listHeight = ((media.size.height - media.viewInsets.bottom) * 0.55)
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final listHeight = ((screenHeight - keyboardInset) * 0.55)
         .clamp(180.0, 460.0);
 
     return Column(

@@ -2833,16 +2833,78 @@ class MusicRepository
     return false;
   }
 
+  /// True when the storage volume backing [path] is present/readable.
+  ///
+  /// Used to distinguish "the user deleted these files" from "the SD card is
+  /// unmounted / storage permission was dropped": the latter must never turn
+  /// the whole library into missing rows.
+  static bool _isStorageVolumeAvailable(String path) {
+    try {
+      final norm = path.replaceAll('\\', '/');
+      final parts =
+          norm.split('/').where((segment) => segment.isNotEmpty).toList();
+      if (parts.isEmpty) return true;
+      if (norm.startsWith('/')) {
+        if (parts.length >= 3 &&
+            parts[0] == 'storage' &&
+            parts[1] == 'emulated') {
+          return Directory('/storage/emulated/${parts[2]}').existsSync();
+        }
+        if (parts.length >= 2 && parts[0] == 'storage') {
+          return Directory('/storage/${parts[1]}').existsSync();
+        }
+        // Internal/root filesystem: the root always exists, so a missing
+        // file under it is a real deletion.
+        return true;
+      }
+      if (parts.length >= 2 && parts[0].endsWith(':')) {
+        return Directory('${parts[0]}/').existsSync();
+      }
+      return true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  @override
+  Future<Result<void>> markSongsMissing(List<int> ids) async {
+    final uniqueIds = ids.where((id) => id > 0).toSet().toList();
+    if (uniqueIds.isEmpty) return const Right(null);
+    try {
+      const updateChunkSize = 400;
+      await _db.transaction(() async {
+        await _db.batch((batch) {
+          for (var i = 0; i < uniqueIds.length; i += updateChunkSize) {
+            final end = (i + updateChunkSize < uniqueIds.length)
+                ? i + updateChunkSize
+                : uniqueIds.length;
+            batch.update(
+              _db.songsTable,
+              const SongsTableCompanion(isMissing: Value(true)),
+              where: (t) => t.id.isIn(uniqueIds.sublist(i, end)),
+            );
+          }
+        });
+        await _recalculateAllAlbumAndArtistCounts();
+      });
+      return const Right(null);
+    } catch (e) {
+      return Left(DatabaseFailure('Failed to mark songs missing', e));
+    }
+  }
+
   @override
   Future<Result<int>> cleanupOrphanedSongs(
     Set<int> scannedSongIds, {
     List<String> excludedFolderPrefixes = const [],
   }) async {
     try {
-      // NEVER delete or mark missing on an empty scan result (protect against unmounted SD cards, OS indexing, permission drops)
-      if (scannedSongIds.isEmpty) {
-        return const Right(0);
-      }
+      // NOTE: an empty [scannedSongIds] used to abort the whole sweep to
+      // protect against unmounted SD cards / OS indexing / permission drops.
+      // That also meant a library whose folders were deleted kept every stale
+      // row forever, and tapping those rows handed dead paths to the player.
+      // Instead we still verify each local file below, but skip paths whose
+      // storage volume root is unavailable so an unmounted card is untouched.
 
       // 1. Fetch all local songs and compute unscanned in Dart memory to avoid SQLite variable limits
       final allLocalSongs = await (_db.select(_db.songsTable)
@@ -2879,6 +2941,10 @@ class MusicRepository
             } else if (song.path.startsWith('content:')) {
               reappearedIds.add(song.id);
             } else {
+              if (!_isStorageVolumeAvailable(song.path)) {
+                // Volume unmounted or unreachable: leave the row untouched.
+                return;
+              }
               final exists = await File(song.path).exists();
               if (exists) {
                 reappearedIds.add(song.id);
@@ -2908,6 +2974,7 @@ class MusicRepository
           reverifiedMissing.add(id);
           continue;
         }
+        if (!_isStorageVolumeAvailable(song.path)) continue;
         try {
           if (await File(song.path).exists()) {
             reverifiedReappeared.add(id);

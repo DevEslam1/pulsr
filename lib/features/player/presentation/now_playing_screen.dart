@@ -212,6 +212,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
 
         final isSplitView = MediaQuery.sizeOf(context).width >=
             PulsrLayoutMetrics.splitViewBreakpoint;
+        // Pause every ticker/visualizer behind a modal sheet or dialog. The
+        // player route stays the current entry below a non-opaque modal route,
+        // so without this TickerMode gate vinyl/visualizer/canvas animations
+        // keep repainting under the sheet and burn GPU frames while it animates
+        // or scrolls. Rebuild only when modal/route state flips.
+        final routeIsCurrent = ModalRoute.of(context)?.isCurrent ?? true;
 
         return PopScope(
           canPop: false,
@@ -233,10 +239,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
           },
           child: Scaffold(
             backgroundColor: Colors.transparent,
-            body: _SwipeDownToDismiss(
-              activeColor: activeColor,
-              onDismiss: () => _safePop(context),
-              child: Stack(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: PulsrModalTracker.isModalOpen,
+              builder: (context, modalOpen, child) => TickerMode(
+                enabled: routeIsCurrent && !modalOpen,
+                child: child!,
+              ),
+              child: _SwipeDownToDismiss(
+                activeColor: activeColor,
+                onDismiss: () => _safePop(context),
+                child: Stack(
                 fit: StackFit.expand,
                 children: [
                   // Surface colour lives inside the dismiss transform so it
@@ -319,8 +331,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
                     bgColor: bgColor,
                   ),
 
-                  const _NowPlayingGestureHintOverlay(),
-                ],
+                    const _NowPlayingGestureHintOverlay(),
+                  ],
+                ),
               ),
             ),
           ),

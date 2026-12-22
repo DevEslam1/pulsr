@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:pulsr/core/constants/app_colors.dart';
 
-import '../constants/app_blur.dart';
 import '../constants/app_radii.dart';
 import '../constants/app_spacing.dart';
 import '../constants/app_typography.dart';
@@ -107,13 +106,14 @@ class PulsrAdaptiveSheet extends StatelessWidget {
         useRootNavigator: useRootNavigator,
         barrierDismissible: isDismissible,
         builder: (ctx) {
-          final media = MediaQuery.of(ctx);
-          final keyboardInset = media.viewInsets.bottom;
+          final keyboardInset = MediaQuery.viewInsetsOf(ctx).bottom;
+          final mediaSize = MediaQuery.sizeOf(ctx);
+          final mediaPadding = MediaQuery.paddingOf(ctx);
           final availableH = math.max(
             AppSpacing.s56,
-            media.size.height -
+            mediaSize.height -
                 keyboardInset -
-                media.padding.vertical -
+                mediaPadding.vertical -
                 (vp.isShortHeight ? AppSpacing.sm : AppSpacing.lg),
           );
           final effectiveMaxH = math.min(dialogHeight, availableH);
@@ -273,13 +273,13 @@ class PulsrAdaptiveSheet extends StatelessWidget {
     }
 
     final isHighContrast =
-        (MediaQuery.maybeOf(context)?.highContrast ?? false) ||
+        (MediaQuery.maybeHighContrastOf(context) ?? false) ||
             p.isHighContrast;
 
     final rawSurface = p.isDark ? p.surface : p.surfaceElevated;
-    final baseSurfaceColor = (!AppBlur.canBlur(context) || isHighContrast)
+    final baseSurfaceColor = isHighContrast
         ? rawSurface
-        : rawSurface.withValues(alpha: p.isDark ? 0.96 : 0.98);
+        : rawSurface.withValues(alpha: p.isDark ? 0.97 : 0.98);
 
     final topBlendColor = isHighContrast
         ? baseSurfaceColor
@@ -409,11 +409,12 @@ class PulsrAdaptiveSheet extends StatelessWidget {
     if (isDialog) return sheet;
 
     // Bottom-sheet mode applies both bounds and lifts the sheet above the IME.
-    final media = MediaQuery.of(context);
-    final keyboardInset = media.viewInsets.bottom;
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final mediaSize = MediaQuery.sizeOf(context);
+    final topPadding = MediaQuery.viewPaddingOf(context).top;
     final availableHeight = math.max(
       AppSpacing.s56,
-      media.size.height - keyboardInset - media.padding.top - AppSpacing.xs,
+      mediaSize.height - keyboardInset - topPadding - AppSpacing.xs,
     );
     final effectiveMaxHeight = maxHeight == null
         ? availableHeight

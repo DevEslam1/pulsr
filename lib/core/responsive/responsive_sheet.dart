@@ -50,12 +50,14 @@ class PulsrResponsiveSheet {
         builder: (ctx) {
           final double effectiveMaxWidth =
               maxWidth ?? PulsrSheetMetrics.dialogMaxWidth(ctx);
-          final media = MediaQuery.of(ctx);
+          final viewInsets = MediaQuery.viewInsetsOf(ctx);
+          final mediaSize = MediaQuery.sizeOf(ctx);
+          final mediaPadding = MediaQuery.paddingOf(ctx);
           final availableHeight = math.max(
             AppSpacing.s56,
-            media.size.height -
-                media.viewInsets.bottom -
-                media.padding.vertical -
+            mediaSize.height -
+                viewInsets.bottom -
+                mediaPadding.vertical -
                 AppSpacing.lg,
           );
           final double effectiveMaxHeight = math.min(
@@ -66,7 +68,7 @@ class PulsrResponsiveSheet {
           return AnimatedPadding(
             duration: const Duration(milliseconds: 120),
             curve: Curves.easeOut,
-            padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+            padding: EdgeInsets.only(bottom: viewInsets.bottom),
             child: MediaQuery.removeViewInsets(
               context: ctx,
               removeBottom: true,

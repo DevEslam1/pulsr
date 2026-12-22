@@ -213,7 +213,7 @@ class _LyricsEditorSheetState extends State<LyricsEditorSheet> {
         }
       },
       child: Container(
-        height: MediaQuery.of(context).size.height * 0.82,
+        height: MediaQuery.sizeOf(context).height * 0.82,
         padding: const EdgeInsetsDirectional.fromSTEB(
             AppSpacing.s20, AppSpacing.sm, AppSpacing.s20, AppSpacing.lg),
         decoration: BoxDecoration(

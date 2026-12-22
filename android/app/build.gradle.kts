@@ -195,46 +195,62 @@ repositories {
 }
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.2")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation("net.jthink:jaudiotagger:3.0.1")
-    implementation("androidx.media:media:1.7.0")
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.media:media:1.8.0")
+    implementation("androidx.security:security-crypto:1.1.0")
+    // Google Tink (modern AEAD/AES-256-GCM crypto for backups & security-crypto migration)
+    implementation("com.google.crypto.tink:tink-android:1.24.0")
+    implementation(platform("com.squareup.okhttp3:okhttp-bom:5.5.1"))
+    implementation("com.squareup.okhttp3:okhttp")
     implementation(project(":media3-decoder-flac"))
 
     // SMB2/3 client for network libraries (server shares as first-class
     // sources). Protocol work only: credentials stay in flutter_secure_storage
     // and are handed to the plugin per call, never persisted by this library.
-    implementation("com.hierynomus:smbj:0.13.0")
+    implementation("com.hierynomus:smbj:0.15.0")
 
     // GPL-3.0. Its presence is why Pulsr as a whole is GPL-3.0, and why it is
     // kept out of the prod (Play Store) variant. Pulls in Mozilla Rhino, which
     // solves YouTube's JS signature challenges on-device.
-    val newPipeExtractor = "com.github.TeamNewPipe:NewPipeExtractor:v0.27.1"
+    val newPipeExtractor = "com.github.TeamNewPipe:NewPipeExtractor:v0.27.2"
     "devImplementation"(newPipeExtractor)
     "ytmImplementation"(newPipeExtractor)
 
-    val rhino = "org.mozilla:rhino:1.8.1"
+    val rhino = "org.mozilla:rhino:1.9.3"
     "devImplementation"(rhino)
     "ytmImplementation"(rhino)
 
     // Google Cast SDK. Scoped to the dev/ytm flavors only: the prod (Play Store)
     // "Pure" variant strips INTERNET and must not ship Cast or Play Services
     // routing. The matching code lives in sourceSets dev/ytm (src/ytmEnabled).
-    val castFramework = "com.google.android.gms:play-services-cast-framework:21.5.0"
+    val castFramework = "com.google.android.gms:play-services-cast-framework:23.0.0"
     "devImplementation"(castFramework)
     "ytmImplementation"(castFramework)
 
+    // Online streaming & resilience additions (dev/ytm flavors only — excluded from Pure prod)
+    val okhttpBrotli = "com.squareup.okhttp3:okhttp-brotli"
+    val okhttpDoh = "com.squareup.okhttp3:okhttp-dnsoverhttps"
+    val media3OkHttp = "androidx.media3:media3-datasource-okhttp:1.11.2"
+    "devImplementation"(okhttpBrotli)
+    "ytmImplementation"(okhttpBrotli)
+    "devImplementation"(okhttpDoh)
+    "ytmImplementation"(okhttpDoh)
+    "devImplementation"(media3OkHttp)
+    "ytmImplementation"(media3OkHttp)
+    "devDebugImplementation"("com.squareup.okhttp3:logging-interceptor")
+    "ytmDebugImplementation"("com.squareup.okhttp3:logging-interceptor")
+
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20231013")
-    testImplementation("org.robolectric:robolectric:4.17")
-    testImplementation("org.mockito:mockito-core:5.14.2")
+    testImplementation("org.json:json:20261213")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("org.mockito:mockito-core:5.25.0")
     // The vendored just_audio plugin exposes Media3 only through its AAR, so
     // these Java lifecycle tests need the ExoPlayer API on the test classpath.
-    testImplementation("androidx.media3:media3-exoplayer:1.9.2")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("androidx.test:runner:1.6.2")
-    androidTestImplementation("androidx.test:rules:1.6.1")
+    testImplementation("androidx.media3:media3-exoplayer:1.11.2")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:rules:1.7.0")
 }
 
 configurations.all {

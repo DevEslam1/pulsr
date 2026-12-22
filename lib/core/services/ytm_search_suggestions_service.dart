@@ -317,10 +317,11 @@ class YtmSearchSuggestionsService {
 
     final titleRuns = flexColumns[0]?['musicResponsiveListItemFlexColumnRenderer']
         ?['text']?['runs'] as List?;
-    final subtitleRuns = flexColumns.length > 1
-        ? flexColumns[1]?['musicResponsiveListItemFlexColumnRenderer']?['text']
-            ?['runs'] as List?
-        : null;
+    List? subtitleRuns;
+    if (flexColumns.length > 1) {
+      subtitleRuns = flexColumns[1]?['musicResponsiveListItemFlexColumnRenderer']
+          ?['text']?['runs'] as List?;
+    }
 
     final title = _runsText(titleRuns);
     if (title == null || title.isEmpty) return null;
