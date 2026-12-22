@@ -380,8 +380,9 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     List<SongsTableData> songs,
   ) async {
     if (songs.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.cannotDownloadEmpty)),
+      PulsrToast.show(
+        context,
+        message: context.l10n.cannotDownloadEmpty,
       );
       return;
     }
@@ -403,23 +404,18 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     );
 
     if (queuedCount > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content:
-              Text('${context.l10n.queuedForDownload(queuedCount)}$extras'),
-          behavior: SnackBarBehavior.floating,
-        ),
+      PulsrToast.show(
+        context,
+        message: '${context.l10n.queuedForDownload(queuedCount)}$extras',
+        isSuccess: true,
       );
     } else {
       final hasOnlineTracks =
           songs.any((s) => s.remoteId != null && s.remoteId!.isNotEmpty);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
+      PulsrToast.show(
+        context,
+        message:
             '${hasOnlineTracks ? context.l10n.browseAllOnlineTracksDownloaded : context.l10n.browseAllTracksOfflineLocal}$extras',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
       );
     }
   }
@@ -488,8 +484,9 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     List<SongsTableData> songs,
   ) async {
     if (songs.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.cannotExportEmpty)),
+      PulsrToast.show(
+        context,
+        message: context.l10n.cannotExportEmpty,
       );
       return;
     }
@@ -500,22 +497,19 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       savedPath = await _saveExportedPlaylistFile(playlist.name, tempFile);
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.l10n.exportFailed),
-            behavior: SnackBarBehavior.floating,
-          ),
+        PulsrToast.show(
+          context,
+          message: context.l10n.exportFailed,
+          isError: true,
         );
       }
       return;
     }
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-              '${context.l10n.playlistExported(songs.length)} ($savedPath)'),
-          behavior: SnackBarBehavior.floating,
-        ),
+      PulsrToast.show(
+        context,
+        message: '${context.l10n.playlistExported(songs.length)} ($savedPath)',
+        isSuccess: true,
       );
     }
   }
@@ -525,8 +519,9 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     List<SongsTableData> songs,
   ) async {
     if (songs.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.cannotShareEmpty)),
+      PulsrToast.show(
+        context,
+        message: context.l10n.cannotShareEmpty,
       );
       return;
     }
@@ -758,15 +753,13 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                             await playlistUseCases.deletePlaylist(playlist.id);
                         if (result.isLeft()) {
                           if (context.mounted) {
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  result.fold(
-                                    (failure) => failure.message,
-                                    (_) => context.l10n.somethingWentWrong,
-                                  ),
-                                ),
+                            PulsrToast.show(
+                              context,
+                              message: result.fold(
+                                (failure) => failure.message,
+                                (_) => context.l10n.somethingWentWrong,
                               ),
+                              isError: true,
                             );
                           }
                           break;

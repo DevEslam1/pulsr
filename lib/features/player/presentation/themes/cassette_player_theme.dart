@@ -39,6 +39,7 @@ import 'player_theme_scaffold.dart' show PlayerThemePreviewScope;
 
 part 'painters/cassette_body.dart';
 part 'parts/cassette_player_theme_build.dart';
+part 'parts/cassette_deck_controls.dart';
 
 class CassettePlayerTheme extends StatefulWidget {
   final PlayerThemeProps props;

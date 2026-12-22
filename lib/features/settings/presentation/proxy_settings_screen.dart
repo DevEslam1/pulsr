@@ -183,11 +183,10 @@ class _ProxySettingsScreenState extends State<ProxySettingsScreen>
     if (_enabled) {
       final validationError = validateProxyHostAndPort(host: host, port: port);
       if (validationError != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(validationError),
-            backgroundColor: context.palette.error,
-          ),
+        PulsrToast.show(
+          context,
+          message: validationError,
+          isError: true,
         );
         return;
       }
@@ -198,11 +197,10 @@ class _ProxySettingsScreenState extends State<ProxySettingsScreen>
         cubit.state.hasProxyPassword &&
         _passwordController.text.isEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.l10n.somethingWentWrong),
-            backgroundColor: context.palette.error,
-          ),
+        PulsrToast.show(
+          context,
+          message: context.l10n.somethingWentWrong,
+          isError: true,
         );
       }
       return;
@@ -225,11 +223,10 @@ class _ProxySettingsScreenState extends State<ProxySettingsScreen>
 
     if (!mounted) return;
     if (!saved) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(cubit.state.errorMessage ?? context.l10n.saveFailed),
-          backgroundColor: context.palette.error,
-        ),
+      PulsrToast.show(
+        context,
+        message: cubit.state.errorMessage ?? context.l10n.saveFailed,
+        isError: true,
       );
       return;
     }
@@ -294,12 +291,10 @@ class _ProxySettingsScreenState extends State<ProxySettingsScreen>
       _portController.text = port.toString();
       _testResult = null;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(context.l10n.proxyPresetApplied(name, host, port)),
-        duration: const Duration(seconds: 1),
-        behavior: SnackBarBehavior.floating,
-      ),
+    PulsrToast.show(
+      context,
+      message: context.l10n.proxyPresetApplied(name, host, port),
+      duration: const Duration(seconds: 1),
     );
   }
 
@@ -450,12 +445,11 @@ class _ProxySettingsScreenState extends State<ProxySettingsScreen>
                                 }
                               } catch (e) {
                                 if (ctx.mounted) {
-                                  ScaffoldMessenger.of(ctx).showSnackBar(
-                                    SnackBar(
-                                      content: Text(ctx.l10n
-                                          .pickFileFailed(e.toString())),
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
+                                  PulsrToast.show(
+                                    ctx,
+                                    message: ctx.l10n
+                                        .pickFileFailed(e.toString()),
+                                    isError: true,
                                   );
                                 }
                               }

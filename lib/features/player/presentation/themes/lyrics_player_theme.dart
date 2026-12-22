@@ -33,6 +33,7 @@ import 'player_theme_chrome.dart';
 import 'player_theme_scaffold.dart' show PlayerThemeMetrics;
 
 part 'parts/lyrics_player_theme_build.dart';
+part 'parts/lyrics_player_stage_widgets.dart';
 
 /// Theme 7: Karaoke Lyrics Immersion — Lyrics-First Stage.
 ///

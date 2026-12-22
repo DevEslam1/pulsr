@@ -18,6 +18,7 @@ import '../../../core/utils/error_logger.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/pulsr_bottom_sheet.dart';
 import '../../../core/widgets/pulsr_progress.dart';
+import '../../../core/widgets/pulsr_toast.dart';
 import '../../settings/presentation/widgets/ytm_account_disconnect_dialog.dart';
 import '../cubit/auth_cubit.dart';
 import '../cubit/auth_state.dart';
@@ -82,12 +83,11 @@ class _AuthSheetState extends State<AuthSheet> {
   bool _isSendingReset = false;
 
   Future<void> _handlePasswordReset(AuthCubit cubit) async {
-    final messenger = ScaffoldMessenger.of(context);
     final email = _emailController.text.trim();
     if (email.isEmpty || !email.contains('@')) {
-      messenger.clearSnackBars();
-      messenger.showSnackBar(
-        SnackBar(content: Text(context.l10n.enterEmailFirst)),
+      PulsrToast.show(
+        context,
+        message: context.l10n.enterEmailFirst,
       );
       return;
     }
@@ -96,14 +96,14 @@ class _AuthSheetState extends State<AuthSheet> {
     try {
       final ok = await cubit.sendPasswordReset(email);
       if (!mounted) return;
-      messenger.clearSnackBars();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(ok
-              ? '${context.l10n.browsePasswordResetSent} $email'
-              : cubit.state.errorMessage ??
-                  'Failed to send reset link. Please try again.'),
-        ),
+      PulsrToast.show(
+        context,
+        message: ok
+            ? '${context.l10n.browsePasswordResetSent} $email'
+            : cubit.state.errorMessage ??
+                'Failed to send reset link. Please try again.',
+        isSuccess: ok,
+        isError: !ok,
       );
     } finally {
       if (mounted) setState(() => _isSendingReset = false);
@@ -140,15 +140,12 @@ class _AuthSheetState extends State<AuthSheet> {
       listener: (context, state) {
         if (state.status == AuthStatus.authenticated) {
           if (context.mounted) {
-            ScaffoldMessenger.of(context)
-              ..clearSnackBars()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(
-                      '${context.l10n.signedInAs} ${state.user?.email ?? state.user?.displayName ?? context.l10n.browseUser}'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
+            PulsrToast.show(
+              context,
+              message:
+                  '${context.l10n.signedInAs} ${state.user?.email ?? state.user?.displayName ?? context.l10n.browseUser}',
+              isSuccess: true,
+            );
           }
           if (context.mounted &&
               ModalRoute.of(context)?.isCurrent == true &&
@@ -157,16 +154,11 @@ class _AuthSheetState extends State<AuthSheet> {
           }
         } else if (state.errorMessage != null) {
           final isError = state.status == AuthStatus.error;
-          ScaffoldMessenger.of(context)
-            ..clearSnackBars()
-            ..showSnackBar(
-              SnackBar(
-                content:
-                    Text(resolveUiErrorMessage(context, state.errorMessage!)),
-                backgroundColor: isError ? p.error : null,
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+          PulsrToast.show(
+            context,
+            message: resolveUiErrorMessage(context, state.errorMessage!),
+            isError: isError,
+          );
         }
       },
       builder: (context, state) {
@@ -591,16 +583,11 @@ class _AuthSheetState extends State<AuthSheet> {
                                         final ok = await YtmWebLoginSheet.show(
                                             context);
                                         if (ok == true && context.mounted) {
-                                          ScaffoldMessenger.of(context)
-                                            ..clearSnackBars()
-                                            ..showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                    context.l10n.ytmConnected),
-                                                behavior:
-                                                    SnackBarBehavior.floating,
-                                              ),
-                                            );
+                                          PulsrToast.show(
+                                            context,
+                                            message: context.l10n.ytmConnected,
+                                            isSuccess: true,
+                                          );
                                         }
                                       }
                                     },
@@ -645,16 +632,11 @@ class _AuthSheetState extends State<AuthSheet> {
                                             await YtmOAuthLoginSheet.show(
                                                 context);
                                         if (ok == true && context.mounted) {
-                                          ScaffoldMessenger.of(context)
-                                            ..clearSnackBars()
-                                            ..showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                    context.l10n.ytmConnected),
-                                                behavior:
-                                                    SnackBarBehavior.floating,
-                                              ),
-                                            );
+                                          PulsrToast.show(
+                                            context,
+                                            message: context.l10n.ytmConnected,
+                                            isSuccess: true,
+                                          );
                                         }
                                       },
                                       icon: Icon(Icons.phonelink_setup_rounded,

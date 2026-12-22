@@ -33,11 +33,9 @@ extension _EqPresetCarousel on _EqualizerSheetState {
     await cubit.setDither(false);
     PulsrHaptics.mediumImpact();
     if (!context.mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
-        content: Text(context.l10n.eqResetNotice),
-        behavior: SnackBarBehavior.floating,
-      ),
+    PulsrToast.show(
+      context,
+      message: context.l10n.eqResetNotice,
     );
   }
 
@@ -94,8 +92,10 @@ extension _EqPresetCarousel on _EqualizerSheetState {
       await cubit.applyHeadphoneProfile(profile);
       if (mounted) {
         _setStateSafe(() {});
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text(context.l10n.eqPresetSaved(name))),
+        PulsrToast.show(
+          context,
+          message: context.l10n.eqPresetSaved(name),
+          isSuccess: true,
         );
       }
     }
@@ -113,8 +113,10 @@ extension _EqPresetCarousel on _EqualizerSheetState {
       );
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text(context.l10n.exportFailed)),
+        PulsrToast.show(
+          context,
+          message: context.l10n.exportFailed,
+          isError: true,
         );
       }
     }
@@ -170,13 +172,13 @@ extension _EqPresetCarousel on _EqualizerSheetState {
     if (jsonString != null && jsonString.isNotEmpty) {
       final success = await cubit.importEqPreset(jsonString);
       if (context.mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(
-            content: Text(success
-                ? context.l10n.dspPresetImported
-                : context.l10n.dspPresetImportInvalid),
-            behavior: SnackBarBehavior.floating,
-          ),
+        PulsrToast.show(
+          context,
+          message: success
+              ? context.l10n.dspPresetImported
+              : context.l10n.dspPresetImportInvalid,
+          isSuccess: success,
+          isError: !success,
         );
       }
     }
@@ -302,11 +304,10 @@ extension _EqPresetCarousel on _EqualizerSheetState {
         await cubit.setBandMode(bandCount);
         if (mounted) {
           _setStateSafe(() {});
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            SnackBar(
-              content: Text(context.l10n.customFreqsApplied),
-              behavior: SnackBarBehavior.floating,
-            ),
+          PulsrToast.show(
+            context,
+            message: context.l10n.customFreqsApplied,
+            isSuccess: true,
           );
         }
       }
@@ -377,12 +378,12 @@ extension _EqPresetCarousel on _EqualizerSheetState {
     );
     final loaded = await cubit.loadCustomImpulseResponse(ir);
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
-        content: Text(
-            loaded ? context.l10n.dspFirLoaded : context.l10n.dspFirRejected),
-        behavior: SnackBarBehavior.floating,
-      ),
+    PulsrToast.show(
+      context,
+      message:
+          loaded ? context.l10n.dspFirLoaded : context.l10n.dspFirRejected,
+      isSuccess: loaded,
+      isError: !loaded,
     );
   }
 }
