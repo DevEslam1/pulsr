@@ -30,6 +30,9 @@ extension AppButtonStyleContextX on BuildContext {
   /// Whether the button style is rectangular frosted glass.
   bool get isRectangularButtons => appButtonStyle == AppButtonStyle.rectangular;
 
+  /// Whether the button style is strictly capsule pill styling.
+  bool get isCapsuleOnly => appButtonStyle == AppButtonStyle.capsule;
+
   /// Backwards compatibility alias for frosted glass styling.
   bool get isCapsuleButtons => isGlassButtons;
 
@@ -46,40 +49,76 @@ class PulsrCapsuleStyle {
   const PulsrCapsuleStyle._();
 
   /// Resolves the border radius for the active [style].
-  static BorderRadius resolveRadius(AppButtonStyle style,
-      {double rectRadius = 10.0}) {
+  static BorderRadius resolveRadius(
+    AppButtonStyle style, {
+    double rectRadius = 7.0,
+    double classicRadius = 14.0,
+  }) {
     switch (style) {
       case AppButtonStyle.rectangular:
         return BorderRadius.circular(rectRadius);
       case AppButtonStyle.capsule:
         return AppRadii.full;
       case AppButtonStyle.classic:
-        return BorderRadius.circular(rectRadius);
+        return BorderRadius.circular(classicRadius);
     }
   }
 
   /// Aurora glass: crisp fill, legible specular edge, and solid high-contrast
   /// fallback when [PulsrPalette.isHighContrast] is active.
-  static Color backgroundColor(PulsrPalette p) {
+  static Color backgroundColor(
+    PulsrPalette p, {
+    PulsrThemePersonality? personality,
+  }) {
     if (p.isHighContrast) return p.surfaceContainer;
+    if (personality != null) {
+      switch (personality.surfaceStyle) {
+        case PulsrSurfaceStyle.flatMinimal:
+          return p.isDark
+              ? p.surfaceContainer.withValues(alpha: 0.72)
+              : AppColors.inkSlateAt(0.045);
+        case PulsrSurfaceStyle.crispBordered:
+          return p.isDark
+              ? p.surfaceContainer.withValues(alpha: 0.82)
+              : AppColors.inkSlateAt(0.055);
+        case PulsrSurfaceStyle.tonalElevated:
+        case PulsrSurfaceStyle.liquidGlass:
+          break;
+      }
+    }
     if (p.isAmoled) return Colors.white.withValues(alpha: 0.11);
     return p.isDark
         ? Colors.white.withValues(alpha: 0.10)
         : AppColors.inkSlateAt(0.065);
   }
 
-  static Border border(PulsrPalette p, {double width = 0.8}) {
+  static Border border(
+    PulsrPalette p, {
+    double width = 0.8,
+    PulsrThemePersonality? personality,
+  }) {
+    final resolvedWidth =
+        personality != null ? width * personality.borderWidth : width;
     if (p.isHighContrast) {
       return Border.all(
         color: p.borderStrong,
-        width: width < 1.5 ? 1.5 : width,
+        width: resolvedWidth < 1.5 ? 1.5 : resolvedWidth,
       );
     }
+    final isFlat = personality?.surfaceStyle == PulsrSurfaceStyle.flatMinimal;
+    final isCrisp =
+        personality?.surfaceStyle == PulsrSurfaceStyle.crispBordered;
+    final darkAlpha = isCrisp
+        ? (p.isAmoled ? 0.24 : 0.20)
+        : isFlat
+            ? 0.10
+            : (p.isAmoled ? 0.18 : 0.14);
+    final lightAlpha = isCrisp ? 0.20 : isFlat ? 0.10 : 0.14;
     return Border.all(
       color: p.isDark
-          ? Colors.white.withValues(alpha: p.isAmoled ? 0.18 : 0.14)
-          : AppColors.inkSlateAt(0.14),
-      width: width,
+          ? Colors.white.withValues(alpha: darkAlpha)
+          : AppColors.inkSlateAt(lightAlpha),
+      width: resolvedWidth,
     );
   }
 
@@ -127,11 +166,12 @@ class PulsrCapsuleStyle {
     Color? customBg,
     Border? customBorder,
     List<BoxShadow>? shadows,
+    PulsrThemePersonality? personality,
   }) {
     return BoxDecoration(
-      color: customBg ?? backgroundColor(p),
+      color: customBg ?? backgroundColor(p, personality: personality),
       borderRadius: borderRadius ?? BorderRadius.circular(radius),
-      border: customBorder ?? border(p),
+      border: customBorder ?? border(p, personality: personality),
       boxShadow: shadows,
     );
   }

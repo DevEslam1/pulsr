@@ -30,12 +30,10 @@ import 'core/services/sound_feedback_service.dart';
 import 'core/services/automation_trigger_service.dart';
 import 'core/bloc/pulsr_bloc_observer.dart';
 import 'core/constants/app_colors.dart';
-import 'core/constants/app_radii.dart';
 import 'core/constants/prefs_keys.dart';
 import 'core/utils/pulsr_haptics.dart';
 import 'core/theme/aura_theme.dart';
 import 'core/theme/dynamic_theme_cubit.dart';
-import 'core/theme/pulsr_button_style.dart';
 import 'core/widgets/cached_artwork.dart';
 import 'core/widgets/pulsr_toast.dart';
 import 'core/router/app_router.dart';
@@ -265,6 +263,7 @@ Future<void> main() async {
         error: e, stackTrace: st, category: 'Startup');
   }));
   unawaited(SoundFeedbackService.init());
+  unawaited(ThemePersonalityController.load());
 
   // Rehydrate the GPU budget before first frame (persisted by SettingsCubit).
   try {
@@ -1394,8 +1393,10 @@ class _PulsrAppState extends State<PulsrApp> with WidgetsBindingObserver {
                 bool highContrast,
                 bool reduceMotion,
                 bool dimWhitePoint,
-                bool disableBlur,
-                AppButtonStyle appButtonStyle
+                AppButtonStyle appButtonStyle,
+                double customThemeRadius,
+                bool customThemeGlow,
+                double liquidGlassTint,
               })>(
             selector: (state) => (
               colorSource: state.themeColorSource,
@@ -1406,169 +1407,244 @@ class _PulsrAppState extends State<PulsrApp> with WidgetsBindingObserver {
               highContrast: state.highContrast,
               reduceMotion: state.reduceMotion,
               dimWhitePoint: state.dimWhitePoint,
-              disableBlur: state.disableBlur,
               appButtonStyle: state.appButtonStyle,
+              customThemeRadius: state.customThemeRadius,
+              customThemeGlow: state.customThemeGlow,
+              liquidGlassTint: state.liquidGlassTint,
             ),
             builder: (context, settingsConfig) {
-              return BlocSelector<DynamicThemeCubit, DynamicThemeState,
-                  ({Color primaryColor, bool hasCustomArtwork})>(
+              return BlocSelector<
+                  DynamicThemeCubit,
+                  DynamicThemeState,
+                  ({
+                    Color primaryColor,
+                    Color secondaryColor,
+                    bool hasCustomArtwork
+                  })>(
                 selector: (state) => (
                   primaryColor: state.primaryColor,
+                  secondaryColor: state.secondaryColor,
                   hasCustomArtwork: state.hasCustomArtworkColor,
                 ),
                 builder: (context, dynamicThemeConfig) {
-                  return DynamicColorBuilder(
-                    builder: (lightDynamic, darkDynamic) {
-                      // Resolve the accent seed per brightness.
-                      Color resolveAccent(Color? dynamicPrimary) {
-                        switch (settingsConfig.colorSource) {
-                          case ThemeColorSource.system:
-                            if (dynamicPrimary != null) {
-                              return dynamicPrimary;
+                  return ValueListenableBuilder<PulsrThemePersonalityId>(
+                    valueListenable: ThemePersonalityController.personality,
+                    builder: (context, personalityId, _) {
+                      final activePersonality =
+                          PulsrThemePersonality.forId(personalityId);
+                      return DynamicColorBuilder(
+                        builder: (lightDynamic, darkDynamic) {
+                          // Resolve the accent seed per brightness.
+                          Color resolveAccent(Color? dynamicPrimary) {
+                            switch (settingsConfig.colorSource) {
+                              case ThemeColorSource.system:
+                                if (dynamicPrimary != null) {
+                                  return dynamicPrimary;
+                                }
+                                return dynamicThemeConfig.hasCustomArtwork
+                                    ? dynamicThemeConfig.primaryColor
+                                    : settingsConfig.customAccent;
+                              case ThemeColorSource.artwork:
+                                return dynamicThemeConfig.primaryColor;
+                              case ThemeColorSource.custom:
+                                return settingsConfig.customAccent;
                             }
-                            return dynamicThemeConfig.hasCustomArtwork
-                                ? dynamicThemeConfig.primaryColor
-                                : settingsConfig.customAccent;
-                          case ThemeColorSource.artwork:
-                            return dynamicThemeConfig.primaryColor;
-                          case ThemeColorSource.custom:
-                            return settingsConfig.customAccent;
-                        }
-                      }
+                          }
 
-                      final isHighContrast = settingsConfig.highContrast ||
-                          MediaQuery.highContrastOf(context);
-                      final isBoldText = MediaQuery.boldTextOf(context);
-                      final isCalmDensity = settingsConfig.visualDensityMode ==
-                          VisualDensityMode.calm;
-                      final buttonRadius = PulsrCapsuleStyle.resolveRadius(
-                        settingsConfig.appButtonStyle,
-                        rectRadius: AppRadii.r14,
-                      );
+                          final isHighContrast = settingsConfig.highContrast ||
+                              MediaQuery.highContrastOf(context);
+                          final isBoldText = MediaQuery.boldTextOf(context);
+                          final isCalmDensity =
+                              settingsConfig.visualDensityMode ==
+                                  VisualDensityMode.calm;
+                          final buttonRadius = BorderRadius.circular(
+                            activePersonality.buttonRadius(
+                              settingsConfig.appButtonStyle,
+                              customThemeRadius:
+                                  settingsConfig.customThemeRadius,
+                            ),
+                          );
 
-                      final lightTheme = isHighContrast
-                          ? AuraTheme.highContrastThemeFor(Brightness.light,
-                              seed: resolveAccent(lightDynamic?.primary),
-                              isCalmDensity: isCalmDensity,
-                              buttonRadius: buttonRadius)
-                          : AuraTheme.customTheme(
-                              resolveAccent(lightDynamic?.primary),
-                              brightness: Brightness.light,
-                              isBoldText: isBoldText,
-                              isCalmDensity: isCalmDensity,
-                              buttonRadius: buttonRadius,
-                            );
+                          final lightTheme = isHighContrast
+                              ? AuraTheme.highContrastThemeFor(
+                                  Brightness.light,
+                                  seed: resolveAccent(lightDynamic?.primary),
+                                  isBoldText: isBoldText,
+                                  dimWhitePoint: settingsConfig.dimWhitePoint,
+                                  isCalmDensity: isCalmDensity,
+                                  buttonRadius: buttonRadius,
+                                  personality: activePersonality,
+                                  secondaryAccent:
+                                      dynamicThemeConfig.secondaryColor,
+                                  customThemeRadius:
+                                      settingsConfig.customThemeRadius,
+                                  customThemeGlow:
+                                      settingsConfig.customThemeGlow,
+                                  liquidGlassTint:
+                                      settingsConfig.liquidGlassTint,
+                                  buttonStyle: settingsConfig.appButtonStyle,
+                                )
+                              : AuraTheme.customTheme(
+                                  resolveAccent(lightDynamic?.primary),
+                                  brightness: Brightness.light,
+                                  isBoldText: isBoldText,
+                                  isCalmDensity: isCalmDensity,
+                                  buttonRadius: buttonRadius,
+                                  personality: activePersonality,
+                                  secondaryAccent:
+                                      dynamicThemeConfig.secondaryColor,
+                                  customThemeRadius:
+                                      settingsConfig.customThemeRadius,
+                                  customThemeGlow:
+                                      settingsConfig.customThemeGlow,
+                                  liquidGlassTint:
+                                      settingsConfig.liquidGlassTint,
+                                  buttonStyle: settingsConfig.appButtonStyle,
+                                );
 
-                      final darkTheme = isHighContrast
-                          ? AuraTheme.highContrastThemeFor(Brightness.dark,
-                              seed: resolveAccent(darkDynamic?.primary),
-                              isCalmDensity: isCalmDensity,
-                              buttonRadius: buttonRadius)
-                          : AuraTheme.customTheme(
-                              resolveAccent(darkDynamic?.primary),
-                              brightness: Brightness.dark,
-                              isAmoled: settingsConfig.themeMode ==
-                                  AppThemeMode.amoled,
-                              isBoldText: isBoldText,
-                              dimWhitePoint: settingsConfig.dimWhitePoint,
-                              isCalmDensity: isCalmDensity,
-                              buttonRadius: buttonRadius,
-                            );
+                          final darkTheme = isHighContrast
+                              ? AuraTheme.highContrastThemeFor(
+                                  Brightness.dark,
+                                  seed: resolveAccent(darkDynamic?.primary),
+                                  isBoldText: isBoldText,
+                                  dimWhitePoint: settingsConfig.dimWhitePoint,
+                                  isCalmDensity: isCalmDensity,
+                                  buttonRadius: buttonRadius,
+                                  personality: activePersonality,
+                                  secondaryAccent:
+                                      dynamicThemeConfig.secondaryColor,
+                                  customThemeRadius:
+                                      settingsConfig.customThemeRadius,
+                                  customThemeGlow:
+                                      settingsConfig.customThemeGlow,
+                                  liquidGlassTint:
+                                      settingsConfig.liquidGlassTint,
+                                  buttonStyle: settingsConfig.appButtonStyle,
+                                )
+                              : AuraTheme.customTheme(
+                                  resolveAccent(darkDynamic?.primary),
+                                  brightness: Brightness.dark,
+                                  isAmoled: settingsConfig.themeMode ==
+                                      AppThemeMode.amoled,
+                                  isBoldText: isBoldText,
+                                  dimWhitePoint: settingsConfig.dimWhitePoint,
+                                  isCalmDensity: isCalmDensity,
+                                  buttonRadius: buttonRadius,
+                                  personality: activePersonality,
+                                  secondaryAccent:
+                                      dynamicThemeConfig.secondaryColor,
+                                  customThemeRadius:
+                                      settingsConfig.customThemeRadius,
+                                  customThemeGlow:
+                                      settingsConfig.customThemeGlow,
+                                  liquidGlassTint:
+                                      settingsConfig.liquidGlassTint,
+                                  buttonStyle: settingsConfig.appButtonStyle,
+                                );
 
-                      final ThemeMode flutterThemeMode;
-                      switch (settingsConfig.themeMode) {
-                        case AppThemeMode.light:
-                          flutterThemeMode = ThemeMode.light;
-                          break;
-                        case AppThemeMode.dark:
-                        case AppThemeMode.amoled:
-                          flutterThemeMode = ThemeMode.dark;
-                          break;
-                        case AppThemeMode.system:
-                          flutterThemeMode = ThemeMode.system;
-                          break;
-                      }
+                          final ThemeMode flutterThemeMode;
+                          switch (settingsConfig.themeMode) {
+                            case AppThemeMode.light:
+                              flutterThemeMode = ThemeMode.light;
+                              break;
+                            case AppThemeMode.dark:
+                            case AppThemeMode.amoled:
+                              flutterThemeMode = ThemeMode.dark;
+                              break;
+                            case AppThemeMode.system:
+                              flutterThemeMode = ThemeMode.system;
+                              break;
+                          }
 
-                      final isDarkTheme = switch (settingsConfig.themeMode) {
-                        AppThemeMode.light => false,
-                        AppThemeMode.dark || AppThemeMode.amoled => true,
-                        AppThemeMode.system =>
-                          MediaQuery.platformBrightnessOf(context) ==
-                              Brightness.dark,
-                      };
+                          final isDarkTheme = switch (settingsConfig.themeMode) {
+                            AppThemeMode.light => false,
+                            AppThemeMode.dark || AppThemeMode.amoled => true,
+                            AppThemeMode.system =>
+                              MediaQuery.platformBrightnessOf(context) ==
+                                  Brightness.dark,
+                          };
 
-                      return AnnotatedRegion<SystemUiOverlayStyle>(
-                        value: SystemUiOverlayStyle(
-                          statusBarColor: Colors.transparent,
-                          statusBarIconBrightness:
-                              isDarkTheme ? Brightness.light : Brightness.dark,
-                          systemNavigationBarColor: Colors.transparent,
-                          systemNavigationBarIconBrightness:
-                              isDarkTheme ? Brightness.light : Brightness.dark,
-                        ),
-                        child: MaterialApp.router(
-                          title: AppConfig.appTitle,
-                          debugShowCheckedModeBanner: false,
-                          restorationScopeId: 'pulsr',
-                          themeMode: flutterThemeMode,
-                          theme: lightTheme,
-                          darkTheme: darkTheme,
-                          builder: (context, child) {
-                            // Expose the active localizations to non-widget code
-                            // (cubits/services) via L10nHolder.
-                            L10nHolder.current = AppLocalizations.of(context);
-                            // Honour both the in-app toggle and the OS
-                            // "Reduce motion" / "Remove animations" setting.
-                            // Overriding `disableAnimations` here makes every
-                            // `PulsrMotion` call site collapse app-wide without
-                            // each widget reading settings directly.
-                            final media = MediaQuery.of(context);
-                            final reduceMotion = settingsConfig.reduceMotion ||
-                                media.disableAnimations;
-                            return MediaQuery(
-                              data: media.copyWith(
-                                disableAnimations: reduceMotion,
-                                // The app ships its own High Contrast mode as a
-                                // theme. Mirror it into MediaQuery so every
-                                // accessibility consumer (notably
-                                // AppBlur.canBlur) sees one signal instead of
-                                // two, and the solid-surface fallback actually
-                                // fires for the in-app toggle.
-                                highContrast: settingsConfig.highContrast ||
-                                    media.highContrast,
-                              ),
-                              child: MediaQuery.withClampedTextScaling(
-                                // Accessibility: allow the full OS text-size
-                                // range (up to 200%). Fixed-height text boxes
-                                // on key surfaces scale via
-                                // MediaQuery.textScalerOf so nothing clips.
-                                minScaleFactor: 0.8,
-                                maxScaleFactor: 2.0,
-                                child: _AppOrientationSystemUiObserver(
-                                  child: HeroMode(
-                                    // A shared-element flight is the largest
-                                    // movement in the product; it must obey the
-                                    // same Reduce Motion contract as every
-                                    // token-driven animation.
-                                    enabled: !reduceMotion,
-                                    child: child ?? const SizedBox.shrink(),
+                          return AnnotatedRegion<SystemUiOverlayStyle>(
+                            value: SystemUiOverlayStyle(
+                              statusBarColor: Colors.transparent,
+                              statusBarIconBrightness: isDarkTheme
+                                  ? Brightness.light
+                                  : Brightness.dark,
+                              systemNavigationBarColor: Colors.transparent,
+                              systemNavigationBarIconBrightness: isDarkTheme
+                                  ? Brightness.light
+                                  : Brightness.dark,
+                            ),
+                            child: MaterialApp.router(
+                              title: AppConfig.appTitle,
+                              debugShowCheckedModeBanner: false,
+                              restorationScopeId: 'pulsr',
+                              themeMode: flutterThemeMode,
+                              theme: lightTheme,
+                              darkTheme: darkTheme,
+                              builder: (context, child) {
+                                // Expose the active localizations to non-widget code
+                                // (cubits/services) via L10nHolder.
+                                L10nHolder.current =
+                                    AppLocalizations.of(context);
+                                // Honour both the in-app toggle and the OS
+                                // "Reduce motion" / "Remove animations" setting.
+                                // Overriding `disableAnimations` here makes every
+                                // `PulsrMotion` call site collapse app-wide without
+                                // each widget reading settings directly.
+                                final media = MediaQuery.of(context);
+                                final reduceMotion =
+                                    settingsConfig.reduceMotion ||
+                                        media.disableAnimations;
+                                return MediaQuery(
+                                  data: media.copyWith(
+                                    disableAnimations: reduceMotion,
+                                    // The app ships its own High Contrast mode as a
+                                    // theme. Mirror it into MediaQuery so every
+                                    // accessibility consumer (notably
+                                    // AppBlur.canBlur) sees one signal instead of
+                                    // two, and the solid-surface fallback actually
+                                    // fires for the in-app toggle.
+                                    highContrast:
+                                        settingsConfig.highContrast ||
+                                            media.highContrast,
                                   ),
-                                ),
-                              ),
-                            );
-                          },
-                          locale: settingsConfig.languageCode == 'system'
-                              ? null
-                              : Locale(settingsConfig.languageCode),
-                          localizationsDelegates: const [
-                            AppLocalizations.delegate,
-                            GlobalMaterialLocalizations.delegate,
-                            GlobalWidgetsLocalizations.delegate,
-                            GlobalCupertinoLocalizations.delegate,
-                          ],
-                          supportedLocales: AppLocalizations.supportedLocales,
-                          routerConfig: router,
-                        ),
+                                  child: MediaQuery.withClampedTextScaling(
+                                    // Accessibility: allow the full OS text-size
+                                    // range (up to 200%). Fixed-height text boxes
+                                    // on key surfaces scale via
+                                    // MediaQuery.textScalerOf so nothing clips.
+                                    minScaleFactor: 0.8,
+                                    maxScaleFactor: 2.0,
+                                    child: _AppOrientationSystemUiObserver(
+                                      child: HeroMode(
+                                        // A shared-element flight is the largest
+                                        // movement in the product; it must obey the
+                                        // same Reduce Motion contract as every
+                                        // token-driven animation.
+                                        enabled: !reduceMotion,
+                                        child:
+                                            child ?? const SizedBox.shrink(),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                              locale: settingsConfig.languageCode == 'system'
+                                  ? null
+                                  : Locale(settingsConfig.languageCode),
+                              localizationsDelegates: const [
+                                AppLocalizations.delegate,
+                                GlobalMaterialLocalizations.delegate,
+                                GlobalWidgetsLocalizations.delegate,
+                                GlobalCupertinoLocalizations.delegate,
+                              ],
+                              supportedLocales:
+                                  AppLocalizations.supportedLocales,
+                              routerConfig: router,
+                            ),
+                          );
+                        },
                       );
                     },
                   );

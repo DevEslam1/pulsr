@@ -7,6 +7,7 @@ import 'package:injectable/injectable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/prefs_keys.dart';
 import '../../core/di/injection.dart';
+import '../../core/theme/theme_personality.dart';
 import '../../core/utils/error_logger.dart';
 import '../../data/db/app_database.dart';
 import '../../domain/repositories/music_repository_interface.dart';
@@ -183,7 +184,8 @@ class ExportBackupUseCase {
       'nowPlayingArtworkSwipe':
           prefs.getString('setting_now_playing_artwork_swipe'),
       'dockStackMode': prefs.getString(PrefsKeys.dockStackMode),
-      'canvasEnabled': prefs.getBool('setting_canvas_enabled') ?? false,
+      'themePersonality': prefs.getString(ThemePersonalityController.prefsKey),
+      'canvasEnabled': prefs.getBool('setting_canvas_enabled') ?? true,
       'canvasAsBackdrop': prefs.getBool('setting_canvas_as_backdrop') ?? false,
       'waveformSeekBar': prefs.getBool('setting_waveform_seek_bar') ?? false,
       'autoThemeByTime': prefs.getBool('setting_auto_theme_by_time') ?? false,
@@ -1151,6 +1153,18 @@ class ImportBackupUseCase {
       if (settings['dockStackMode'] is String) {
         await prefs.setString(
             PrefsKeys.dockStackMode, settings['dockStackMode']);
+        restoredSettingsCount++;
+      }
+      if (settings['themePersonality'] is String) {
+        final rawPersonality = settings['themePersonality'] as String;
+        await prefs.setString(
+            ThemePersonalityController.prefsKey, rawPersonality);
+        final matched = PulsrThemePersonalityId.values
+            .where((id) => id.name == rawPersonality)
+            .firstOrNull;
+        if (matched != null) {
+          await ThemePersonalityController.set(matched);
+        }
         restoredSettingsCount++;
       }
       if (settings['dspPreference'] is String) {

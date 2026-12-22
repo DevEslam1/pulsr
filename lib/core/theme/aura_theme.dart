@@ -5,9 +5,12 @@ import '../constants/app_colors.dart';
 import '../constants/app_radii.dart';
 import 'player_material_colors.dart';
 import 'pulsr_page_transitions.dart';
+import 'theme_personality.dart';
+import '../../features/settings/cubit/settings_state.dart';
 import 'package:pulsr/core/constants/app_spacing.dart';
 import 'package:pulsr/core/constants/app_typography.dart';
 export 'pulsr_elevation.dart';
+export 'theme_personality.dart';
 
 /// The single app typeface. Applied to [ThemeData], its text theme and every
 /// component style so no surface silently falls back to the platform font.
@@ -489,21 +492,37 @@ class AuraTheme {
   /// the user's accent seed (custom/system/artwork) instead of forcing
   /// dark-AMOLED cyan everywhere, while genuinely raising text/outline
   /// contrast (the palette and component outlines differ from [customTheme]).
-  static ThemeData highContrastThemeFor(Brightness brightness,
-      {Color seed = AppColors.accentCyan,
-      bool isBoldText = false,
-      bool dimWhitePoint = false,
-      bool isCalmDensity = false,
-      BorderRadius? buttonRadius}) {
+  static ThemeData highContrastThemeFor(
+    Brightness brightness, {
+    Color seed = AppColors.accentCyan,
+    bool isBoldText = false,
+    bool dimWhitePoint = false,
+    bool isCalmDensity = false,
+    BorderRadius? buttonRadius,
+    PulsrThemePersonality? personality,
+    Color? secondaryAccent,
+    double customThemeRadius = 24.0,
+    bool customThemeGlow = true,
+    double liquidGlassTint = 0.80,
+    AppButtonStyle buttonStyle = AppButtonStyle.rectangular,
+  }) {
     final isDark = brightness == Brightness.dark;
-    return customTheme(seed,
-        brightness: brightness,
-        isAmoled: isDark ? true : false,
-        isBoldText: isBoldText,
-        dimWhitePoint: dimWhitePoint,
-        isHighContrast: true,
-        isCalmDensity: isCalmDensity,
-        buttonRadius: buttonRadius);
+    return customTheme(
+      seed,
+      brightness: brightness,
+      isAmoled: isDark ? true : false,
+      isBoldText: isBoldText,
+      dimWhitePoint: dimWhitePoint,
+      isHighContrast: true,
+      isCalmDensity: isCalmDensity,
+      buttonRadius: buttonRadius,
+      personality: personality,
+      secondaryAccent: secondaryAccent,
+      customThemeRadius: customThemeRadius,
+      customThemeGlow: customThemeGlow,
+      liquidGlassTint: liquidGlassTint,
+      buttonStyle: buttonStyle,
+    );
   }
 
   /// Gold tier marker that stays legible on a light surface: darken the brand
@@ -1071,11 +1090,46 @@ class AuraTheme {
     bool isHighContrast = false,
     bool isCalmDensity = false,
     BorderRadius? buttonRadius,
+    PulsrThemePersonality? personality,
+    Color? secondaryAccent,
+    double customThemeRadius = 24.0,
+    bool customThemeGlow = true,
+    double liquidGlassTint = 0.80,
+    AppButtonStyle buttonStyle = AppButtonStyle.rectangular,
   }) {
+    final activePersonality = personality ??
+        PulsrThemePersonality.forId(PulsrThemePersonalityId.auroraGlass);
+    final cardR =
+        activePersonality.cardRadius(customThemeRadius: customThemeRadius);
+    final sheetR =
+        activePersonality.sheetRadius(customThemeRadius: customThemeRadius);
+    final dialogR =
+        activePersonality.dialogRadius(customThemeRadius: customThemeRadius);
+    final tileR =
+        activePersonality.tileRadius(customThemeRadius: customThemeRadius);
+    final chipR = buttonStyle == AppButtonStyle.capsule
+        ? 999.0
+        : (buttonStyle == AppButtonStyle.rectangular
+            ? activePersonality.resolveRadius(6.0,
+                customThemeRadius: customThemeRadius, min: 2.0, max: 10.0)
+            : activePersonality.chipRadius(
+                customThemeRadius: customThemeRadius));
+    final inputR =
+        activePersonality.inputRadius(customThemeRadius: customThemeRadius);
+    final btnR = activePersonality.buttonRadius(buttonStyle,
+        customThemeRadius: customThemeRadius);
     // "Button style" in Settings → Look resolves to one radius used by every
     // Material button, so changing it changes real buttons rather than only
     // chips and section headers.
-    final resolvedButtonRadius = buttonRadius ?? AppRadii.buttonRadius;
+    final resolvedButtonRadius = buttonRadius ?? BorderRadius.circular(btnR);
+    final iconBtnR = buttonStyle == AppButtonStyle.capsule
+        ? 999.0
+        : activePersonality.resolveRadius(12.0,
+            customThemeRadius: customThemeRadius, min: 4.0, max: 20.0);
+    final tooltipR = activePersonality.resolveRadius(10.0,
+        customThemeRadius: customThemeRadius, min: 4.0, max: 16.0);
+    final checkboxR = activePersonality.resolveRadius(6.0,
+        customThemeRadius: customThemeRadius, min: 2.0, max: 10.0);
     final p = _palette(accent, brightness, isAmoled,
         dimWhitePoint: dimWhitePoint,
         isHighContrast: isHighContrast,
@@ -1087,7 +1141,50 @@ class AuraTheme {
     );
     final isDark = p.isDark;
     final outlineWidth = isHighContrast ? 1.6 : 1.0;
+    final borderW = isHighContrast
+        ? outlineWidth
+        : (outlineWidth * activePersonality.borderWidth);
     final focusRingWidth = isHighContrast ? 2.6 : 1.5;
+    final resolvedSecondary =
+        secondaryAccent ?? activePersonality.signatureSecondary;
+    final onSecondary =
+        ThemeData.estimateBrightnessForColor(resolvedSecondary) ==
+                Brightness.dark
+            ? Colors.white
+            : AppColors.onBright;
+    final secondaryContainer =
+        resolvedSecondary.withValues(alpha: p.isDark ? 0.16 : 0.12);
+    final onSecondaryContainer = isDark ? resolvedSecondary : p.textPrimary;
+
+    final glassActive =
+        activePersonality.glassTintMultiplier > 0 && !isHighContrast;
+    final clampedTint = liquidGlassTint.clamp(0.0, 1.0);
+    final cardColor =
+        activePersonality.surfaceStyle == PulsrSurfaceStyle.flatMinimal
+            ? p.surface
+            : (glassActive
+                ? Color.alphaBlend(
+                    p.accent.withValues(
+                        alpha: 0.03 *
+                            activePersonality.glassTintMultiplier *
+                            clampedTint),
+                    p.surfaceContainer,
+                  )
+                : p.surfaceContainer);
+    final cardElevation = isHighContrast
+        ? 0.0
+        : (activePersonality.surfaceStyle == PulsrSurfaceStyle.tonalElevated
+            ? 2.0 * activePersonality.shadowStrength
+            : 0.0);
+    final sheetBg = glassActive
+        ? Color.alphaBlend(
+            p.accent.withValues(
+                alpha:
+                    0.04 * activePersonality.glassTintMultiplier * clampedTint),
+            p.surface,
+          )
+        : p.surface;
+
     final baseTextTheme =
         (isDark ? ThemeData.dark().textTheme : ThemeData.light().textTheme)
             .apply(
@@ -1099,31 +1196,50 @@ class AuraTheme {
       displayLarge: baseTextTheme.displayLarge?.copyWith(
           color: p.textPrimary,
           fontWeight: isBoldText ? FontWeight.w900 : FontWeight.w800,
-          letterSpacing: AppTracking.display,
+          letterSpacing:
+              AppTracking.display + activePersonality.displayTrackingOffset,
           fontFamily: fontFamily,
           fontFamilyFallback: fontFallbacks),
       displayMedium: baseTextTheme.displayMedium?.copyWith(
           color: p.textPrimary,
           fontWeight: isBoldText ? FontWeight.w900 : FontWeight.w800,
-          letterSpacing: AppTracking.display,
+          letterSpacing:
+              AppTracking.display + activePersonality.displayTrackingOffset,
+          fontFamily: fontFamily,
+          fontFamilyFallback: fontFallbacks),
+      displaySmall: baseTextTheme.displaySmall?.copyWith(
+          color: p.textPrimary,
+          fontWeight: isBoldText ? FontWeight.w900 : FontWeight.w800,
+          letterSpacing:
+              AppTracking.display + activePersonality.displayTrackingOffset,
+          fontFamily: fontFamily,
+          fontFamilyFallback: fontFallbacks),
+      headlineLarge: baseTextTheme.headlineLarge?.copyWith(
+          color: p.textPrimary,
+          fontWeight: isBoldText ? FontWeight.w900 : FontWeight.w800,
+          letterSpacing:
+              AppTracking.heading + activePersonality.displayTrackingOffset,
           fontFamily: fontFamily,
           fontFamilyFallback: fontFallbacks),
       headlineMedium: baseTextTheme.headlineMedium?.copyWith(
           color: p.textPrimary,
           fontWeight: isBoldText ? FontWeight.w900 : FontWeight.w800,
-          letterSpacing: AppTracking.heading,
+          letterSpacing:
+              AppTracking.heading + activePersonality.displayTrackingOffset,
           fontFamily: fontFamily,
           fontFamilyFallback: fontFallbacks),
       headlineSmall: baseTextTheme.headlineSmall?.copyWith(
           color: p.textPrimary,
           fontWeight: isBoldText ? FontWeight.w900 : FontWeight.w800,
-          letterSpacing: AppTracking.heading,
+          letterSpacing:
+              AppTracking.heading + activePersonality.displayTrackingOffset,
           fontFamily: fontFamily,
           fontFamilyFallback: fontFallbacks),
       titleLarge: baseTextTheme.titleLarge?.copyWith(
           color: p.textPrimary,
           fontWeight: isBoldText ? FontWeight.w800 : FontWeight.w700,
-          letterSpacing: AppTracking.title,
+          letterSpacing:
+              AppTracking.title + activePersonality.displayTrackingOffset,
           fontFamily: fontFamily,
           fontFamilyFallback: fontFallbacks),
       titleMedium: baseTextTheme.titleMedium?.copyWith(
@@ -1157,25 +1273,38 @@ class AuraTheme {
       labelLarge: baseTextTheme.labelLarge?.copyWith(
           color: p.onAccent,
           fontWeight: isBoldText ? FontWeight.w800 : FontWeight.w700,
+          letterSpacing: activePersonality.labelTrackingOffset,
           fontSize: AppFontSize.body,
+          fontFamily: fontFamily,
+          fontFamilyFallback: fontFallbacks),
+      labelMedium: baseTextTheme.labelMedium?.copyWith(
+          color: p.textSecondary,
+          fontWeight: isBoldText ? FontWeight.w700 : FontWeight.w600,
+          letterSpacing:
+              AppTracking.label + activePersonality.labelTrackingOffset,
+          fontSize: AppFontSize.label,
           fontFamily: fontFamily,
           fontFamilyFallback: fontFallbacks),
       labelSmall: baseTextTheme.labelSmall?.copyWith(
           color: p.textTertiary,
           fontWeight: FontWeight.w800,
-          letterSpacing: AppTracking.wide,
+          letterSpacing:
+              AppTracking.wide + activePersonality.labelTrackingOffset,
           fontSize: AppFontSize.caption,
           fontFamily: fontFamily,
           fontFamilyFallback: fontFallbacks),
     );
 
+    final inputBorderRadius = BorderRadius.circular(inputR);
     final outlineBorder = OutlineInputBorder(
-      borderRadius: AppRadii.r16All,
-      borderSide: BorderSide(color: p.hairline, width: outlineWidth),
+      borderRadius: inputBorderRadius,
+      borderSide: BorderSide(color: p.hairline, width: borderW),
     );
 
     return ThemeData(
       useMaterial3: true,
+      visualDensity:
+          isCalmDensity ? VisualDensity.comfortable : VisualDensity.standard,
       focusColor: p.accent.withValues(alpha: 0.20),
       // Android predictive-back page transitions; other platforms keep their
       // framework defaults.
@@ -1212,17 +1341,17 @@ class AuraTheme {
           ),
         ),
       ),
-      extensions: [p, surfacePalette],
+      extensions: [p, surfacePalette, activePersonality],
       colorScheme: ColorScheme(
         brightness: brightness,
         primary: p.accent,
         onPrimary: p.onAccent,
         primaryContainer: p.accentContainer,
         onPrimaryContainer: isDark ? p.accent : p.textPrimary,
-        secondary: p.accent,
-        onSecondary: p.onAccent,
-        secondaryContainer: p.accentContainer,
-        onSecondaryContainer: isDark ? p.accent : p.textPrimary,
+        secondary: resolvedSecondary,
+        onSecondary: onSecondary,
+        secondaryContainer: secondaryContainer,
+        onSecondaryContainer: onSecondaryContainer,
         surface: p.surface,
         onSurface: p.textPrimary,
         onSurfaceVariant: p.textSecondary,
@@ -1239,6 +1368,11 @@ class AuraTheme {
         onError: p.onError,
       ),
       textTheme: textTheme,
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: p.accent,
+        selectionColor: p.accent.withValues(alpha: 0.28),
+        selectionHandleColor: p.accent,
+      ),
       splashFactory: InkSparkle.splashFactory,
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
@@ -1257,16 +1391,17 @@ class AuraTheme {
             fontFamilyFallback: fontFallbacks,
             fontSize: AppFontSize.titleLarge,
             fontWeight: FontWeight.w800,
-            letterSpacing: AppTracking.title),
+            letterSpacing:
+                AppTracking.title + activePersonality.displayTrackingOffset),
         iconTheme: IconThemeData(color: p.textPrimary),
       ),
       cardTheme: CardThemeData(
-        color: p.surfaceContainer,
+        color: cardColor,
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
+        elevation: cardElevation,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.cardRadius,
-          side: BorderSide(color: p.hairline, width: outlineWidth),
+          borderRadius: BorderRadius.circular(cardR),
+          side: BorderSide(color: p.hairline, width: borderW),
         ),
         margin: EdgeInsets.zero,
       ),
@@ -1316,11 +1451,11 @@ class AuraTheme {
         unselectedLabelColor: p.textSecondary,
         indicator: BoxDecoration(
           color: p.accent,
-          borderRadius: AppRadii.r20All,
+          borderRadius: BorderRadius.circular(chipR),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
         dividerColor: Colors.transparent,
-        splashBorderRadius: AppRadii.r20All,
+        splashBorderRadius: BorderRadius.circular(chipR),
         labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         labelStyle: const TextStyle(
             fontFamily: fontFamily,
@@ -1351,8 +1486,8 @@ class AuraTheme {
         padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
         shape: RoundedRectangleBorder(
-            borderRadius: AppRadii.chipRadius,
-            side: BorderSide(color: p.hairline, width: outlineWidth)),
+            borderRadius: BorderRadius.circular(chipR),
+            side: BorderSide(color: p.hairline, width: borderW)),
         labelStyle: TextStyle(
             color: p.textSecondary,
             fontFamily: fontFamily,
@@ -1382,13 +1517,13 @@ class AuraTheme {
           overlayColor:
               WidgetStatePropertyAll(p.accent.withValues(alpha: 0.08)),
           side: WidgetStatePropertyAll(
-              BorderSide(color: p.hairline, width: outlineWidth)),
+              BorderSide(color: p.hairline, width: borderW)),
           minimumSize: const WidgetStatePropertyAll(
             Size(AppSpacing.minTouchTarget, AppSpacing.minTouchTarget),
           ),
           tapTargetSize: MaterialTapTargetSize.padded,
-          shape: const WidgetStatePropertyAll(
-              RoundedRectangleBorder(borderRadius: AppRadii.r20All)),
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(chipR))),
           textStyle: WidgetStatePropertyAll(TextStyle(
             fontFamily: fontFamily,
             fontFamilyFallback: fontFallbacks,
@@ -1406,8 +1541,8 @@ class AuraTheme {
         surfaceTintColor: Colors.transparent,
         elevation: isHighContrast ? 8 : 18,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.cardRadius,
-          side: BorderSide(color: p.hairline, width: outlineWidth),
+          borderRadius: BorderRadius.circular(cardR),
+          side: BorderSide(color: p.hairline, width: borderW),
         ),
         textStyle: TextStyle(
           color: p.textPrimary,
@@ -1429,18 +1564,20 @@ class AuraTheme {
             Size(AppSpacing.minTouchTarget, AppSpacing.minTouchTarget),
           ),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: AppRadii.r14All),
+            RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(iconBtnR)),
           ),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: p.surface,
-        modalBackgroundColor: p.surface,
-        elevation: 24,
+        backgroundColor: sheetBg,
+        modalBackgroundColor: sheetBg,
+        elevation: isHighContrast ? 0 : (isCalmDensity ? 8 : 20),
         dragHandleColor: p.borderStrong,
         dragHandleSize: const Size(40, 4.5),
-        shape: const RoundedRectangleBorder(
-            borderRadius: AppRadii.bottomSheetRadius),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(sheetR)),
+        ),
         surfaceTintColor: Colors.transparent,
         clipBehavior: Clip.antiAlias,
       ),
@@ -1454,7 +1591,8 @@ class AuraTheme {
           fontFamilyFallback: fontFallbacks,
           fontSize: AppFontSize.title,
           fontWeight: FontWeight.w800,
-          letterSpacing: AppTracking.title,
+          letterSpacing:
+              AppTracking.title + activePersonality.displayTrackingOffset,
         ),
         contentTextStyle: TextStyle(
           color: p.textSecondary,
@@ -1464,8 +1602,8 @@ class AuraTheme {
           height: 1.45,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.dialogRadius,
-          side: BorderSide(color: p.hairline, width: outlineWidth),
+          borderRadius: BorderRadius.circular(dialogR),
+          side: BorderSide(color: p.hairline, width: borderW),
         ),
       ),
       listTileTheme: ListTileThemeData(
@@ -1473,6 +1611,10 @@ class AuraTheme {
         textColor: p.textPrimary,
         selectedColor: p.accent,
         minTileHeight: AppSpacing.minTouchTarget,
+        contentPadding: isCalmDensity
+            ? const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg, vertical: AppSpacing.xs)
+            : const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         titleTextStyle: TextStyle(
           color: p.textPrimary,
           fontFamily: fontFamily,
@@ -1487,7 +1629,8 @@ class AuraTheme {
           fontSize: AppFontSize.label,
           fontWeight: FontWeight.w500,
         ),
-        shape: RoundedRectangleBorder(borderRadius: AppRadii.tileRadius),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tileR)),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: isDark ? p.surfaceContainerHigh : p.surfaceElevated,
@@ -1501,8 +1644,8 @@ class AuraTheme {
             fontSize: AppFontSize.bodySmall),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.r14All,
-          side: BorderSide(color: p.hairline, width: outlineWidth),
+          borderRadius: BorderRadius.circular(tileR),
+          side: BorderSide(color: p.hairline, width: borderW),
         ),
       ),
       switchTheme: SwitchThemeData(
@@ -1521,7 +1664,7 @@ class AuraTheme {
           if (states.contains(WidgetState.selected)) return Colors.transparent;
           return isHighContrast ? p.borderStrong : p.hairline;
         }),
-        trackOutlineWidth: WidgetStatePropertyAll(outlineWidth),
+        trackOutlineWidth: WidgetStatePropertyAll(borderW),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {
@@ -1533,7 +1676,8 @@ class AuraTheme {
           color: isHighContrast ? p.borderStrong : p.textSecondary,
           width: isHighContrast ? 2.0 : 1.6,
         ),
-        shape: const RoundedRectangleBorder(borderRadius: AppRadii.r6All),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(checkboxR)),
       ),
       radioTheme: RadioThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {
@@ -1544,10 +1688,10 @@ class AuraTheme {
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
           color: isDark ? p.surfaceContainerHigh : p.textPrimary,
-          borderRadius: AppRadii.r10All,
+          borderRadius: BorderRadius.circular(tooltipR),
           border: Border.all(
             color: isDark ? p.hairline : Colors.transparent,
-            width: outlineWidth,
+            width: borderW,
           ),
         ),
         textStyle: TextStyle(
@@ -1632,15 +1776,15 @@ class AuraTheme {
         border: outlineBorder,
         enabledBorder: outlineBorder,
         focusedBorder: OutlineInputBorder(
-          borderRadius: AppRadii.r16All,
+          borderRadius: inputBorderRadius,
           borderSide: BorderSide(color: p.accent, width: focusRingWidth),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: AppRadii.r16All,
-          borderSide: BorderSide(color: p.error, width: outlineWidth + 0.4),
+          borderRadius: inputBorderRadius,
+          borderSide: BorderSide(color: p.error, width: borderW + 0.4),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: AppRadii.r16All,
+          borderRadius: inputBorderRadius,
           borderSide: BorderSide(color: p.error, width: focusRingWidth),
         ),
       ),
@@ -1687,7 +1831,7 @@ class AuraTheme {
           tapTargetSize: MaterialTapTargetSize.padded,
           side: BorderSide(
               color: isHighContrast ? p.borderStrong : p.hairline,
-              width: outlineWidth),
+              width: borderW),
           padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.s20, vertical: AppSpacing.s14),
           shape: RoundedRectangleBorder(borderRadius: resolvedButtonRadius),
@@ -1704,10 +1848,92 @@ class AuraTheme {
             minimumSize: const Size(
                 AppSpacing.minTouchTarget, AppSpacing.minTouchTarget),
             tapTargetSize: MaterialTapTargetSize.padded,
+            shape: RoundedRectangleBorder(borderRadius: resolvedButtonRadius),
             textStyle: const TextStyle(
                 fontFamily: fontFamily,
                 fontFamilyFallback: fontFallbacks,
                 fontWeight: FontWeight.w700)),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: p.accent,
+        foregroundColor: p.onAccent,
+        elevation: customThemeGlow ? 4 : 0,
+        highlightElevation: customThemeGlow ? 6 : 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(
+            activePersonality.resolveRadius(16.0,
+                customThemeRadius: customThemeRadius, min: 8.0, max: 28.0),
+          ),
+        ),
+      ),
+      searchBarTheme: SearchBarThemeData(
+        backgroundColor: WidgetStatePropertyAll(p.surfaceContainer),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(0),
+        side: WidgetStatePropertyAll(
+            BorderSide(color: p.hairline, width: borderW)),
+        shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: inputBorderRadius)),
+        hintStyle: WidgetStatePropertyAll(TextStyle(
+          color: p.textTertiary,
+          fontFamily: fontFamily,
+          fontFamilyFallback: fontFallbacks,
+          fontSize: AppFontSize.body,
+        )),
+        textStyle: WidgetStatePropertyAll(TextStyle(
+          color: p.textPrimary,
+          fontFamily: fontFamily,
+          fontFamilyFallback: fontFallbacks,
+          fontSize: AppFontSize.body,
+        )),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: p.surfaceContainer,
+          border: outlineBorder,
+          enabledBorder: outlineBorder,
+          focusedBorder: OutlineInputBorder(
+            borderRadius: inputBorderRadius,
+            borderSide: BorderSide(color: p.accent, width: focusRingWidth),
+          ),
+        ),
+        menuStyle: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(
+              isDark ? p.surfaceContainerHigh : p.surfaceElevated),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(cardR),
+            side: BorderSide(color: p.hairline, width: borderW),
+          )),
+        ),
+      ),
+      expansionTileTheme: ExpansionTileThemeData(
+        iconColor: p.accent,
+        collapsedIconColor: p.textSecondary,
+        textColor: p.textPrimary,
+        collapsedTextColor: p.textPrimary,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tileR),
+        ),
+        collapsedShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tileR),
+        ),
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: p.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(dialogR),
+          side: BorderSide(color: p.hairline, width: borderW),
+        ),
+      ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: p.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(dialogR),
+          side: BorderSide(color: p.hairline, width: borderW),
+        ),
       ),
       scrollbarTheme: ScrollbarThemeData(
         thickness: const WidgetStatePropertyAll<double>(6.0),

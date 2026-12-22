@@ -79,6 +79,250 @@ mixin SettingsAppearanceSection
           ),
         ),
 
+        // UI Personality Picker
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xs),
+          child: ValueListenableBuilder<PulsrThemePersonalityId>(
+            valueListenable: ThemePersonalityController.personality,
+            builder: (context, activeId, _) {
+              final active = PulsrThemePersonality.forId(activeId);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'UI Personality',
+                        style: TextStyle(
+                          color: p.textSecondary,
+                          fontSize: AppFontSize.caption,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: AppTracking.overline,
+                        ),
+                      ),
+                      Text(
+                        active.displayName,
+                        style: TextStyle(
+                          color: p.accent,
+                          fontSize: AppFontSize.caption,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.s10),
+                  SizedBox(
+                    height: 108,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: PulsrThemePersonality.allIds.length,
+                      separatorBuilder: (_, __) =>
+                          const SizedBox(width: AppSpacing.s10),
+                      itemBuilder: (context, index) {
+                        final id = PulsrThemePersonality.allIds[index];
+                        final item = PulsrThemePersonality.forId(id);
+                        final isSelected = id == activeId;
+                        final cardRadius = item.cardRadius();
+                        final miniCardRadius =
+                            (8.0 * item.radiusScale).clamp(0.0, 12.0);
+                        final miniPillRadius =
+                            (999.0 * item.radiusScale).clamp(2.0, 999.0);
+                        final cardBg = item.prefersDarkSurface
+                            ? (item.prefersAmoled
+                                ? const Color(0xFF000000)
+                                : const Color(0xFF141418))
+                            : const Color(0xFFF6F4EF);
+                        final miniSurface = item.prefersDarkSurface
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.black.withValues(alpha: 0.06);
+                        final titleColor = item.prefersDarkSurface
+                            ? Colors.white
+                            : const Color(0xFF18181B);
+                        final taglineColor = item.prefersDarkSurface
+                            ? Colors.white.withValues(alpha: 0.65)
+                            : const Color(0xFF52525B);
+
+                        return Semantics(
+                          button: true,
+                          selected: isSelected,
+                          label: '${item.displayName}, ${item.tagline}',
+                          child: GestureDetector(
+                            onTap: () {
+                              PulsrHaptics.selection();
+                              ThemePersonalityController.set(id);
+                            },
+                            child: AnimatedContainer(
+                              duration: context.motionMs(200),
+                              width: 138,
+                              padding: const EdgeInsets.all(AppSpacing.s10),
+                              decoration: BoxDecoration(
+                                color: cardBg,
+                                borderRadius: BorderRadius.circular(cardRadius),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? p.accent
+                                      : item.signatureAccent.withValues(
+                                          alpha: 0.35),
+                                  width: isSelected
+                                      ? (item.borderWidth < 1.5
+                                          ? 2.0
+                                          : item.borderWidth + 0.5)
+                                      : item.borderWidth,
+                                ),
+                                boxShadow:
+                                    isSelected && item.glowMultiplier > 0.0
+                                        ? [
+                                            BoxShadow(
+                                              color: p.accent.withValues(
+                                                alpha: (0.28 *
+                                                        item.glowMultiplier)
+                                                    .clamp(0.0, 0.45),
+                                              ),
+                                              blurRadius: 12,
+                                              spreadRadius: 0.5,
+                                            ),
+                                          ]
+                                        : null,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Dual-tone signature gradient bar + check badge
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Container(
+                                          height: 5,
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                                miniPillRadius),
+                                            gradient: LinearGradient(
+                                              colors: [
+                                                item.signatureAccent,
+                                                item.signatureSecondary,
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      if (isSelected) ...[
+                                        const SizedBox(width: AppSpacing.xs),
+                                        Container(
+                                          width: 16,
+                                          height: 16,
+                                          decoration: BoxDecoration(
+                                            color: p.accent,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Icon(
+                                            Icons.check_rounded,
+                                            size: 11,
+                                            color: p.onAccent,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  // Mini-UI silhouette reflecting real geometry
+                                  Container(
+                                    height: 26,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.xs,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: miniSurface,
+                                      borderRadius: BorderRadius.circular(
+                                          miniCardRadius),
+                                      border: Border.all(
+                                        color: item.signatureAccent
+                                            .withValues(alpha: 0.2),
+                                        width: item.borderWidth
+                                            .clamp(0.5, 1.5),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 14,
+                                          height: 14,
+                                          decoration: BoxDecoration(
+                                            color: item.signatureAccent
+                                                .withValues(alpha: 0.85),
+                                            borderRadius: BorderRadius.circular(
+                                              (4.0 * item.radiusScale)
+                                                  .clamp(0.0, 7.0),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Expanded(
+                                          child: Container(
+                                            height: 4,
+                                            decoration: BoxDecoration(
+                                              color: titleColor.withValues(
+                                                  alpha: 0.35),
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                      miniPillRadius),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Container(
+                                          width: 22,
+                                          height: 12,
+                                          decoration: BoxDecoration(
+                                            color: item.signatureSecondary,
+                                            borderRadius: BorderRadius.circular(
+                                                miniPillRadius),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    item.displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: titleColor,
+                                      fontSize: AppFontSize.label,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    item.tagline,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: taglineColor,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+
         // Accent Color Palette
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(

@@ -19,7 +19,10 @@ extension SettingsPrefsLoader on SettingsCubit {
       (e) => e.name == visualDensityStr,
       orElse: () => VisualDensityMode.comfortable,
     );
-    final customAccentValue = prefs.getInt(SettingsCubit._keyCustomAccent) ?? 0xFF9B9EF5;
+    // Default to AppColors.customAccents.first (Pulsr Crimson 0xFFE11D48)
+    // instead of legacy 0xFF9B9EF5 lavender not present in customAccents.
+    final customAccentValue =
+        prefs.getInt(SettingsCubit._keyCustomAccent) ?? 0xFFE11D48;
 
     final rawPlayerThemeStr = prefs.getString(SettingsCubit._keyPlayerThemeMode);
     final playerThemeMode = PlayerThemeMode.fromName(rawPlayerThemeStr);
