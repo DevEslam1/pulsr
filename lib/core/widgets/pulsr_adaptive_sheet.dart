@@ -1,9 +1,11 @@
 // lib/core/widgets/pulsr_adaptive_sheet.dart
 import 'dart:math' as math;
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulsr/core/constants/app_colors.dart';
 
+import '../../features/settings/cubit/settings_cubit.dart';
 import '../constants/app_radii.dart';
 import '../constants/app_spacing.dart';
 import '../constants/app_typography.dart';
@@ -136,7 +138,19 @@ class PulsrAdaptiveSheet extends StatelessWidget {
                     vertical: vp.isShortHeight ? AppSpacing.xs : AppSpacing.md,
                   ),
                   child: ClipRRect(
-                    borderRadius: AppRadii.dialogRadius,
+                    borderRadius: () {
+                      double customRadius = 24.0;
+                      try {
+                        customRadius = ctx.select<SettingsCubit, double>(
+                          (c) => c.state.customThemeRadius,
+                        );
+                      } catch (_) {}
+                      return BorderRadius.circular(
+                        ctx.personality.dialogRadius(
+                          customThemeRadius: customRadius,
+                        ),
+                      );
+                    }(),
                     child: Material(
                       color: Colors.transparent,
                       child: PulsrAdaptiveSheet(
@@ -276,10 +290,30 @@ class PulsrAdaptiveSheet extends StatelessWidget {
         (MediaQuery.maybeHighContrastOf(context) ?? false) ||
             p.isHighContrast;
 
+    final personality = context.personality;
+    double customRadius = 24.0;
+    double liquidGlassTint = 0.80;
+    try {
+      (customRadius, liquidGlassTint) =
+          context.select<SettingsCubit, (double, double)>(
+        (c) => (c.state.customThemeRadius, c.state.liquidGlassTint),
+      );
+    } catch (_) {}
+
     final rawSurface = p.isDark ? p.surface : p.surfaceElevated;
+    final double baseAlpha;
+    if (isHighContrast) {
+      baseAlpha = 1.0;
+    } else if (personality.glassTintMultiplier > 0) {
+      final tintFactor =
+          (liquidGlassTint * personality.glassTintMultiplier).clamp(0.0, 1.0);
+      baseAlpha = (0.90 + 0.08 * tintFactor).clamp(0.90, 0.98);
+    } else {
+      baseAlpha = p.isDark ? 0.97 : 0.98;
+    }
     final baseSurfaceColor = isHighContrast
         ? rawSurface
-        : rawSurface.withValues(alpha: p.isDark ? 0.97 : 0.98);
+        : rawSurface.withValues(alpha: baseAlpha);
 
     final topBlendColor = isHighContrast
         ? baseSurfaceColor
@@ -289,8 +323,18 @@ class PulsrAdaptiveSheet extends StatelessWidget {
           );
 
     final effectiveBorderRadius = isDialog
-        ? AppRadii.dialogRadius
-        : (vp.isTablet ? AppRadii.r28All : AppRadii.bottomSheetRadius);
+        ? BorderRadius.circular(
+            personality.dialogRadius(customThemeRadius: customRadius),
+          )
+        : (vp.isTablet
+            ? BorderRadius.circular(
+                personality.sheetRadius(customThemeRadius: customRadius),
+              )
+            : BorderRadius.vertical(
+                top: Radius.circular(
+                  personality.sheetRadius(customThemeRadius: customRadius),
+                ),
+              ));
 
     final Widget content = PulsrSheetScope(
       isDialog: isDialog,
@@ -332,8 +376,9 @@ class PulsrAdaptiveSheet extends StatelessWidget {
                       width: AppSpacing.s40,
                       height: 4.5,
                       decoration: BoxDecoration(
-                        color: (p.isDark ? Colors.white : Colors.black)
-                            .withValues(alpha: isHighContrast ? 0.58 : 0.26),
+                        color: p.textTertiary.withValues(
+                          alpha: isHighContrast ? 0.70 : 0.38,
+                        ),
                         borderRadius: AppRadii.full,
                       ),
                     ),
@@ -395,7 +440,7 @@ class PulsrAdaptiveSheet extends StatelessWidget {
                 : (p.isDark
                     ? AppColors.specularAt(p.isAmoled ? 0.16 : 0.11)
                     : p.hairline),
-            width: isHighContrast ? 1.5 : 1.0,
+            width: isHighContrast ? 1.5 : (1.0 * personality.borderWidth),
           ),
           boxShadow: PulsrElevation.level3(context),
         ),

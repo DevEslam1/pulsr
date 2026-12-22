@@ -1,14 +1,16 @@
 // lib/core/widgets/pulsr_dialog.dart
 import 'dart:async';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulsr/core/constants/app_colors.dart';
 import 'package:pulsr/core/constants/app_spacing.dart';
 import 'package:pulsr/core/constants/app_typography.dart';
 
-import '../constants/app_radii.dart';
+import '../../features/settings/cubit/settings_cubit.dart';
 import '../motion/pulsr_motion.dart';
 import '../responsive/responsive_values.dart';
 import '../theme/aura_theme.dart';
+import '../theme/pulsr_button_style.dart';
 import '../theme/scrim_tokens.dart';
 import '../utils/l10n_extensions.dart';
 import 'glass_container.dart';
@@ -94,80 +96,95 @@ class PulsrDialogHelper {
     return showCustomDialog<bool>(
       context,
       useRootNavigator: useRootNavigator,
-      builder: (ctx) => PulsrDialog(
-        icon: icon != null
-            ? Icon(
-                icon,
-                size: 26,
-                color: activeTone,
-              )
-            : null,
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-            fontSize: AppFontSize.title,
-          ),
-        ),
-        content: Text(
-          message,
-          style: TextStyle(
-            color: p.textSecondary,
-            fontSize: AppFontSize.body,
-            height: 1.45,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            style: TextButton.styleFrom(
-              foregroundColor: p.textSecondary,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: AppRadii.r12All,
-              ),
-            ),
-            child: Text(
-              cancel,
-              style: const TextStyle(fontWeight: FontWeight.w700),
+      builder: (ctx) {
+        final personality = ctx.personality;
+        final buttonStyle = ctx.appButtonStyle;
+        double customRadius = 24.0;
+        try {
+          customRadius = ctx.select<SettingsCubit, double>(
+            (c) => c.state.customThemeRadius,
+          );
+        } catch (_) {}
+        final buttonShape = RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(
+            personality.buttonRadius(
+              buttonStyle,
+              customThemeRadius: customRadius,
             ),
           ),
-          FilledButton(
-            onPressed: () {
-              // Feedback follows the action's role, not the button's English
-              // label: a localized "حذف"/"Löschen" must still feel destructive.
-              if (isDestructive) {
-                PulsrHaptics.heavyImpact();
-              } else {
-                PulsrHaptics.selectionClick();
-              }
-              Navigator.of(ctx).pop(true);
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: isDestructive ? p.error : p.accent,
-              foregroundColor: isDestructive ? p.onError : p.onAccent,
-              minimumSize: const Size(
-                AppSpacing.minTouchTarget,
-                AppSpacing.minTouchTarget,
-              ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.s20,
-                vertical: AppSpacing.sm,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: AppRadii.r12All,
-              ),
-            ),
-            child: Text(
-              confirm,
-              style: const TextStyle(fontWeight: FontWeight.w800),
+        );
+
+        return PulsrDialog(
+          icon: icon != null
+              ? Icon(
+                  icon,
+                  size: 26,
+                  color: activeTone,
+                )
+              : null,
+          title: Text(
+            title,
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: AppFontSize.title,
             ),
           ),
-        ],
-      ),
+          content: Text(
+            message,
+            style: TextStyle(
+              color: p.textSecondary,
+              fontSize: AppFontSize.body,
+              height: 1.45,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              style: TextButton.styleFrom(
+                foregroundColor: p.textSecondary,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                shape: buttonShape,
+              ),
+              child: Text(
+                cancel,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            FilledButton(
+              onPressed: () {
+                // Feedback follows the action's role, not the button's English
+                // label: a localized "حذف"/"Löschen" must still feel destructive.
+                if (isDestructive) {
+                  PulsrHaptics.heavyImpact();
+                } else {
+                  PulsrHaptics.selectionClick();
+                }
+                Navigator.of(ctx).pop(true);
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: isDestructive ? p.error : p.accent,
+                foregroundColor: isDestructive ? p.onError : p.onAccent,
+                minimumSize: const Size(
+                  AppSpacing.minTouchTarget,
+                  AppSpacing.minTouchTarget,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s20,
+                  vertical: AppSpacing.sm,
+                ),
+                shape: buttonShape,
+              ),
+              child: Text(
+                confirm,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -261,6 +278,23 @@ class _PulsrInputDialogState extends State<_PulsrInputDialog> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final personality = context.personality;
+    final buttonStyle = context.appButtonStyle;
+    double customRadius = 24.0;
+    try {
+      customRadius = context.select<SettingsCubit, double>(
+        (c) => c.state.customThemeRadius,
+      );
+    } catch (_) {}
+    final inputBorderRadius = BorderRadius.circular(
+      personality.inputRadius(customThemeRadius: customRadius),
+    );
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(
+        personality.buttonRadius(buttonStyle, customThemeRadius: customRadius),
+      ),
+    );
+
     return PulsrDialog(
       icon: widget.icon != null
           ? Icon(widget.icon, size: 26, color: p.accent)
@@ -293,7 +327,7 @@ class _PulsrInputDialogState extends State<_PulsrInputDialog> {
                 color: p.surfaceContainer.withValues(
                   alpha: p.isDark ? 0.72 : 0.90,
                 ),
-                borderRadius: AppRadii.r14All,
+                borderRadius: inputBorderRadius,
                 border: Border.all(
                   color: _isFocused
                       ? p.accent
@@ -356,9 +390,7 @@ class _PulsrInputDialogState extends State<_PulsrInputDialog> {
               horizontal: AppSpacing.md,
               vertical: AppSpacing.sm,
             ),
-            shape: RoundedRectangleBorder(
-              borderRadius: AppRadii.r12All,
-            ),
+            shape: buttonShape,
           ),
           child: Text(
             widget.cancelLabel,
@@ -374,9 +406,7 @@ class _PulsrInputDialogState extends State<_PulsrInputDialog> {
               horizontal: AppSpacing.s20,
               vertical: AppSpacing.sm,
             ),
-            shape: RoundedRectangleBorder(
-              borderRadius: AppRadii.r12All,
-            ),
+            shape: buttonShape,
           ),
           child: Text(
             widget.confirmLabel,
@@ -412,6 +442,16 @@ class PulsrDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final personality = context.personality;
+    double customRadius = 24.0;
+    try {
+      customRadius = context.select<SettingsCubit, double>(
+        (c) => c.state.customThemeRadius,
+      );
+    } catch (_) {}
+    final dialogBorderRadius = BorderRadius.circular(
+      personality.dialogRadius(customThemeRadius: customRadius),
+    );
 
     final (Widget? iconWidget, Color badgeColor) = switch (icon) {
       Icon ic => (ic, ic.color ?? p.accent),
@@ -445,7 +485,7 @@ class PulsrDialog extends StatelessWidget {
         child: GlassContainer.fromPreset(
           preset: GlassPreset.dialog,
           specularHighlight: true,
-          borderRadius: AppRadii.dialogRadius,
+          borderRadius: dialogBorderRadius,
           // Glass tint is derived from the palette + Glass Intensity; an
           // opaque colour here would paint over the 16σ BackdropFilter and
           // make the blur invisible.

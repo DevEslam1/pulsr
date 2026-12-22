@@ -13,6 +13,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/pulsr_adaptive_sheet.dart';
 import '../../../core/widgets/pulsr_badge.dart';
 import '../../../core/widgets/pulsr_button.dart';
+import '../../../core/widgets/pulsr_dialog.dart';
 import '../../../core/widgets/pulsr_toast.dart';
 import '../../../data/party/listen_together_service.dart';
 import '../../../data/party/party_models.dart';
@@ -992,24 +993,14 @@ class _PartySheetState extends State<PartySheet> {
   }
 
   Future<void> _confirmKick(BuildContext context, PartyMember member) async {
-    final p = context.palette;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(context.l10n.remove),
-        content: Text('Remove ${member.displayName} from the party?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(context.l10n.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: p.error),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(context.l10n.remove),
-          ),
-        ],
-      ),
+    final confirmed = await PulsrDialogHelper.showConfirmDialog(
+      context,
+      title: context.l10n.remove,
+      message: 'Remove ${member.displayName} from the party?',
+      icon: Icons.person_remove_rounded,
+      confirmLabel: context.l10n.remove,
+      cancelLabel: context.l10n.cancel,
+      isDestructive: true,
     );
     if (confirmed == true && mounted) {
       _partyService.sendKick(member.memberId);

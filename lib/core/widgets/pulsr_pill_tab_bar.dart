@@ -1,11 +1,14 @@
 // lib/core/widgets/pulsr_pill_tab_bar.dart
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/settings/cubit/settings_cubit.dart';
 import '../constants/app_radii.dart';
 import '../constants/app_spacing.dart';
 import '../constants/app_typography.dart';
 import '../responsive/pulsr_layout_metrics.dart';
 import '../theme/aura_theme.dart';
+import '../theme/pulsr_button_style.dart';
 import 'pulsr_scroll_edge_fade.dart';
 
 /// {@category DesignSystem}
@@ -35,9 +38,52 @@ class PulsrPillTabBar extends StatelessWidget {
     this.tabBarKey,
   });
 
+  static double _watchCustomRadius(BuildContext context) {
+    try {
+      return context.select<SettingsCubit, double>(
+        (c) => c.state.customThemeRadius,
+      );
+    } catch (_) {
+      return 24.0;
+    }
+  }
+
+  BorderRadius _resolveRadius(
+    PulsrThemePersonality personality,
+    AppButtonStyle style,
+    double customRadius,
+  ) {
+    switch (style) {
+      case AppButtonStyle.capsule:
+        return AppRadii.full;
+      case AppButtonStyle.rectangular:
+        return BorderRadius.circular(
+          personality.resolveRadius(
+            8.0,
+            customThemeRadius: customRadius,
+            min: 3.0,
+            max: 14.0,
+          ),
+        );
+      case AppButtonStyle.classic:
+        return BorderRadius.circular(
+          personality.resolveRadius(
+            20.0,
+            customThemeRadius: customRadius,
+            min: 6.0,
+            max: 28.0,
+          ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final personality = context.personality;
+    final style = context.appButtonStyle;
+    final customRadius = _watchCustomRadius(context);
+    final barRadius = _resolveRadius(personality, style, customRadius);
     final effectiveAlignment =
         tabAlignment ?? (isScrollable ? TabAlignment.start : TabAlignment.fill);
     final effectiveLabelPadding = labelPadding ??
@@ -53,7 +99,7 @@ class PulsrPillTabBar extends StatelessWidget {
       labelPadding: effectiveLabelPadding,
       indicator: BoxDecoration(
         color: p.accent,
-        borderRadius: AppRadii.r20All,
+        borderRadius: barRadius,
       ),
       indicatorSize: TabBarIndicatorSize.tab,
       labelColor: p.onAccent,
@@ -71,7 +117,7 @@ class PulsrPillTabBar extends StatelessWidget {
         fontSize: AppFontSize.label,
       ),
       dividerColor: Colors.transparent,
-      splashBorderRadius: AppRadii.r20All,
+      splashBorderRadius: barRadius,
       physics: physics,
       tabs: tabs,
     );
@@ -90,14 +136,14 @@ class PulsrPillTabBar extends StatelessWidget {
       height: PulsrLayoutMetrics.fieldHeight(context),
       decoration: BoxDecoration(
         color: p.surfaceContainer,
-        borderRadius: AppRadii.r20All,
+        borderRadius: barRadius,
         border: Border.all(
           color: p.isHighContrast ? p.borderStrong : p.hairline,
-          width: p.isHighContrast ? 1.5 : 1.0,
+          width: p.isHighContrast ? 1.5 : 1.0 * personality.borderWidth,
         ),
       ),
       child: ClipRRect(
-        borderRadius: AppRadii.r20All,
+        borderRadius: barRadius,
         child: tabBar,
       ),
     );

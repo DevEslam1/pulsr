@@ -1,9 +1,13 @@
 // lib/core/widgets/pulsr_card.dart
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../features/settings/cubit/settings_cubit.dart';
+import '../constants/app_colors.dart';
 import '../constants/app_radii.dart';
 import '../constants/app_spacing.dart';
 import '../motion/pulsr_motion.dart';
 import '../theme/aura_theme.dart';
+import 'glass_container.dart';
 import 'pulsr_pressable.dart';
 
 /// {@category DesignSystem}
@@ -31,7 +35,7 @@ class PulsrCard extends StatefulWidget {
   final bool selected;
   final Color? backgroundColor;
   final Color? borderColor;
-  final double borderRadius;
+  final double? borderRadius;
   final PulsrCardElevation elevation;
   final List<BoxShadow>? boxShadow;
   final Clip clipBehavior;
@@ -48,7 +52,7 @@ class PulsrCard extends StatefulWidget {
     this.selected = false,
     this.backgroundColor,
     this.borderColor,
-    this.borderRadius = AppRadii.card,
+    this.borderRadius,
     this.elevation = PulsrCardElevation.none,
     this.boxShadow,
     this.clipBehavior = Clip.antiAlias,
@@ -61,6 +65,16 @@ class PulsrCard extends StatefulWidget {
 
 class _PulsrCardState extends State<PulsrCard> {
   bool _isHovered = false;
+
+  static double _watchCustomRadius(BuildContext context) {
+    try {
+      return context.select<SettingsCubit, double>(
+        (c) => c.state.customThemeRadius,
+      );
+    } catch (_) {
+      return 24.0;
+    }
+  }
 
   Color _resolveBackground(PulsrPalette p) {
     if (widget.backgroundColor != null) return widget.backgroundColor!;
@@ -81,7 +95,7 @@ class _PulsrCardState extends State<PulsrCard> {
     }
   }
 
-  Color _resolveBorderColor(PulsrPalette p) {
+  Color _resolveBorderColor(PulsrPalette p, {bool isGlassSurface = false}) {
     if (widget.borderColor != null) return widget.borderColor!;
     if (widget.selected) return p.accent;
     if (_isHovered) return p.borderStrong;
@@ -91,19 +105,28 @@ class _PulsrCardState extends State<PulsrCard> {
       case PulsrCardVariant.outlined:
         return p.hairline;
       case PulsrCardVariant.elevated:
-      case PulsrCardVariant.glass:
         return p.hairline;
+      case PulsrCardVariant.glass:
+        return (isGlassSurface && p.isDark)
+            ? AppColors.specularAt(
+                (p.isAmoled ? 0.18 : 0.15) * p.specularScale,
+              )
+            : p.hairline;
     }
   }
 
-  List<BoxShadow>? _resolveShadows(PulsrPalette p) {
+  List<BoxShadow>? _resolveShadows(
+    PulsrPalette p,
+    PulsrThemePersonality personality,
+  ) {
     if (widget.boxShadow != null) return widget.boxShadow;
     if (widget.selected) {
-      if (p.chromeGlowScale <= 0) return null;
+      final glowScale = p.chromeGlowScale * personality.glowMultiplier;
+      if (glowScale <= 0) return null;
       return [
         BoxShadow(
           color: p.accent.withValues(
-            alpha: (p.isDark ? 0.18 : 0.10) * p.chromeGlowScale,
+            alpha: ((p.isDark ? 0.18 : 0.10) * glowScale).clamp(0.0, 1.0),
           ),
           blurRadius: 16,
           spreadRadius: -2,
@@ -142,15 +165,23 @@ class _PulsrCardState extends State<PulsrCard> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final personality = context.personality;
+    final customRadius = _watchCustomRadius(context);
+    final effectiveBorderRadius = widget.borderRadius ??
+        personality.cardRadius(customThemeRadius: customRadius);
+    final radius = AppRadii.circular(effectiveBorderRadius);
+    final isGlassSurface = widget.variant == PulsrCardVariant.glass &&
+        personality.glassTintMultiplier > 0.0 &&
+        !p.isHighContrast;
+
     final bg = _resolveBackground(p);
     final border = Border.all(
-      color: _resolveBorderColor(p),
+      color: _resolveBorderColor(p, isGlassSurface: isGlassSurface),
       width: widget.selected
-          ? (p.isHighContrast ? 2.0 : 1.5)
-          : (p.isHighContrast ? 1.5 : 1.0),
+          ? (p.isHighContrast ? 2.0 : 1.5 * personality.borderWidth)
+          : (p.isHighContrast ? 1.5 : 1.0 * personality.borderWidth),
     );
-    final radius = AppRadii.circular(widget.borderRadius);
-    final shadows = _resolveShadows(p);
+    final shadows = _resolveShadows(p, personality);
 
     final Widget content = widget.padding != null
         ? Padding(padding: widget.padding!, child: widget.child)
@@ -158,19 +189,38 @@ class _PulsrCardState extends State<PulsrCard> {
 
     final isTappable = widget.onTap != null || widget.onLongPress != null;
 
-    Widget card = AnimatedContainer(
-      duration: context.motionMs(200),
-      curve: context.motionCurve(Curves.easeOutCubic),
-      margin: widget.margin,
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: radius,
-        border: border,
-        boxShadow: shadows,
-      ),
-      clipBehavior: widget.clipBehavior,
-      child: content,
-    );
+    Widget card;
+    if (isGlassSurface) {
+      card = Container(
+        margin: widget.margin,
+        child: GlassContainer(
+          borderRadius: radius,
+          border: border,
+          color: widget.selected
+              ? p.accentSoft
+              : (widget.backgroundColor ??
+                  (p.isDark ? p.surfaceContainer : p.surface)),
+          opacity: p.isDark ? 0.68 : 0.78,
+          specularHighlight: true,
+          boxShadow: shadows,
+          child: content,
+        ),
+      );
+    } else {
+      card = AnimatedContainer(
+        duration: context.motionMs(200),
+        curve: context.motionCurve(Curves.easeOutCubic),
+        margin: widget.margin,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: radius,
+          border: border,
+          boxShadow: shadows,
+        ),
+        clipBehavior: widget.clipBehavior,
+        child: content,
+      );
+    }
 
     if (isTappable) {
       card = MouseRegion(

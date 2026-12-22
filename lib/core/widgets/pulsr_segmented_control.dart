@@ -1,13 +1,16 @@
 // lib/core/widgets/pulsr_segmented_control.dart
 import 'dart:math' as math;
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulsr/core/constants/app_typography.dart';
 
+import '../../features/settings/cubit/settings_cubit.dart';
 import '../constants/app_radii.dart';
 import '../constants/app_spacing.dart';
 import '../motion/pulsr_motion.dart';
 import '../theme/aura_theme.dart';
+import '../theme/pulsr_button_style.dart';
 import 'pulsr_pressable.dart';
 
 import '../utils/pulsr_haptics.dart';
@@ -49,10 +52,87 @@ class PulsrSegmentedControl extends StatelessWidget {
     this.fitLabels = false,
   });
 
+  static double _watchCustomRadius(BuildContext context) {
+    try {
+      return context.select<SettingsCubit, double>(
+        (c) => c.state.customThemeRadius,
+      );
+    } catch (_) {
+      return 24.0;
+    }
+  }
+
+  static BorderRadius _resolveContainerRadius(
+    PulsrThemePersonality personality,
+    AppButtonStyle style,
+    double customRadius,
+  ) {
+    switch (style) {
+      case AppButtonStyle.capsule:
+        return AppRadii.full;
+      case AppButtonStyle.rectangular:
+        return BorderRadius.circular(
+          personality.resolveRadius(
+            8.0,
+            customThemeRadius: customRadius,
+            min: 3.0,
+            max: 14.0,
+          ),
+        );
+      case AppButtonStyle.classic:
+        return BorderRadius.circular(
+          personality.resolveRadius(
+            20.0,
+            customThemeRadius: customRadius,
+            min: 6.0,
+            max: 28.0,
+          ),
+        );
+    }
+  }
+
+  static BorderRadius _resolveIndicatorRadius(
+    PulsrThemePersonality personality,
+    AppButtonStyle style,
+    double customRadius,
+  ) {
+    switch (style) {
+      case AppButtonStyle.capsule:
+        return AppRadii.full;
+      case AppButtonStyle.rectangular:
+        return BorderRadius.circular(
+          personality.resolveRadius(
+            6.0,
+            customThemeRadius: customRadius,
+            min: 2.0,
+            max: 12.0,
+          ),
+        );
+      case AppButtonStyle.classic:
+        return BorderRadius.circular(
+          personality.resolveRadius(
+            16.0,
+            customThemeRadius: customRadius,
+            min: 4.0,
+            max: 24.0,
+          ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     if (segments.length < 2) return const SizedBox.shrink();
+
+    final personality = context.personality;
+    final style = context.appButtonStyle;
+    final customRadius = _watchCustomRadius(context);
+    final containerRadius =
+        _resolveContainerRadius(personality, style, customRadius);
+    final indicatorRadius =
+        _resolveIndicatorRadius(personality, style, customRadius);
+    final borderWidth = p.isHighContrast ? 1.5 : 1.0 * personality.borderWidth;
 
     final clampedIndex = selectedIndex.clamp(0, segments.length - 1);
 
@@ -61,14 +141,14 @@ class PulsrSegmentedControl extends StatelessWidget {
         margin: margin,
         decoration: BoxDecoration(
           color: p.surfaceContainer,
-          borderRadius: AppRadii.r20All,
+          borderRadius: containerRadius,
           border: Border.all(
             color: p.isHighContrast ? p.borderStrong : p.hairline,
-            width: p.isHighContrast ? 1.5 : 1.0,
+            width: borderWidth,
           ),
         ),
         child: ClipRRect(
-          borderRadius: AppRadii.r20All,
+          borderRadius: containerRadius,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final innerWidth = constraints.maxWidth;
@@ -115,7 +195,7 @@ class PulsrSegmentedControl extends StatelessWidget {
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: p.accent,
-                          borderRadius: AppRadii.r16All,
+                          borderRadius: indicatorRadius,
                         ),
                       ),
                     ),
@@ -214,14 +294,14 @@ class PulsrSegmentedControl extends StatelessWidget {
       margin: margin,
       decoration: BoxDecoration(
         color: p.surfaceContainer,
-        borderRadius: AppRadii.r20All,
+        borderRadius: containerRadius,
         border: Border.all(
           color: p.isHighContrast ? p.borderStrong : p.hairline,
-          width: p.isHighContrast ? 1.5 : 1.0,
+          width: borderWidth,
         ),
       ),
       child: ClipRRect(
-        borderRadius: AppRadii.r20All,
+        borderRadius: containerRadius,
         child: Row(
           children: [
             for (var i = 0; i < segments.length; i++)
@@ -229,6 +309,7 @@ class PulsrSegmentedControl extends StatelessWidget {
                 child: _SegmentButton(
                   segment: segments[i],
                   isSelected: clampedIndex == i,
+                  indicatorRadius: indicatorRadius,
                   onTap: () {
                     if (clampedIndex != i) {
                       PulsrHaptics.selectionClick();
@@ -343,11 +424,13 @@ class PulsrSegmentedControl extends StatelessWidget {
 class _SegmentButton extends StatelessWidget {
   final PulsrSegment segment;
   final bool isSelected;
+  final BorderRadius indicatorRadius;
   final VoidCallback onTap;
 
   const _SegmentButton({
     required this.segment,
     required this.isSelected,
+    required this.indicatorRadius,
     required this.onTap,
   });
 
@@ -367,7 +450,7 @@ class _SegmentButton extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: isSelected ? p.accent : Colors.transparent,
-            borderRadius: AppRadii.r16All,
+            borderRadius: indicatorRadius,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

@@ -13,6 +13,7 @@ import '../../core/errors/app_error_base.dart';
 import '../../core/theme/aura_theme.dart';
 import '../../core/utils/error_logger.dart';
 import '../../core/widgets/pulsr_bottom_sheet.dart';
+import '../../core/widgets/pulsr_dialog.dart';
 import '../../core/widgets/pulsr_progress.dart';
 import '../../domain/interfaces/remote_fs_provider.dart';
 import '../../domain/models/remote_source.dart';
@@ -114,8 +115,8 @@ class _RemoteSourcesScreenState extends State<RemoteSourcesScreen> {
   }
 
   Future<void> _addSource() async {
-    final draft = await showDialog<RemoteSourceDraft>(
-      context: context,
+    final draft = await PulsrDialogHelper.showCustomDialog<RemoteSourceDraft>(
+      context,
       builder: (context) => const RemoteSourceEditorDialog(),
     );
     if (draft == null || !mounted) return;
@@ -125,8 +126,8 @@ class _RemoteSourcesScreenState extends State<RemoteSourcesScreen> {
   Future<void> _editSource(RemoteSource source) async {
     final stored = await _credentials.read(source.id);
     if (!mounted) return;
-    final draft = await showDialog<RemoteSourceDraft>(
-      context: context,
+    final draft = await PulsrDialogHelper.showCustomDialog<RemoteSourceDraft>(
+      context,
       builder: (context) => RemoteSourceEditorDialog(
         initial: source,
         initialUsername: stored?.username ?? source.username,
@@ -223,23 +224,14 @@ class _RemoteSourcesScreenState extends State<RemoteSourcesScreen> {
   }
 
   Future<void> _deleteSource(RemoteSource source) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title:
-            Text(RemoteSourcesStrings.deleteConfirmTitle(source.displayName)),
-        content: Text(RemoteSourcesStrings.deleteBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(RemoteSourcesStrings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(RemoteSourcesStrings.deleteSource),
-          ),
-        ],
-      ),
+    final confirmed = await PulsrDialogHelper.showConfirmDialog(
+      context,
+      title: RemoteSourcesStrings.deleteConfirmTitle(source.displayName),
+      message: RemoteSourcesStrings.deleteBody,
+      icon: Icons.delete_outline_rounded,
+      confirmLabel: RemoteSourcesStrings.deleteSource,
+      cancelLabel: RemoteSourcesStrings.cancel,
+      isDestructive: true,
     );
     if (confirmed != true || !mounted) return;
     await _store.remove(source.id);
@@ -408,22 +400,14 @@ class _RemoteSourcesScreenState extends State<RemoteSourcesScreen> {
   }
 
   Future<void> _clearCache() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(RemoteSourcesStrings.clearCache),
-        content: Text(RemoteSourcesStrings.cacheBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(RemoteSourcesStrings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(RemoteSourcesStrings.clearCache),
-          ),
-        ],
-      ),
+    final confirmed = await PulsrDialogHelper.showConfirmDialog(
+      context,
+      title: RemoteSourcesStrings.clearCache,
+      message: RemoteSourcesStrings.cacheBody,
+      icon: Icons.cleaning_services_rounded,
+      confirmLabel: RemoteSourcesStrings.clearCache,
+      cancelLabel: RemoteSourcesStrings.cancel,
+      isDestructive: true,
     );
     if (confirmed != true || !mounted) return;
     setState(() => _cacheBusy = true);

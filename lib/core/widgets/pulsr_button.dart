@@ -1,5 +1,7 @@
 // lib/core/widgets/pulsr_button.dart
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../features/settings/cubit/settings_cubit.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_radii.dart';
 import '../constants/app_spacing.dart';
@@ -96,34 +98,47 @@ class _PulsrButtonState extends State<PulsrButton> {
     }
   }
 
-  BorderRadius _resolveRadius(BuildContext context, bool isCapsule) {
-    if (context.isRectangularButtons) {
-      switch (widget.size) {
-        case PulsrButtonSize.sm:
-          return BorderRadius.circular(6.0);
-        case PulsrButtonSize.md:
-          return BorderRadius.circular(8.0);
-        case PulsrButtonSize.lg:
-          return BorderRadius.circular(10.0);
-      }
+  static double _watchCustomRadius(BuildContext context) {
+    try {
+      return context.select<SettingsCubit, double>(
+        (c) => c.state.customThemeRadius,
+      );
+    } catch (_) {
+      return 24.0;
     }
-    if (isCapsule) return AppRadii.full;
+  }
+
+  BorderRadius _resolveRadius(
+    PulsrThemePersonality personality,
+    AppButtonStyle style,
+    double customRadius,
+  ) {
+    final base =
+        personality.buttonRadius(style, customThemeRadius: customRadius);
+    if (style == AppButtonStyle.capsule || base >= 999.0) {
+      return AppRadii.full;
+    }
     switch (widget.size) {
       case PulsrButtonSize.sm:
-        return AppRadii.r10All;
+        return BorderRadius.circular((base - 2.0).clamp(2.0, 22.0));
       case PulsrButtonSize.md:
-        return AppRadii.r12All;
+        return BorderRadius.circular(base);
       case PulsrButtonSize.lg:
-        return AppRadii.r14All;
+        return BorderRadius.circular((base + 2.0).clamp(2.0, 26.0));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final isCapsule = context.isCapsuleButtons;
-    final radius = _resolveRadius(context, isCapsule);
+    final personality = context.personality;
+    final style = context.appButtonStyle;
+    final customRadius = _watchCustomRadius(context);
+    final isCapsule = style == AppButtonStyle.capsule;
+    final radius = _resolveRadius(personality, style, customRadius);
     final enabled = widget.onPressed != null && !widget.loading;
+    final glowScale = p.chromeGlowScale * personality.glowMultiplier;
+    final borderScale = personality.borderWidth;
 
     Color bg;
     Color fg;
@@ -151,13 +166,13 @@ class _PulsrButtonState extends State<PulsrButton> {
             color: p.isHighContrast
                 ? p.borderStrong
                 : AppColors.specularAt(p.isDark ? 0.22 : 0.30),
-            width: p.isHighContrast ? 1.5 : 0.8,
+            width: p.isHighContrast ? 1.5 : 0.8 * borderScale,
           );
-          if (p.chromeGlowScale > 0) {
+          if (glowScale > 0) {
             shadows = [
               BoxShadow(
                 color: p.accent.withValues(
-                  alpha: (_hovered ? 0.36 : 0.22) * p.chromeGlowScale,
+                  alpha: ((_hovered ? 0.36 : 0.22) * glowScale).clamp(0.0, 1.0),
                 ),
                 blurRadius: _hovered ? 16 : 12,
                 spreadRadius: -2,
@@ -176,9 +191,9 @@ class _PulsrButtonState extends State<PulsrButton> {
                   : (p.isDark
                       ? Colors.white.withValues(alpha: 0.20)
                       : AppColors.inkSlateAt(0.11)))
-              : PulsrCapsuleStyle.backgroundColor(p);
+              : PulsrCapsuleStyle.backgroundColor(p, personality: personality);
           fg = enabled ? PulsrCapsuleStyle.foregroundColor(p) : p.textTertiary;
-          border = PulsrCapsuleStyle.border(p);
+          border = PulsrCapsuleStyle.border(p, personality: personality);
         } else {
           bg =
               _hovered && enabled ? p.surfaceContainerHigh : p.surfaceContainer;
@@ -187,7 +202,7 @@ class _PulsrButtonState extends State<PulsrButton> {
             color: p.isHighContrast
                 ? p.borderStrong
                 : (_hovered && enabled ? p.borderStrong : p.hairline),
-            width: p.isHighContrast ? 1.5 : 1.0,
+            width: p.isHighContrast ? 1.5 : 1.0 * borderScale,
           );
         }
         break;
@@ -206,7 +221,7 @@ class _PulsrButtonState extends State<PulsrButton> {
                     alpha: p.isHighContrast ? 0.85 : (_hovered ? 0.48 : 0.32),
                   )
                 : p.hairline,
-            width: p.isHighContrast ? 1.5 : 1.0,
+            width: p.isHighContrast ? 1.5 : 1.0 * borderScale,
           );
         } else {
           bg = enabled
@@ -221,7 +236,7 @@ class _PulsrButtonState extends State<PulsrButton> {
                     alpha: p.isHighContrast ? 0.85 : (_hovered ? 0.38 : 0.22),
                   )
                 : Colors.transparent,
-            width: p.isHighContrast ? 1.5 : 1.0,
+            width: p.isHighContrast ? 1.5 : 1.0 * borderScale,
           );
         }
         break;
@@ -245,7 +260,7 @@ class _PulsrButtonState extends State<PulsrButton> {
           color: enabled
               ? p.error.withValues(alpha: p.isHighContrast ? 0.85 : 0.45)
               : p.hairline,
-          width: p.isHighContrast ? 1.5 : 1.0,
+          width: p.isHighContrast ? 1.5 : 1.0 * borderScale,
         );
         break;
     }

@@ -1,14 +1,18 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:pulsr/core/constants/app_blur.dart';
 import 'package:pulsr/core/constants/app_colors.dart';
 
 import '../../../../core/constants/app_radii.dart';
+import '../../../../core/constants/prefs_keys.dart';
 import '../../../../core/motion/pulsr_motion.dart';
 import '../../../../core/performance/gpu_budget.dart';
 import '../../../../core/responsive/layout_delegate.dart';
 import '../../../../core/responsive/pulsr_layout_metrics.dart';
 import '../../../../core/services/coach_mark_service.dart';
+import '../../../../core/services/settings_cache.dart';
 import '../../../../core/theme/aura_theme.dart';
 import '../../../../core/utils/adaptive.dart';
 import '../../../../core/utils/l10n_extensions.dart';
@@ -17,6 +21,7 @@ import '../../../../core/widgets/pulsr_modal_tracker.dart';
 import '../../../player/cubit/player_cubit.dart';
 import '../../../player/cubit/player_state.dart';
 import '../../../player/presentation/mini_player.dart';
+import '../../../settings/cubit/settings_cubit.dart';
 import '../bottom_nav_bar.dart';
 import 'dock_style_picker_sheet.dart';
 
@@ -360,6 +365,25 @@ class StackedBottomDockState extends State<StackedBottomDock> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final personality = context.personality;
+    double glassIntensity = 0.80;
+    double customRadius = 24.0;
+    try {
+      final settings = context.select<SettingsCubit, (double, double)>(
+        (c) => (c.state.liquidGlassTint, c.state.customThemeRadius),
+      );
+      glassIntensity = settings.$1;
+      customRadius = settings.$2;
+    } catch (_) {
+      glassIntensity = SettingsCache().getDouble(
+        PrefsKeys.liquidGlassTint,
+        defaultValue: 0.80,
+      );
+      customRadius = SettingsCache().getDouble(
+        'setting_custom_theme_radius',
+        defaultValue: 24.0,
+      );
+    }
     final animDuration = context.motion(_animDuration);
     final animCurve = context.motionCurve(_animCurve);
     final isTablet = Adaptive.isTablet(context);
@@ -390,10 +414,105 @@ class StackedBottomDockState extends State<StackedBottomDock> {
               final endPad = isRtl ? leftPad : rightPad;
               final isCalmWide =
                   p.isCalmDensity || GpuBudget.isEnabled || p.isHighContrast;
+              final wideRadius = BorderRadius.circular(
+                personality.resolveRadius(
+                  24.0,
+                  customThemeRadius: customRadius,
+                  min: 6.0,
+                  max: 32.0,
+                ),
+              );
+              final effectiveGlass =
+                  (glassIntensity * personality.glassTintMultiplier)
+                      .clamp(0.0, 1.0);
+              final wideBlurSigma = AppBlur.clampSigma(
+                personality.glassBlurSigma * effectiveGlass,
+              );
+              final allowWideBlur = !isCalmWide &&
+                  AppBlur.canBlur(context, enableBlur: true) &&
+                  personality.glassBlurSigma > 0.0 &&
+                  effectiveGlass > 0.01 &&
+                  wideBlurSigma > 0.0;
+              final wideSurfaceAlpha = allowWideBlur
+                  ? (lerpDouble(0.98, 0.74, effectiveGlass) ?? 0.86)
+                  : (lerpDouble(0.96, 0.86, effectiveGlass) ?? 0.91);
+              final wideBottomAlpha = (wideSurfaceAlpha - 0.04)
+                  .clamp(allowWideBlur ? 0.74 : 0.86, 0.98);
               final wideTopSurface =
                   p.isDark ? p.surfaceContainerHigh : p.surfaceElevated;
               final wideBottomSurface =
                   p.isDark ? p.surfaceContainer : p.surface;
+              final wideDockContent = DecoratedBox(
+                decoration: BoxDecoration(
+                  color: isCalmWide ? wideTopSurface : null,
+                  gradient: isCalmWide
+                      ? null
+                      : LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            wideTopSurface.withValues(alpha: wideSurfaceAlpha),
+                            wideBottomSurface.withValues(
+                              alpha: wideBottomAlpha,
+                            ),
+                          ],
+                        ),
+                  borderRadius: wideRadius,
+                  border: Border.all(
+                    color: p.isHighContrast ? p.borderStrong : p.hairline,
+                    width: p.isHighContrast
+                        ? 1.5
+                        : 1.0 * personality.borderWidth,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    if (hasSong) ...[
+                      Expanded(
+                        flex: 5,
+                        child: MiniPlayerHorizontal(
+                          onTap: widget.onOpenNowPlaying,
+                        ),
+                      ),
+                      Container(
+                        width: 1,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              p.hairline.withValues(alpha: 0.0),
+                              p.hairline,
+                              p.hairline.withValues(alpha: 0.0),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 5,
+                        child: PulsrBottomNavBar(
+                          currentIndex: widget.currentIndex,
+                          onTap: widget.onTapNav,
+                          includeSafeArea: false,
+                          iconOnly: true,
+                          embedded: true,
+                        ),
+                      ),
+                    ] else ...[
+                      Expanded(
+                        child: PulsrBottomNavBar(
+                          currentIndex: widget.currentIndex,
+                          onTap: widget.onTapNav,
+                          includeSafeArea: false,
+                          iconOnly: false,
+                          embedded: true,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
               return SafeArea(
                 top: false,
                 left: false,
@@ -413,74 +532,20 @@ class StackedBottomDockState extends State<StackedBottomDock> {
                       child: Container(
                         height: 56,
                         decoration: BoxDecoration(
-                          color: isCalmWide ? wideTopSurface : null,
-                          gradient: isCalmWide
-                              ? null
-                              : LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    wideTopSurface,
-                                    wideBottomSurface,
-                                  ],
-                                ),
-                          borderRadius: AppRadii.r24All,
-                          border: Border.all(
-                            color:
-                                p.isHighContrast ? p.borderStrong : p.hairline,
-                            width: p.isHighContrast ? 1.5 : 1.0,
-                          ),
+                          borderRadius: wideRadius,
                           boxShadow: PulsrElevation.level4(context),
                         ),
                         child: ClipRRect(
-                          borderRadius: AppRadii.r24All,
-                          child: Row(
-                            children: [
-                              if (hasSong) ...[
-                                Expanded(
-                                  flex: 5,
-                                  child: MiniPlayerHorizontal(
-                                    onTap: widget.onOpenNowPlaying,
+                          borderRadius: wideRadius,
+                          child: allowWideBlur
+                              ? BackdropFilter(
+                                  filter: ImageFilter.blur(
+                                    sigmaX: wideBlurSigma,
+                                    sigmaY: wideBlurSigma,
                                   ),
-                                ),
-                                Container(
-                                  width: 1,
-                                  height: 30,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        p.hairline.withValues(alpha: 0.0),
-                                        p.hairline,
-                                        p.hairline.withValues(alpha: 0.0),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 5,
-                                  child: PulsrBottomNavBar(
-                                    currentIndex: widget.currentIndex,
-                                    onTap: widget.onTapNav,
-                                    includeSafeArea: false,
-                                    iconOnly: true,
-                                    embedded: true,
-                                  ),
-                                ),
-                              ] else ...[
-                                Expanded(
-                                  child: PulsrBottomNavBar(
-                                    currentIndex: widget.currentIndex,
-                                    onTap: widget.onTapNav,
-                                    includeSafeArea: false,
-                                    iconOnly: false,
-                                    embedded: true,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
+                                  child: wideDockContent,
+                                )
+                              : wideDockContent,
                         ),
                       ),
                     ),
@@ -495,6 +560,7 @@ class StackedBottomDockState extends State<StackedBottomDock> {
                 currentIndex: widget.currentIndex,
                 onTap: widget.onTapNav,
                 includeSafeArea: true,
+                enableBlur: true,
               );
             }
 
@@ -686,6 +752,7 @@ class StackedBottomDockState extends State<StackedBottomDock> {
               onSwipeDown: _handleSwipeDown,
               onSwipeUp: _handleSwipeUp,
               includeSafeArea: false,
+              enableBlur: true,
             );
 
             if (isStacked && isNavBarOnTop) {

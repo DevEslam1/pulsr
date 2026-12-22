@@ -63,14 +63,40 @@ class _PulsrBottomNavBarState extends State<PulsrBottomNavBar> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final personality = context.personality;
+    double glassIntensity = 0.80;
+    double customRadius = 24.0;
+    try {
+      final settings = context.select<SettingsCubit, (double, double)>(
+        (c) => (c.state.liquidGlassTint, c.state.customThemeRadius),
+      );
+      glassIntensity = settings.$1;
+      customRadius = settings.$2;
+    } catch (_) {
+      glassIntensity = SettingsCache().getDouble(
+        PrefsKeys.liquidGlassTint,
+        defaultValue: 0.80,
+      );
+      customRadius = SettingsCache().getDouble(
+        'setting_custom_theme_radius',
+        defaultValue: 24.0,
+      );
+    }
     final isTablet = context.isTablet;
     final items = pulsrDestinations(context);
 
     final double maxBarWidth = isTablet ? 640.0 : 540.0;
     final double barHeight = widget.iconOnly ? 48.0 : (isTablet ? 68.0 : 64.0);
-    final navRadius = isTablet
-        ? AppRadii.r28All
-        : (widget.iconOnly ? AppRadii.r20All : AppRadii.r24All);
+    final double baseNavRadius =
+        isTablet ? 28.0 : (widget.iconOnly ? 20.0 : 24.0);
+    final navRadius = BorderRadius.circular(
+      personality.resolveRadius(
+        baseNavRadius,
+        customThemeRadius: customRadius,
+        min: 6.0,
+        max: 32.0,
+      ),
+    );
 
     if (widget.embedded) {
       return Padding(
@@ -89,6 +115,7 @@ class _PulsrBottomNavBarState extends State<PulsrBottomNavBar> {
                     isTablet: isTablet,
                     iconOnly: widget.iconOnly,
                     embedded: true,
+                    customThemeRadius: customRadius,
                     onTap: () => widget.onTap(item.index),
                     onLongPress: item.index == 2
                         ? () => (widget.onLongPress != null
@@ -193,22 +220,24 @@ class _PulsrBottomNavBarState extends State<PulsrBottomNavBar> {
                       borderRadius: navRadius,
                       child: Builder(
                         builder: (context) {
-                          double glassIntensity;
-                          try {
-                            glassIntensity =
-                                context.select<SettingsCubit, double>(
-                              (c) => c.state.liquidGlassTint,
-                            );
-                          } on ProviderNotFoundException {
-                            glassIntensity = SettingsCache().getDouble(
-                              PrefsKeys.liquidGlassTint,
-                              defaultValue: 0.8,
-                            );
-                          }
+                          final effectiveGlass =
+                              (glassIntensity * personality.glassTintMultiplier)
+                                  .clamp(0.0, 1.0);
+                          final blurSigma = AppBlur.clampSigma(
+                            personality.glassBlurSigma * effectiveGlass,
+                          );
                           final allowBlur = !useSolidSurface &&
                               AppBlur.canBlur(context,
                                   enableBlur: widget.enableBlur) &&
-                              glassIntensity > 0.0;
+                              personality.glassBlurSigma > 0.0 &&
+                              effectiveGlass > 0.01 &&
+                              blurSigma > 0.0;
+                          final surfaceAlpha = allowBlur
+                              ? (lerpDouble(0.98, 0.74, effectiveGlass) ?? 0.86)
+                              : (lerpDouble(0.96, 0.86, effectiveGlass) ??
+                                  0.91);
+                          final bottomAlpha = (surfaceAlpha - 0.04)
+                              .clamp(allowBlur ? 0.74 : 0.86, 0.98);
                           final topSurface = p.isDark
                               ? p.surfaceContainerHigh
                               : p.surfaceElevated;
@@ -225,10 +254,10 @@ class _PulsrBottomNavBarState extends State<PulsrBottomNavBar> {
                                       end: Alignment.bottomCenter,
                                       colors: [
                                         topSurface.withValues(
-                                          alpha: allowBlur ? 0.88 : 1.0,
+                                          alpha: surfaceAlpha,
                                         ),
                                         bottomSurface.withValues(
-                                          alpha: allowBlur ? 0.84 : 1.0,
+                                          alpha: bottomAlpha,
                                         ),
                                       ],
                                     ),
@@ -240,8 +269,10 @@ class _PulsrBottomNavBarState extends State<PulsrBottomNavBar> {
                                     : (isHighContrast
                                         ? p.borderStrong
                                         : p.hairline),
-                                width:
-                                    isHighContrast ? 1.5 : AppStrokes.hairline,
+                                width: isHighContrast
+                                    ? 1.5
+                                    : AppStrokes.hairline *
+                                        personality.borderWidth,
                               ),
                             ),
                             child: Stack(
@@ -308,6 +339,7 @@ class _PulsrBottomNavBarState extends State<PulsrBottomNavBar> {
                                             p: p,
                                             isTablet: isTablet,
                                             iconOnly: widget.iconOnly,
+                                            customThemeRadius: customRadius,
                                             onTap: () =>
                                                 widget.onTap(item.index),
                                             onLongPress: item.index == 2
@@ -340,8 +372,8 @@ class _PulsrBottomNavBarState extends State<PulsrBottomNavBar> {
                               borderRadius: navRadius,
                               child: BackdropFilter(
                                 filter: ImageFilter.blur(
-                                  sigmaX: AppBlur.clampSigma(AppBlur.nav),
-                                  sigmaY: AppBlur.clampSigma(AppBlur.nav),
+                                  sigmaX: blurSigma,
+                                  sigmaY: blurSigma,
                                 ),
                                 child: navContainer,
                               ),
@@ -369,6 +401,7 @@ class _NavTabItem extends StatelessWidget {
   final bool isTablet;
   final bool iconOnly;
   final bool embedded;
+  final double customThemeRadius;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
 
@@ -380,16 +413,25 @@ class _NavTabItem extends StatelessWidget {
     required this.isTablet,
     required this.iconOnly,
     this.embedded = false,
+    this.customThemeRadius = 24.0,
     required this.onTap,
     this.onLongPress,
   });
 
   @override
   Widget build(BuildContext context) {
+    final personality = context.personality;
     final double iconSize =
         embedded && !iconOnly ? 20.0 : (isTablet ? 24.0 : 22.0);
     final isRtl = Directionality.of(context) == TextDirection.rtl;
-    final itemRadius = isTablet ? AppRadii.r22All : AppRadii.r18All;
+    final itemRadius = BorderRadius.circular(
+      personality.resolveRadius(
+        isTablet ? 22.0 : 18.0,
+        customThemeRadius: customThemeRadius,
+        min: 6.0,
+        max: 32.0,
+      ),
+    );
     final isCalm = p.isCalmDensity || GpuBudget.isEnabled;
 
     return Semantics(
@@ -442,7 +484,7 @@ class _NavTabItem extends StatelessWidget {
                   color: isSelected
                       ? p.accent.withValues(alpha: 0.38)
                       : Colors.transparent,
-                  width: 1.1,
+                  width: p.isHighContrast ? 1.5 : (1.1 * personality.borderWidth),
                 ),
                 boxShadow: isSelected && !isCalm
                     ? [

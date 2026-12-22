@@ -7,6 +7,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/aura_theme.dart';
+import '../../core/widgets/pulsr_dialog.dart';
 import '../../domain/models/remote_source.dart';
 import 'remote_sources_strings.dart';
 
@@ -269,20 +270,18 @@ class _RemoteSourceEditorDialogState extends State<RemoteSourceEditorDialog> {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return AlertDialog(
+    return PulsrDialog(
       title: Text(
         _isEditing
             ? RemoteSourcesStrings.editorEditTitle
             : RemoteSourcesStrings.editorAddTitle,
       ),
-      contentPadding: const EdgeInsetsDirectional.fromSTEB(20, 12, 20, 0),
       content: SizedBox(
         width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
               DropdownButtonFormField<RemoteSourceKind>(
                 initialValue: _kind,
                 isExpanded: true,
@@ -426,7 +425,6 @@ class _RemoteSourceEditorDialogState extends State<RemoteSourceEditorDialog> {
             ],
           ),
         ),
-      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),

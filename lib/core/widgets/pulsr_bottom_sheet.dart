@@ -1,12 +1,14 @@
 // lib/core/widgets/pulsr_bottom_sheet.dart
 import 'dart:math' as math;
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulsr/core/constants/app_colors.dart';
 import 'package:pulsr/core/constants/app_strokes.dart';
 import 'package:pulsr/core/constants/app_spacing.dart';
 import 'package:pulsr/core/constants/app_typography.dart';
 
+import '../../features/settings/cubit/settings_cubit.dart';
 import '../constants/app_radii.dart';
 import '../motion/pulsr_motion.dart';
 import '../responsive/pulsr_layout_metrics.dart';
@@ -137,7 +139,19 @@ class PulsrSheetHelper {
                     vertical: AppSpacing.xs,
                   ),
                   child: ClipRRect(
-                    borderRadius: AppRadii.dialogRadius,
+                    borderRadius: () {
+                      double customRadius = 24.0;
+                      try {
+                        customRadius = ctx.select<SettingsCubit, double>(
+                          (c) => c.state.customThemeRadius,
+                        );
+                      } catch (_) {}
+                      return BorderRadius.circular(
+                        ctx.personality.dialogRadius(
+                          customThemeRadius: customRadius,
+                        ),
+                      );
+                    }(),
                     child: Material(
                       color: Colors.transparent,
                       child: inner,
@@ -365,6 +379,16 @@ class PulsrBottomSheetContainer extends StatelessWidget {
         (MediaQuery.maybeHighContrastOf(context) ?? false) ||
             p.isHighContrast;
 
+    final personality = context.personality;
+    double customRadius = 24.0;
+    double liquidGlassTint = 0.80;
+    try {
+      (customRadius, liquidGlassTint) =
+          context.select<SettingsCubit, (double, double)>(
+        (c) => (c.state.customThemeRadius, c.state.liquidGlassTint),
+      );
+    } catch (_) {}
+
     // Lightweight translucent surface instead of a full-sheet BackdropFilter.
     // A real-time blur across a sheet re-rasterizes whenever the sheet slides,
     // drags, or scrolls (and whenever animated content sits behind it), which
@@ -372,9 +396,19 @@ class PulsrBottomSheetContainer extends StatelessWidget {
     // near-opaque layered gradient keeps the same depth as a single cheap draw
     // pass and matches PulsrAdaptiveSheet.
     final rawSurface = p.isDark ? p.surfaceContainer : p.surfaceElevated;
+    final double baseAlpha;
+    if (isHighContrast) {
+      baseAlpha = 1.0;
+    } else if (personality.glassTintMultiplier > 0) {
+      final tintFactor =
+          (liquidGlassTint * personality.glassTintMultiplier).clamp(0.0, 1.0);
+      baseAlpha = (0.90 + 0.08 * tintFactor).clamp(0.90, 0.98);
+    } else {
+      baseAlpha = p.isDark ? 0.97 : 0.98;
+    }
     final baseSurfaceColor = isHighContrast
         ? rawSurface
-        : rawSurface.withValues(alpha: p.isDark ? 0.97 : 0.98);
+        : rawSurface.withValues(alpha: baseAlpha);
 
     final topBlendColor = isHighContrast
         ? baseSurfaceColor
@@ -384,8 +418,18 @@ class PulsrBottomSheetContainer extends StatelessWidget {
           );
 
     final effectiveBorderRadius = isDialog
-        ? AppRadii.dialogRadius
-        : (isTablet ? AppRadii.r28All : AppRadii.bottomSheetRadius);
+        ? BorderRadius.circular(
+            personality.dialogRadius(customThemeRadius: customRadius),
+          )
+        : (isTablet
+            ? BorderRadius.circular(
+                personality.sheetRadius(customThemeRadius: customRadius),
+              )
+            : BorderRadius.vertical(
+                top: Radius.circular(
+                  personality.sheetRadius(customThemeRadius: customRadius),
+                ),
+              ));
 
     final sheetSurface = Padding(
       padding: (!isDialog && isTablet)
@@ -414,7 +458,9 @@ class PulsrBottomSheetContainer extends StatelessWidget {
                     : (p.isDark
                         ? AppColors.specularAt(p.isAmoled ? 0.16 : 0.11)
                         : p.hairline),
-                width: isHighContrast ? 1.5 : AppStrokes.hairline,
+                width: isHighContrast
+                    ? 1.5
+                    : (AppStrokes.hairline * personality.borderWidth),
               ),
             ),
             child: PulsrSheetScope(
@@ -466,11 +512,8 @@ class PulsrBottomSheetContainer extends StatelessWidget {
                                       width: AppSpacing.s40,
                                       height: 4.5,
                                       decoration: BoxDecoration(
-                                        color: (p.isDark
-                                                ? Colors.white
-                                                : Colors.black)
-                                            .withValues(
-                                          alpha: isHighContrast ? 0.58 : 0.26,
+                                        color: p.textTertiary.withValues(
+                                          alpha: isHighContrast ? 0.70 : 0.38,
                                         ),
                                         borderRadius: AppRadii.full,
                                       ),

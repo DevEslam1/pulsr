@@ -1,8 +1,11 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../features/settings/cubit/settings_cubit.dart';
 import '../constants/app_radii.dart';
 import '../constants/app_spacing.dart';
 import '../constants/app_typography.dart';
 import '../theme/aura_theme.dart';
+import '../theme/pulsr_button_style.dart';
 
 /// {@category DesignSystem}
 enum PulsrBadgeColor {
@@ -26,9 +29,49 @@ class PulsrBadge extends StatelessWidget {
     this.dot = false,
   });
 
+  static double _watchCustomRadius(BuildContext context) {
+    try {
+      return context.select<SettingsCubit, double>(
+        (c) => c.state.customThemeRadius,
+      );
+    } catch (_) {
+      return 24.0;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final personality = context.personality;
+    final style = context.appButtonStyle;
+    final customRadius = _watchCustomRadius(context);
+
+    final BorderRadius badgeRadius;
+    switch (style) {
+      case AppButtonStyle.capsule:
+        badgeRadius = AppRadii.full;
+        break;
+      case AppButtonStyle.rectangular:
+        badgeRadius = BorderRadius.circular(
+          personality.resolveRadius(
+            4.0,
+            customThemeRadius: customRadius,
+            min: 2.0,
+            max: 8.0,
+          ),
+        );
+        break;
+      case AppButtonStyle.classic:
+        badgeRadius = BorderRadius.circular(
+          personality.resolveRadius(
+            6.0,
+            customThemeRadius: customRadius,
+            min: 3.0,
+            max: 12.0,
+          ),
+        );
+        break;
+    }
 
     Color bg;
     Color fg;
@@ -78,10 +121,10 @@ class PulsrBadge extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: AppRadii.r4All,
+        borderRadius: badgeRadius,
         border: Border.all(
           color: fg.withValues(alpha: p.isHighContrast ? 0.72 : 0.28),
-          width: p.isHighContrast ? 1.2 : 0.8,
+          width: p.isHighContrast ? 1.2 : 0.8 * personality.borderWidth,
         ),
       ),
       child: Text(

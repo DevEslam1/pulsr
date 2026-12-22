@@ -19,6 +19,7 @@ import '../../../player/cubit/player_cubit.dart';
 import '../../../player/cubit/player_state.dart';
 import '../../../player/presentation/widgets/lyrics_view.dart';
 import '../../../player/presentation/widgets/now_playing_queue_view.dart';
+import '../../../settings/cubit/settings_cubit.dart';
 
 import '../../../../core/utils/pulsr_haptics.dart';
 
@@ -121,7 +122,9 @@ class TabletSideInspectorState extends State<TabletSideInspector> {
               style: TextStyle(
                 fontSize: AppFontSize.label,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected ? p.onAccent : p.textSecondary,
+                color: isSelected
+                    ? (p.isHighContrast ? p.onAccent : p.accent)
+                    : p.textSecondary,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             );
@@ -203,6 +206,31 @@ class TabletSideInspectorState extends State<TabletSideInspector> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final personality = context.personality;
+    double glassIntensity = 0.80;
+    double customRadius = 24.0;
+    try {
+      final settings = context.select<SettingsCubit, (double, double)>(
+        (c) => (c.state.liquidGlassTint, c.state.customThemeRadius),
+      );
+      glassIntensity = settings.$1;
+      customRadius = settings.$2;
+    } catch (_) {
+      glassIntensity = SettingsCache().getDouble(
+        PrefsKeys.liquidGlassTint,
+        defaultValue: 0.80,
+      );
+      customRadius = SettingsCache().getDouble(
+        'setting_custom_theme_radius',
+        defaultValue: 24.0,
+      );
+    }
+    final effectiveGlass =
+        (glassIntensity * personality.glassTintMultiplier).clamp(0.0, 1.0);
+    final tabRadius = BorderRadius.circular(
+      personality.tileRadius(customThemeRadius: customRadius),
+    );
+    final activeTabFg = p.isHighContrast ? p.onAccent : p.accent;
     final activeColor = p.accent;
     final tabs = _resolveTabs(activeColor);
     final isCalm = p.isCalmDensity;
@@ -248,7 +276,9 @@ class TabletSideInspectorState extends State<TabletSideInspector> {
             color: _isDragging
                 ? p.accent.withValues(alpha: p.isHighContrast ? 1.0 : 0.70)
                 : (p.isHighContrast ? p.borderStrong : p.hairline),
-            width: _isDragging || p.isHighContrast ? 1.5 : 1.0,
+            width: _isDragging || p.isHighContrast
+                ? 1.5
+                : 1.0 * personality.borderWidth,
           ),
         ),
       ),
@@ -285,12 +315,24 @@ class TabletSideInspectorState extends State<TabletSideInspector> {
                               child: Container(
                                 height: PulsrLayoutMetrics.fieldHeight(context),
                                 decoration: BoxDecoration(
-                                  color: p.surfaceContainer,
-                                  borderRadius: AppRadii.r20All,
-                                  border: Border.all(color: p.hairline),
+                                  color: p.surfaceContainer.withValues(
+                                    alpha: isSolidSurface
+                                        ? 1.0
+                                        : (1.0 - (effectiveGlass * 0.08))
+                                            .clamp(0.88, 1.0),
+                                  ),
+                                  borderRadius: tabRadius,
+                                  border: Border.all(
+                                    color: p.isHighContrast
+                                        ? p.borderStrong
+                                        : p.hairline,
+                                    width: p.isHighContrast
+                                        ? 1.5
+                                        : 1.0 * personality.borderWidth,
+                                  ),
                                 ),
                                 child: ClipRRect(
-                                  borderRadius: AppRadii.r20All,
+                                  borderRadius: tabRadius,
                                   child: Row(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
@@ -320,9 +362,27 @@ class TabletSideInspectorState extends State<TabletSideInspector> {
                                                 ),
                                                 decoration: BoxDecoration(
                                                   color: safeTabIndex == i
-                                                      ? p.accent
+                                                      ? (p.isHighContrast
+                                                          ? p.accent
+                                                          : p.accent.withValues(
+                                                              alpha: p.isDark
+                                                                  ? 0.18
+                                                                  : 0.14,
+                                                            ))
                                                       : Colors.transparent,
-                                                  borderRadius: AppRadii.r20All,
+                                                  borderRadius: tabRadius,
+                                                  border: safeTabIndex == i &&
+                                                          !p.isHighContrast
+                                                      ? Border.all(
+                                                          color: p.accent
+                                                              .withValues(
+                                                            alpha: 0.45,
+                                                          ),
+                                                          width: 1.0 *
+                                                              personality
+                                                                  .borderWidth,
+                                                        )
+                                                      : null,
                                                 ),
                                                 alignment: Alignment.center,
                                                 child: Row(
@@ -333,7 +393,7 @@ class TabletSideInspectorState extends State<TabletSideInspector> {
                                                       tabs[i].icon,
                                                       size: 15,
                                                       color: safeTabIndex == i
-                                                          ? p.onAccent
+                                                          ? activeTabFg
                                                           : p.textSecondary,
                                                     ),
                                                     const SizedBox(
@@ -366,7 +426,7 @@ class TabletSideInspectorState extends State<TabletSideInspector> {
                                                                         .w600,
                                                                 color: safeTabIndex ==
                                                                         i
-                                                                    ? p.onAccent
+                                                                    ? activeTabFg
                                                                     : p.textSecondary,
                                                               ),
                                                             ),

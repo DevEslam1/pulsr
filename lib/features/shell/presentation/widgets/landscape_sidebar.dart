@@ -6,14 +6,17 @@ import 'package:pulsr/core/constants/app_radii.dart';
 import 'package:pulsr/core/constants/app_spacing.dart';
 import 'package:pulsr/core/constants/app_typography.dart';
 
+import '../../../../core/constants/prefs_keys.dart';
 import '../../../../core/motion/pulsr_motion.dart';
 import '../../../../core/responsive/breakpoints.dart';
+import '../../../../core/services/settings_cache.dart';
 import '../../../../core/theme/aura_theme.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/widgets/cached_artwork.dart';
 import '../../../../core/widgets/pulsr_logo.dart';
 import '../../../player/cubit/player_cubit.dart';
 import '../../../player/cubit/player_state.dart';
+import '../../../settings/cubit/settings_cubit.dart';
 import '../nav_destinations.dart';
 import 'package:pulsr/features/command_palette/presentation/command_palette_sheet.dart';
 
@@ -164,6 +167,27 @@ class LandscapeSidebarState extends State<LandscapeSidebar> {
     if (mode == SidebarRailMode.hidden) return const SizedBox.shrink();
 
     final p = context.palette;
+    final personality = context.personality;
+    double glassIntensity = 0.80;
+    double customRadius = 24.0;
+    try {
+      final settings = context.select<SettingsCubit, (double, double)>(
+        (c) => (c.state.liquidGlassTint, c.state.customThemeRadius),
+      );
+      glassIntensity = settings.$1;
+      customRadius = settings.$2;
+    } catch (_) {
+      glassIntensity = SettingsCache().getDouble(
+        PrefsKeys.liquidGlassTint,
+        defaultValue: 0.80,
+      );
+      customRadius = SettingsCache().getDouble(
+        'setting_custom_theme_radius',
+        defaultValue: 24.0,
+      );
+    }
+    final effectiveGlass =
+        (glassIntensity * personality.glassTintMultiplier).clamp(0.0, 1.0);
     final double width = switch (mode) {
       SidebarRailMode.hidden => 0.0,
       SidebarRailMode.iconOnly => 56.0,
@@ -199,6 +223,8 @@ class LandscapeSidebarState extends State<LandscapeSidebar> {
 
     final isSolidSurface = p.isCalmDensity || p.isHighContrast;
     final railSurface = p.isDark ? p.surfaceContainer : p.surface;
+    final railTopAlpha = (p.isDark ? 0.55 : 0.96) + (effectiveGlass * 0.12);
+    final railBottomAlpha = (1.0 - (effectiveGlass * 0.08)).clamp(0.88, 1.0);
 
     return RepaintBoundary(
       child: MouseRegion(
@@ -236,17 +262,18 @@ class LandscapeSidebarState extends State<LandscapeSidebar> {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        p.isDark
-                            ? p.surfaceContainerHigh.withValues(alpha: 0.55)
-                            : p.surfaceElevated,
-                        railSurface,
+                        (p.isDark ? p.surfaceContainerHigh : p.surfaceElevated)
+                            .withValues(alpha: railTopAlpha.clamp(0.0, 1.0)),
+                        railSurface.withValues(alpha: railBottomAlpha),
                       ],
                       stops: const [0.0, 0.35],
                     ),
               border: BorderDirectional(
                 end: BorderSide(
                   color: p.isHighContrast ? p.borderStrong : p.hairline,
-                  width: p.isHighContrast ? 1.5 : 1.0,
+                  width: p.isHighContrast
+                      ? 1.5
+                      : 1.0 * personality.borderWidth,
                 ),
               ),
             ),
@@ -301,6 +328,7 @@ class LandscapeSidebarState extends State<LandscapeSidebar> {
                                         showCompactLabel: showCompactLabel,
                                         badgeCount:
                                             widget.badgeCounts?[item.index],
+                                        customThemeRadius: customRadius,
                                         p: p,
                                         onTap: () {
                                           if (widget.currentIndex !=
@@ -351,6 +379,7 @@ class LandscapeSidebarState extends State<LandscapeSidebar> {
                                         showCompactLabel: showCompactLabel,
                                         badgeCount:
                                             widget.badgeCounts?[item.index],
+                                        customThemeRadius: customRadius,
                                         p: p,
                                         onTap: () {
                                           if (widget.currentIndex !=
@@ -386,6 +415,7 @@ class LandscapeSidebarState extends State<LandscapeSidebar> {
                                         isExtended: isExtended,
                                         iconSize: iconSize,
                                         showCompactLabel: showCompactLabel,
+                                        customThemeRadius: customRadius,
                                         p: p,
                                         trailingBadge: isExtended &&
                                                 widget.isSideInspectorOpen
@@ -580,6 +610,7 @@ class _SidebarNavItem extends StatelessWidget {
   final VoidCallback? onLongPress;
   final String? trailingBadge;
   final int? badgeCount;
+  final double customThemeRadius;
 
   const _SidebarNavItem({
     required this.icon,
@@ -595,11 +626,16 @@ class _SidebarNavItem extends StatelessWidget {
     this.onLongPress,
     this.trailingBadge,
     this.badgeCount,
+    this.customThemeRadius = 24.0,
   });
 
   @override
   Widget build(BuildContext context) {
+    final personality = context.personality;
     final activeColor = p.accent;
+    final itemRadius = BorderRadius.circular(
+      personality.tileRadius(customThemeRadius: customThemeRadius),
+    );
 
     if (!isExtended) {
       return Semantics(
@@ -621,7 +657,7 @@ class _SidebarNavItem extends StatelessWidget {
                         onLongPress!();
                       }
                     : null,
-                borderRadius: AppRadii.r14All,
+                borderRadius: itemRadius,
                 splashColor: activeColor.withValues(alpha: 0.15),
                 highlightColor: Colors.transparent,
                 child: AnimatedContainer(
@@ -642,12 +678,14 @@ class _SidebarNavItem extends StatelessWidget {
                             ],
                           )
                         : null,
-                    borderRadius: AppRadii.r14All,
+                    borderRadius: itemRadius,
                     border: Border.all(
                       color: isSelected
                           ? activeColor.withValues(alpha: 0.38)
                           : Colors.transparent,
-                      width: 1.2,
+                      width: p.isHighContrast
+                          ? 1.5
+                          : 1.2 * personality.borderWidth,
                     ),
                     boxShadow: isSelected && !p.isCalmDensity
                         ? [
@@ -745,7 +783,7 @@ class _SidebarNavItem extends StatelessWidget {
                   onLongPress!();
                 }
               : null,
-          borderRadius: AppRadii.r12All,
+          borderRadius: itemRadius,
           splashColor: activeColor.withValues(alpha: 0.12),
           highlightColor: Colors.transparent,
           child: AnimatedContainer(
@@ -762,12 +800,12 @@ class _SidebarNavItem extends StatelessWidget {
                       ],
                     )
                   : null,
-              borderRadius: AppRadii.r12All,
+              borderRadius: itemRadius,
               border: Border.all(
                 color: isSelected
                     ? activeColor.withValues(alpha: 0.34)
                     : Colors.transparent,
-                width: 1.0,
+                width: p.isHighContrast ? 1.5 : 1.0 * personality.borderWidth,
               ),
             ),
             child: ClipRect(

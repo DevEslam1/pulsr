@@ -1,14 +1,17 @@
 // lib/core/widgets/pulsr_icon_button.dart
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../features/settings/cubit/settings_cubit.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_radii.dart';
 import '../constants/app_spacing.dart';
 import '../motion/pulsr_motion.dart';
 import '../theme/aura_theme.dart';
+import '../theme/pulsr_button_style.dart';
 import 'pulsr_pressable.dart';
 
 /// {@category DesignSystem}
-/// Circular icon button with a guaranteed 48dp minimum touch target,
+/// Icon button with a guaranteed 48dp minimum touch target,
 /// hover highlight, background tint, and badge integration.
 class PulsrIconButton extends StatefulWidget {
   final IconData icon;
@@ -45,9 +48,28 @@ class PulsrIconButton extends StatefulWidget {
 class _PulsrIconButtonState extends State<PulsrIconButton> {
   bool _hovered = false;
 
+  static double _watchCustomRadius(BuildContext context) {
+    try {
+      return context.select<SettingsCubit, double>(
+        (c) => c.state.customThemeRadius,
+      );
+    } catch (_) {
+      return 24.0;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final personality = context.personality;
+    final style = context.appButtonStyle;
+    final customRadius = _watchCustomRadius(context);
+    final isCapsule = style == AppButtonStyle.capsule;
+    final borderRadius = isCapsule
+        ? AppRadii.full
+        : BorderRadius.circular(
+            personality.buttonRadius(style, customThemeRadius: customRadius),
+          );
     final enabled = widget.onPressed != null;
 
     final effectiveIconColor = widget.iconColor ??
@@ -60,6 +82,11 @@ class _PulsrIconButtonState extends State<PulsrIconButton> {
         ? (p.isDark ? AppColors.specularAt(0.08) : AppColors.scrimAt(0.06))
         : baseBg;
 
+    final effectiveBorder = widget.border ??
+        (p.isHighContrast
+            ? Border.all(color: p.borderStrong, width: 1.5)
+            : null);
+
     Widget button = AnimatedContainer(
       duration: context.motionMs(120),
       curve: context.motionCurve(PulsrMotion.enter),
@@ -68,8 +95,9 @@ class _PulsrIconButtonState extends State<PulsrIconButton> {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: effectiveBg,
-        shape: BoxShape.circle,
-        border: widget.border,
+        shape: isCapsule ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: isCapsule ? null : borderRadius,
+        border: effectiveBorder,
       ),
       child: Icon(
         widget.icon,
@@ -99,7 +127,7 @@ class _PulsrIconButtonState extends State<PulsrIconButton> {
       cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
       child: PulsrPressable(
         onTap: widget.onPressed,
-        focusBorderRadius: AppRadii.full,
+        focusBorderRadius: borderRadius,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minWidth: AppSpacing.minTouchTarget,

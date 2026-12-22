@@ -6,7 +6,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../features/settings/cubit/settings_cubit.dart';
 import '../constants/app_blur.dart';
 import '../constants/app_colors.dart';
-import '../constants/app_radii.dart';
 import '../constants/prefs_keys.dart';
 import '../performance/gpu_budget.dart';
 import '../services/settings_cache.dart';
@@ -129,8 +128,18 @@ class GlassContainer extends StatelessWidget {
       return context.select<SettingsCubit, double>(
         (c) => c.state.liquidGlassTint,
       );
-    } on ProviderNotFoundException {
+    } catch (_) {
       return null;
+    }
+  }
+
+  static double _watchCustomRadius(BuildContext context) {
+    try {
+      return context.select<SettingsCubit, double>(
+        (c) => c.state.customThemeRadius,
+      );
+    } catch (_) {
+      return 24.0;
     }
   }
 
@@ -144,8 +153,14 @@ class GlassContainer extends StatelessWidget {
 
   Widget _buildGlass(BuildContext context) {
     final p = context.palette;
-    final effectiveRadius =
-        borderRadius ?? (shape == null ? AppRadii.cardRadius : null);
+    final personality = context.personality;
+    final customRadius = _watchCustomRadius(context);
+    final effectiveRadius = borderRadius ??
+        (shape == null
+            ? BorderRadius.circular(
+                personality.cardRadius(customThemeRadius: customRadius),
+              )
+            : null);
 
     final isHighContrast =
         (MediaQuery.maybeHighContrastOf(context) ?? false) ||
@@ -154,14 +169,16 @@ class GlassContainer extends StatelessWidget {
     // Apply the user's Glass Intensity (0 = solid, 1 = full glass) and
     // preset opacity so glass surfaces respond live to user settings.
     final liveIntensity = _watchGlassIntensity(context);
-    final tint = (tintFactor ??
+    final rawTint = (tintFactor ??
             liveIntensity ??
             SettingsCache()
                 .getDouble(PrefsKeys.liquidGlassTint, defaultValue: 0.8))
         .clamp(0.0, 1.0);
+    final tint = (rawTint * personality.glassTintMultiplier).clamp(0.0, 1.0);
     final canBlur = !isHighContrast &&
         AppBlur.canBlur(context, enableBlur: enableBlur) &&
         blur > 0 &&
+        personality.glassBlurSigma > 0.0 &&
         tint > 0.0;
     final rawTintAlpha = (opacity * (0.35 + 0.65 * tint)).clamp(0.0, 1.0);
     final tintAlpha = (isHighContrast || !canBlur)
@@ -177,7 +194,9 @@ class GlassContainer extends StatelessWidget {
     final desiredAlpha = base.a * (tier == GlassTier.solid ? 1.0 : tintAlpha);
     final baseColor = base.withValues(alpha: desiredAlpha.clamp(0.0, 1.0));
 
-    final showLiquidSheen = !isHighContrast && (isLiquid || specularHighlight);
+    final showLiquidSheen = !isHighContrast &&
+        (isLiquid || specularHighlight) &&
+        personality.glassTintMultiplier > 0.0;
 
     final effectiveBorder = border ??
         Border.all(
@@ -187,7 +206,7 @@ class GlassContainer extends StatelessWidget {
                   ? AppColors.specularAt(
                       (p.isAmoled ? 0.18 : 0.15) * p.specularScale)
                   : p.hairline),
-          width: isHighContrast ? 1.5 : 1.0,
+          width: isHighContrast ? 1.5 : (1.0 * personality.borderWidth),
         );
 
     final effectiveShadow = GpuBudget.shouldUseHeavyShadows ? boxShadow : null;
@@ -244,7 +263,9 @@ class GlassContainer extends StatelessWidget {
       );
     }
 
-    final effectiveSigma = AppBlur.clampSigma(blur);
+    final baseSigma = AppBlur.clampSigma(blur);
+    final effectiveSigma =
+        (baseSigma * (personality.glassBlurSigma / 18.0)).clamp(0.0, 32.0);
 
     Widget blurred;
     if (shape != null) {

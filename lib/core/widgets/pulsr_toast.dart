@@ -1,8 +1,10 @@
 // lib/core/widgets/pulsr_toast.dart
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../features/player/cubit/player_cubit.dart';
+import '../../features/settings/cubit/settings_cubit.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_radii.dart';
 import '../constants/app_strokes.dart';
@@ -11,6 +13,7 @@ import '../di/injection.dart';
 import '../motion/pulsr_motion.dart';
 import '../services/sound_feedback_service.dart';
 import '../theme/aura_theme.dart';
+import '../theme/pulsr_button_style.dart';
 import '../utils/adaptive.dart';
 import '../utils/error_logger.dart';
 import 'pulsr_dock_tracker.dart';
@@ -397,6 +400,23 @@ class _ToastWidgetState extends State<_ToastWidget>
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    final personality = context.personality;
+    double customRadius = 24.0;
+    double glassTint = 0.8;
+    try {
+      customRadius = context.select<SettingsCubit, double>(
+        (c) => c.state.customThemeRadius,
+      );
+    } catch (_) {
+      customRadius = 24.0;
+    }
+    try {
+      glassTint = context.select<SettingsCubit, double>(
+        (c) => c.state.liquidGlassTint,
+      );
+    } catch (_) {
+      glassTint = 0.8;
+    }
     final statusColor =
         widget.isError ? p.error : (widget.isSuccess ? p.success : p.accent);
 
@@ -414,9 +434,16 @@ class _ToastWidgetState extends State<_ToastWidget>
 
     final double maxDockWidth =
         isTablet ? 480.0 : (isCompactLandscape ? 380.0 : 420.0);
-    final snackbarRadius = isTablet
-        ? AppRadii.r24All
-        : (isCompactLandscape ? AppRadii.r16All : AppRadii.r20All);
+    final snackbarRadius = context.appButtonStyle == AppButtonStyle.capsule
+        ? AppRadii.full
+        : BorderRadius.circular(
+            personality.resolveRadius(
+              20.0,
+              customThemeRadius: customRadius,
+              min: 6.0,
+              max: 28.0,
+            ),
+          );
 
     final Color borderColor = (widget.isError || widget.isSuccess)
         ? statusColor.withValues(alpha: p.isHighContrast ? 0.90 : 0.48)
@@ -425,8 +452,15 @@ class _ToastWidgetState extends State<_ToastWidget>
             : (p.isDark
                 ? AppColors.specularAt(p.isAmoled ? 0.20 : 0.15)
                 : p.hairline));
-    final Color toastSurface =
+    final rawToastSurface =
         p.isDark ? p.surfaceContainerHigh : p.surfaceElevated;
+    final effectiveTint =
+        (glassTint * personality.glassTintMultiplier).clamp(0.0, 1.0);
+    final toastAlpha = p.isHighContrast
+        ? 1.0
+        : (0.98 - 0.16 * effectiveTint).clamp(0.76, 1.0);
+    final Color toastSurface = rawToastSurface.withValues(alpha: toastAlpha);
+    final glowScale = p.chromeGlowScale * personality.glowMultiplier;
 
     return AnimatedBuilder(
       animation: Listenable.merge([
@@ -500,11 +534,12 @@ class _ToastWidgetState extends State<_ToastWidget>
                             boxShadow: [
                               ...PulsrElevation.level3(context),
                               // Status-tinted glow (intentional signal colour).
-                              if (p.chromeGlowScale > 0)
+                              if (glowScale > 0)
                                 BoxShadow(
                                   color: statusColor.withValues(
-                                    alpha: (p.isDark ? 0.14 : 0.06) *
-                                        p.chromeGlowScale,
+                                    alpha: ((p.isDark ? 0.14 : 0.06) *
+                                            glowScale)
+                                        .clamp(0.0, 1.0),
                                   ),
                                   blurRadius: 14,
                                   spreadRadius: -2,
@@ -538,7 +573,8 @@ class _ToastWidgetState extends State<_ToastWidget>
                                     color: borderColor,
                                     width: p.isHighContrast
                                         ? 1.5
-                                        : AppStrokes.hairline,
+                                        : AppStrokes.hairline *
+                                            personality.borderWidth,
                                   ),
                                 ),
                                 padding: EdgeInsetsDirectional.fromSTEB(
