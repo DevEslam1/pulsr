@@ -50,6 +50,8 @@ class AnnouncementScreen extends StatefulWidget {
 
 class _AnnouncementScreenState extends State<AnnouncementScreen> {
   late Future<List<TtsVoice>> _voicesFuture;
+  bool _loadingVoices = false;
+  String? _voicesError;
   ValueNotifier<bool>? _availability;
   VoidCallback? _availabilityListener;
 
@@ -90,15 +92,48 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
   ///
   /// `init` is idempotent, so this is safe both on the first frame and after a
   /// refresh tap or an availability flip.
-  Future<void> _prepareVoices() async {
-    final engine = widget.engine;
-    if (engine is MethodChannelTtsEngine && !engine.isAvailable) {
-      await engine.init();
+  Future<void> _prepareVoices({bool showErrorToast = false}) async {
+    if (mounted) {
+      setState(() {
+        _loadingVoices = true;
+        _voicesError = null;
+      });
     }
-    if (!mounted) return;
-    setState(() {
-      _voicesFuture = widget.engine.voices();
-    });
+    try {
+      final engine = widget.engine;
+      if (engine is MethodChannelTtsEngine && !engine.isAvailable) {
+        await engine.init();
+      }
+      if (!mounted) return;
+      final future = widget.engine.voices();
+      setState(() {
+        _voicesFuture = future;
+      });
+      await future;
+    } catch (error, stackTrace) {
+      ErrorLogger.log(
+        'Failed to load TTS voices',
+        error: error,
+        stackTrace: stackTrace,
+        category: 'Announcements',
+      );
+      if (mounted) {
+        setState(() {
+          _voicesError = AnnouncementStrings.unavailableTitle;
+        });
+        if (showErrorToast) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text(AnnouncementStrings.unavailableTitle)),
+          );
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingVoices = false;
+        });
+      }
+    }
   }
 
   @override
@@ -131,6 +166,8 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
             children: [
               if (!widget.engine.isAvailable) const _UnavailableNotice(),
               _masterSection(settings),
+              if (settings.enabled && settings.elements.isEmpty)
+                const _EmptyElementsNotice(),
               _elementsSection(context, settings),
               _timingSection(context, settings),
               _skipSection(context, settings),
@@ -292,6 +329,19 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
                 leading: const SettingsIconBox(Icons.record_voice_over_rounded),
                 title: Text(AnnouncementStrings.voiceLabel),
                 subtitle: Text(AnnouncementStrings.voiceLoading),
+                trailing: _refreshVoicesButton(),
+              );
+            }
+            if (snapshot.hasError || _voicesError != null) {
+              return ListTile(
+                contentPadding: _rowPadding,
+                leading: const SettingsIconBox(Icons.error_outline_rounded),
+                title: Text(AnnouncementStrings.voiceLabel),
+                subtitle: Text(
+                  _voicesError ?? AnnouncementStrings.unavailableTitle,
+                  style: TextStyle(color: palette.warning),
+                ),
+                trailing: _refreshVoicesButton(),
               );
             }
             return _voicePicker(
@@ -380,10 +430,23 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
 
   /// Re-lists the installed voices (and retries `init` for a channel engine).
   Widget _refreshVoicesButton() {
+    if (_loadingVoices) {
+      return const SizedBox(
+        width: 40,
+        height: 40,
+        child: Center(
+          child: SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
     return IconButton(
       tooltip: AnnouncementStrings.voiceRefresh,
       icon: const Icon(Icons.refresh_rounded),
-      onPressed: () => unawaited(_prepareVoices()),
+      onPressed: () => unawaited(_prepareVoices(showErrorToast: true)),
     );
   }
 
@@ -508,6 +571,50 @@ class _UnavailableNotice extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Non-blocking inline warning shown when announcements are enabled but no
+/// metadata elements are turned on, explaining why nothing will be spoken.
+class _EmptyElementsNotice extends StatelessWidget {
+  const _EmptyElementsNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.md),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.s12),
+        decoration: BoxDecoration(
+          color: palette.warning.withValues(alpha: 0.12),
+          borderRadius: AppRadii.r12All,
+          border: Border.all(color: palette.warning.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.warning_amber_rounded,
+              color: palette.warning,
+              size: 20,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                AnnouncementStrings.emptySelection,
+                style: TextStyle(
+                  color: palette.textPrimary,
+                  fontSize: AppFontSize.label,
+                  fontWeight: FontWeight.w600,
+                  height: 1.35,
+                ),
               ),
             ),
           ],

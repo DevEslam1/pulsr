@@ -247,18 +247,20 @@ class PlaybackQueueStateMachine {
 
   /// Computes the next track index given playback configuration.
   ///
-  /// Intentional behavior: under [LoopMode.one] this returns the current index
-  /// (see the state-machine test), so an explicit Next re-plays the current
-  /// track rather than advancing. This is a deliberate product choice, not a
-  /// bug — change it here and in `skipToNext` if Next should always advance.
+  /// When [manualSkip] is `false` (default), [LoopMode.one] returns
+  /// [_currentIndex] so auto-advance replays the current track and existing
+  /// callers remain unchanged. When [manualSkip] is `true`, [LoopMode.one]
+  /// falls through to normal shuffle/linear progression (stopping cleanly at
+  /// queue bounds).
   int? getNextIndex({
     int offset = 1,
     bool peek = false,
     bool shuffleModeEnabled = false,
     LoopMode loopMode = LoopMode.off,
+    bool manualSkip = false,
   }) {
     if (_songs.isEmpty) return null;
-    if (loopMode == LoopMode.one) {
+    if (loopMode == LoopMode.one && !manualSkip) {
       return _currentIndex;
     }
     if (shuffleModeEnabled && _songs.length > 1) {

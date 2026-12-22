@@ -707,12 +707,6 @@ class _ExtrasScreenState extends State<ExtrasScreen> {
                         onRetry: _load,
                       ),
                       const SizedBox(height: AppSpacing.md),
-                    ] else if (_toolErrors.isNotEmpty) ...[
-                      _InlineNotice(
-                        message: l10n.extrasLoadFailed,
-                        onRetry: _refresh,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
                     ],
                     SettingsSection(
                       icon: Icons.record_voice_over_rounded,

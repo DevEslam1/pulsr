@@ -339,6 +339,49 @@ class SafeModeController {
     );
   }
 
+  /// Restores global playback preferences captured before [applyFallback] ran.
+  ///
+  /// When [deviceKey] is provided, restores that device's snapshot. Otherwise,
+  /// restores the first stored snapshot under the `safe_mode_snapshot_` prefix.
+  /// Returns `true` if a snapshot existed and was restored, or `false` if no
+  /// snapshot was found or a preference write failed.
+  Future<bool> restorePreFallbackPrefs([String? deviceKey]) =>
+      _mutex.protect(() => _restorePreFallbackPrefsLocked(deviceKey));
+
+  Future<bool> _restorePreFallbackPrefsLocked(String? deviceKey) async {
+    String? targetKey;
+    if (deviceKey != null && deviceKey.trim().isNotEmpty) {
+      final normalized = normalizeDeviceKey(deviceKey);
+      if (_prefs.containsKey(snapshotKey(normalized))) {
+        targetKey = normalized;
+      }
+    } else {
+      const prefix = '${keyPrefix}snapshot_';
+      try {
+        for (final prefKey in _prefs.getKeys()) {
+          if (prefKey.startsWith(prefix)) {
+            targetKey = prefKey.substring(prefix.length);
+            break;
+          }
+        }
+      } catch (e, st) {
+        ErrorLogger.log(
+          'Listing safe-mode preference snapshots failed',
+          error: e,
+          stackTrace: st,
+          category: 'SafeModeController',
+        );
+        return false;
+      }
+    }
+    if (targetKey == null) return false;
+    final restored = await _restoreSnapshot(targetKey);
+    if (!restored) return false;
+    await _removeKeys(<String>[snapshotKey(targetKey)]);
+    await _notifySettingsChanged();
+    return true;
+  }
+
   /// Closes the event stream.
   Future<void> dispose() async {
     await _events.close();

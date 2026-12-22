@@ -185,19 +185,29 @@ class NowPlayingWidget : AppWidgetProvider() {
                 }
             }
             ACTION_FAVORITE -> {
-                val nextFavorite = !getSafeBoolean(prefs, "isFavorite", false)
+                val prevFavorite = getSafeBoolean(prefs, "isFavorite", false)
+                val nextFavorite = !prevFavorite
                 performMediaAction(
                     context,
-                    onDispatched = { prefs.edit().putBoolean("isFavorite", nextFavorite).apply() }
+                    onDispatched = { prefs.edit().putBoolean("isFavorite", nextFavorite).apply() },
+                    onFailed = {
+                        prefs.edit().putBoolean("isFavorite", prevFavorite).apply()
+                        scheduleDebouncedWidgetUpdate(context, 0L)
+                    },
                 ) { controls, _, _, _ ->
                     controls.sendCustomAction("toggleFavorite", null)
                 }
             }
             ACTION_SHUFFLE -> {
-                val nextShuffle = !getSafeBoolean(prefs, "isShuffle", false)
+                val prevShuffle = getSafeBoolean(prefs, "isShuffle", false)
+                val nextShuffle = !prevShuffle
                 performMediaAction(
                     context,
-                    onDispatched = { prefs.edit().putBoolean("isShuffle", nextShuffle).apply() }
+                    onDispatched = { prefs.edit().putBoolean("isShuffle", nextShuffle).apply() },
+                    onFailed = {
+                        prefs.edit().putBoolean("isShuffle", prevShuffle).apply()
+                        scheduleDebouncedWidgetUpdate(context, 0L)
+                    },
                 ) { controls, _, _, _ ->
                     controls.sendCustomAction("toggleShuffle", null)
                 }
@@ -211,7 +221,11 @@ class NowPlayingWidget : AppWidgetProvider() {
                 }
                 performMediaAction(
                     context,
-                    onDispatched = { prefs.edit().putString("repeatMode", nextRepeat).apply() }
+                    onDispatched = { prefs.edit().putString("repeatMode", nextRepeat).apply() },
+                    onFailed = {
+                        prefs.edit().putString("repeatMode", currentRepeat).apply()
+                        scheduleDebouncedWidgetUpdate(context, 0L)
+                    },
                 ) { controls, _, _, _ ->
                     controls.sendCustomAction("toggleRepeat", null)
                 }
@@ -470,6 +484,7 @@ class NowPlayingWidget : AppWidgetProvider() {
             fallbackKeyCode: Int? = null,
             timeoutMs: Long = 5000L,
             onDispatched: (() -> Unit)? = null,
+            onFailed: (() -> Unit)? = null,
             action: (MediaControllerCompat.TransportControls, Boolean, Long, Long) -> Unit
         ) {
             try {
@@ -523,12 +538,14 @@ class NowPlayingWidget : AppWidgetProvider() {
                                     )
                                     onDispatched?.invoke()
                                 } else {
+                                    onFailed?.invoke()
                                     fallbackKeyCode?.let { sendExplicitMediaButton(appContext, it) }
                                     try { localBrowser?.disconnect() } catch (e: Throwable) { Log.d("NowPlayingWidget", "localBrowser disconnect failed (no controller)", e) }
                                 }
                             }
                         } catch (e: Throwable) {
                             Log.w("NowPlayingWidget", "onConnected action dispatch failed", e)
+                            onFailed?.invoke()
                             fallbackKeyCode?.let { sendExplicitMediaButton(appContext, it) }
                             synchronized(mediaBrowserLock) {
                                 try { localBrowser?.disconnect() } catch (de: Throwable) { Log.d("NowPlayingWidget", "localBrowser disconnect failed after error", de) }
@@ -555,6 +572,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                         synchronized(mediaBrowserLock) {
                             try { localBrowser?.disconnect() } catch (e: Throwable) { Log.d("NowPlayingWidget", "localBrowser disconnect failed on connection failure", e) }
                         }
+                        onFailed?.invoke()
                         fallbackKeyCode?.let { sendExplicitMediaButton(appContext, it) }
                     }
                 }
@@ -582,10 +600,12 @@ class NowPlayingWidget : AppWidgetProvider() {
                             cachedMediaController = null
                         }
                     }
+                    onFailed?.invoke()
                     fallbackKeyCode?.let { sendExplicitMediaButton(appContext, it) }
                 }
                 mainHandler.postDelayed(timeoutRunnable, timeoutMs)
             } catch (_: Throwable) {
+                onFailed?.invoke()
                 fallbackKeyCode?.let { sendExplicitMediaButton(context, it) }
             }
         }
@@ -911,7 +931,6 @@ class NowPlayingWidget : AppWidgetProvider() {
             val bmp = when {
                 predecodedBitmap != null && !predecodedBitmap.isRecycled -> predecodedBitmap
                 !artworkPath.isNullOrEmpty() &&
-                    cachedArtworkPath == artworkPath &&
                     cachedBmp != null &&
                     !cachedBmp.isRecycled -> cachedBmp
                 isProgressOnly && cachedBmp != null && !cachedBmp.isRecycled -> cachedBmp

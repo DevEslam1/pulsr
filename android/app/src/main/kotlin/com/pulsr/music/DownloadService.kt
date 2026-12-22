@@ -260,7 +260,7 @@ class DownloadService : Service() {
             if (live != null) {
                 companionHandler.post {
                     if (activeInstance === live) {
-                        live.handleProgressUpdate(videoId, title, progress, downloadedBytes)
+                        live.handleProgressUpdate(videoId, title, progress, downloadedBytes, totalBytes)
                     }
                 }
                 return
@@ -369,6 +369,7 @@ class DownloadService : Service() {
     private class SpeedState(var lastBytes: Long, var lastAt: Long, var bytesPerSecond: Double)
     private val speedStates = java.util.concurrent.ConcurrentHashMap<String, SpeedState>()
     private val pausedDownloads: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet<String>() // videoId
+    private val indeterminateDownloads: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet<String>() // videoId with unknown total length
     private var foregroundStarted = false
     private var degraded = false
 
@@ -405,6 +406,7 @@ class DownloadService : Service() {
         rawTitle: String?,
         rawProgress: Int,
         downloadedBytes: Long,
+        totalBytes: Long = -1L,
     ) {
         if (isTombstoned(vid)) {
             if (activeDownloads.isEmpty()) scheduleIdleStop()
@@ -415,6 +417,11 @@ class DownloadService : Service() {
         val progress = rawProgress.coerceIn(0, 100)
         activeDownloads[vid] = progress
         downloadTitles[vid] = title
+        when {
+            totalBytes > 0L -> indeterminateDownloads.remove(vid)
+            totalBytes == 0L -> indeterminateDownloads.add(vid)
+            progress > 0 -> indeterminateDownloads.remove(vid)
+        }
         if (downloadedBytes >= 0L) {
             val now = android.os.SystemClock.elapsedRealtime()
             val state = speedStates[vid]
@@ -441,6 +448,7 @@ class DownloadService : Service() {
             activeDownloads.remove(vid)
             downloadTitles.remove(vid)
             pausedDownloads.remove(vid)
+            indeterminateDownloads.remove(vid)
             timeoutPausedIds.remove(vid)
             dispatchListener(onDownloadCompletedListener, completedListeners, vid)
         }
@@ -474,6 +482,7 @@ class DownloadService : Service() {
         activeDownloads.clear()
         downloadTitles.clear()
         pausedDownloads.clear()
+        indeterminateDownloads.clear()
         speedStates.clear()
         timeoutPausedIds.clear()
         stopForegroundAndSelf()
@@ -486,6 +495,7 @@ class DownloadService : Service() {
         downloadTitles.remove(vid)
         speedStates.remove(vid)
         pausedDownloads.remove(vid)
+        indeterminateDownloads.remove(vid)
         timeoutPausedIds.remove(vid)
         if (activeDownloads.isEmpty()) {
             scheduleIdleStop()
@@ -513,6 +523,7 @@ class DownloadService : Service() {
                 downloadTitles[vid] = title
                 speedStates.remove(vid)
                 pausedDownloads.remove(vid)
+                indeterminateDownloads.remove(vid)
                 timeoutPausedIds.remove(vid)
                 renderCurrentNotification(vid)
             }
@@ -531,7 +542,8 @@ class DownloadService : Service() {
                 val title = intent.getStringExtra(EXTRA_TITLE)
                 val progress = intent.getIntExtra(EXTRA_PROGRESS, 0)
                 val downloadedBytes = intent.getLongExtra(EXTRA_DOWNLOADED_BYTES, -1L)
-                handleProgressUpdate(vid, title, progress, downloadedBytes)
+                val totalBytes = intent.getLongExtra(EXTRA_TOTAL_BYTES, -1L)
+                handleProgressUpdate(vid, title, progress, downloadedBytes, totalBytes)
                 if (!foregroundStarted && activeDownloads.isEmpty()) {
                     postPlaceholderAndStop()
                 }
@@ -545,6 +557,7 @@ class DownloadService : Service() {
                     activeDownloads.clear()
                     downloadTitles.clear()
                     pausedDownloads.clear()
+                    indeterminateDownloads.clear()
                     speedStates.clear()
                     timeoutPausedIds.removeAll(ids.toSet())
                     for (id in ids) {
@@ -565,6 +578,7 @@ class DownloadService : Service() {
                         downloadTitles.remove(vid)
                         speedStates.remove(vid)
                         pausedDownloads.remove(vid)
+                        indeterminateDownloads.remove(vid)
                         timeoutPausedIds.remove(vid)
                         try { DownloadChunkStateStore.clearChunksForVideo(this, vid) } catch (e: Exception) { Log.w(TAG, "clearChunksForVideo failed on release for $vid", e) }
                         if (wasActive) {
@@ -647,7 +661,12 @@ class DownloadService : Service() {
         // first paused job is the only way back without opening the app.
         val allPaused = activeDownloads.keys.all { pausedDownloads.contains(it) }
         val showTransport = single || allPaused
-        postNotification(title, progress, vid, pausedDownloads.contains(vid), showTransport)
+        val isPaused = pausedDownloads.contains(vid)
+        val indeterminate = !isPaused && (
+            (single && indeterminateDownloads.contains(vid)) ||
+                (!single && activeDownloads.keys.all { indeterminateDownloads.contains(it) })
+            )
+        postNotification(title, progress, vid, isPaused, showTransport, indeterminate)
     }
 
     private fun postNotification(
@@ -655,9 +674,10 @@ class DownloadService : Service() {
         progress: Int,
         targetVideoId: String?,
         paused: Boolean,
-        showTransport: Boolean
+        showTransport: Boolean,
+        indeterminate: Boolean = false
     ) {
-        val n = notificationFor(title, progress, targetVideoId, paused, showTransport)
+        val n = notificationFor(title, progress, targetVideoId, paused, showTransport, indeterminate)
         try {
             if (!foregroundStarted) {
                 // FOREGROUND_SERVICE_TYPE_DATA_SYNC exists only on API 34+. Passing
@@ -679,7 +699,10 @@ class DownloadService : Service() {
             notifyDegraded(this, "foreground", e)
             try {
                 (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-                    .notify(NOTIFICATION_ID, notificationFor(title, progress, targetVideoId, paused, showTransport))
+                    .notify(
+                        NOTIFICATION_ID,
+                        notificationFor(title, progress, targetVideoId, paused, showTransport, indeterminate)
+                    )
             } catch (ne: Exception) {
                 Log.w(TAG, "fallback notification notify failed", ne)
             }
@@ -725,6 +748,7 @@ class DownloadService : Service() {
         activeDownloads.clear()
         downloadTitles.clear()
         pausedDownloads.clear()
+        indeterminateDownloads.clear()
         speedStates.clear()
     }
 
@@ -747,7 +771,8 @@ class DownloadService : Service() {
         progress: Int,
         targetVideoId: String?,
         paused: Boolean,
-        showTransport: Boolean
+        showTransport: Boolean,
+        indeterminate: Boolean = false
     ): Notification {
         val openIntent = packageManager.getLaunchIntentForPackage(packageName)?.let { base ->
             PendingIntent.getActivity(this, REQUEST_CODE_OPEN, base,
@@ -762,19 +787,22 @@ class DownloadService : Service() {
         val cancelPending = PendingIntent.getService(this, REQUEST_CODE_CANCEL, cancelIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
+        val showIndeterminate = !paused && (indeterminate || progress == 0)
+
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(title)
             .setContentText(
                 when {
                     paused -> getString(R.string.download_notification_paused, progress)
+                    indeterminate -> getString(R.string.download_notification_preparing)
                     progress > 0 -> getString(R.string.download_notification_progress, progress)
                     else -> getString(R.string.download_notification_preparing)
                 }
             )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setProgress(100, progress, progress == 0 && !paused)
+            .setProgress(100, if (showIndeterminate) 0 else progress, showIndeterminate)
             .setContentIntent(openIntent)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

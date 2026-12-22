@@ -53,6 +53,8 @@ class TagEditorPlugin : FlutterPlugin, MethodCallHandler, ActivityAware, PluginR
     @Volatile
     private var pendingWritePermissionGranted: Boolean = false
     @Volatile
+    private var readExecutor: java.util.concurrent.ExecutorService = newReadExecutor()
+    @Volatile
     private var backgroundExecutor: java.util.concurrent.ExecutorService = newExecutor()
     private val executorLock = Any()
     private val pathLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
@@ -164,8 +166,13 @@ class TagEditorPlugin : FlutterPlugin, MethodCallHandler, ActivityAware, PluginR
             return null
         }
 
-        private fun newExecutor(): java.util.concurrent.ExecutorService =
+        private fun newReadExecutor(): java.util.concurrent.ExecutorService =
             java.util.concurrent.Executors.newFixedThreadPool(2) { r ->
+                Thread(r, "PulsrTagEditorRead").apply { isDaemon = true }
+            }
+
+        private fun newExecutor(): java.util.concurrent.ExecutorService =
+            java.util.concurrent.Executors.newFixedThreadPool(4) { r ->
                 Thread(r, "PulsrTagEditor").apply { isDaemon = true }
             }
 
@@ -313,6 +320,17 @@ class TagEditorPlugin : FlutterPlugin, MethodCallHandler, ActivityAware, PluginR
         }
     }
 
+    private fun ensureReadExecutor(): java.util.concurrent.ExecutorService {
+        val current = readExecutor
+        if (!current.isShutdown) return current
+        synchronized(executorLock) {
+            if (readExecutor.isShutdown) {
+                readExecutor = newReadExecutor()
+            }
+            return readExecutor
+        }
+    }
+
     private fun ensureExecutor(): java.util.concurrent.ExecutorService {
         val current = backgroundExecutor
         if (!current.isShutdown) return current
@@ -326,6 +344,7 @@ class TagEditorPlugin : FlutterPlugin, MethodCallHandler, ActivityAware, PluginR
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
+        ensureReadExecutor()
         ensureExecutor()
         channel = MethodChannel(binding.binaryMessenger, CHANNEL_NAME)
         channel.setMethodCallHandler(this)
@@ -340,9 +359,12 @@ class TagEditorPlugin : FlutterPlugin, MethodCallHandler, ActivityAware, PluginR
         if (::channel.isInitialized) {
             channel.setMethodCallHandler(null)
         }
+        val currentReadExecutor = readExecutor
         val currentExecutor = backgroundExecutor
+        currentReadExecutor.shutdown()
         currentExecutor.shutdown()
         try {
+            currentReadExecutor.awaitTermination(100, java.util.concurrent.TimeUnit.MILLISECONDS)
             currentExecutor.awaitTermination(100, java.util.concurrent.TimeUnit.MILLISECONDS)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
@@ -359,7 +381,7 @@ class TagEditorPlugin : FlutterPlugin, MethodCallHandler, ActivityAware, PluginR
                     result.error("INVALID_ARGUMENT", "File path is required", null)
                     return
                 }
-                ensureExecutor().execute {
+                ensureReadExecutor().execute {
                     synchronized(lockForPath(path)) {
                     var tempFile: java.io.File? = null
                     try {

@@ -97,6 +97,10 @@ extension PlayerDspProfilesExtension on PlayerDspController {
               if (_isClosed()) return;
               if (!applied) {
                 _lastAutoAppliedDeviceKey = null;
+              } else {
+                _showAutoSwitchToast(
+                  'Switched to profile "${profile.name}" for ${device.deviceName}',
+                );
               }
               if (smartEnabled) {
                 await _applySmartQuality(device, profile.headphoneProfileId);
@@ -174,6 +178,11 @@ extension PlayerDspProfilesExtension on PlayerDspController {
       }
       if (!settings.state.bitPerfectOutput) {
         await settings.setBitPerfectOutput(true);
+        if (settings.state.bitPerfectOutput) {
+          _showAutoSwitchToast(
+            'Bit-Perfect enabled for ${currentDevice.deviceName}',
+          );
+        }
       }
     }
   }
@@ -251,6 +260,11 @@ extension PlayerDspProfilesExtension on PlayerDspController {
           // it; otherwise a later "de-arbitration" would disable a mode that
           // was never on and the next device change would re-attempt blindly.
           _smartAutoBitPerfectApplied = settings.state.bitPerfectOutput;
+          if (_smartAutoBitPerfectApplied) {
+            _showAutoSwitchToast(
+              'Bit-Perfect enabled for ${device.deviceName}',
+            );
+          }
         }
       } else if (_smartAutoBitPerfectApplied) {
         // A still-attached / still-armed DAC is not a reason to erase the mode
@@ -793,6 +807,17 @@ extension PlayerDspProfilesExtension on PlayerDspController {
     } catch (e, st) {
       ErrorLogger.log('Codec-aware music reverb trim failed',
           error: e, stackTrace: st, category: 'PlayerDspController');
+    }
+  }
+
+  void _showAutoSwitchToast(String message) {
+    try {
+      final ctx = rootNavigatorKey.currentContext;
+      if (ctx != null && ctx.mounted) {
+        PulsrToast.show(ctx, message: message, isSuccess: true);
+      }
+    } catch (_) {
+      // Headless unit tests or unmounted navigator — ignore safely.
     }
   }
 }

@@ -43,40 +43,52 @@ extension _EqAbCompareBar on _EqualizerSheetState {
       ignoring: dspBlocked != null,
       child: Opacity(
         opacity: dspBlocked != null ? 0.45 : 1.0,
-        child: GestureDetector(
-          onTapDown: (_) {
-            PulsrHaptics.selectionClick();
-            unawaited(_setAbComparing(cubit, true));
-          },
-          onTapUp: (_) {
-            PulsrHaptics.selectionClick();
-            unawaited(_setAbComparing(cubit, false));
-          },
-          onTapCancel: () {
-            unawaited(_setAbComparing(cubit, false));
-          },
-          child: AnimatedContainer(
-            duration: context.motionMs(120),
-            curve: context.motionCurve(PulsrMotion.enter),
-            padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.s8, vertical: AppSpacing.xs),
-            decoration: BoxDecoration(
-              color: isComparing ? p.accent : p.surfaceContainer,
-              borderRadius: AppRadii.r10All,
-              border: Border.all(color: isComparing ? p.accent : p.hairline),
-            ),
-            child: Text(
-              context.l10n.abFlat,
-              style: TextStyle(
-                fontSize: AppFontSize.caption,
-                fontWeight: FontWeight.w700,
-                color: isComparing ? p.onAccent : p.textSecondary,
+        child: Tooltip(
+          message: 'Press and hold to compare with flat EQ',
+          child: GestureDetector(
+            onTapDown: (_) {
+              PulsrHaptics.selectionClick();
+              unawaited(_setAbComparing(cubit, true));
+            },
+            onTapUp: (_) {
+              PulsrHaptics.selectionClick();
+              unawaited(_setAbComparing(cubit, false));
+            },
+            onTapCancel: () {
+              unawaited(_setAbComparing(cubit, false));
+            },
+            child: AnimatedContainer(
+              duration: context.motionMs(120),
+              curve: context.motionCurve(PulsrMotion.enter),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s8, vertical: AppSpacing.xs),
+              decoration: BoxDecoration(
+                color: isComparing ? p.accent : p.surfaceContainer,
+                borderRadius: AppRadii.r10All,
+                border: Border.all(color: isComparing ? p.accent : p.hairline),
+              ),
+              child: Text(
+                context.l10n.abFlat,
+                style: TextStyle(
+                  fontSize: AppFontSize.caption,
+                  fontWeight: FontWeight.w700,
+                  color: isComparing ? p.onAccent : p.textSecondary,
+                ),
               ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  bool _isComparisonSlotPopulated(ComparisonSlot slot) {
+    try {
+      return _cachedEqualizerManager?.comparisonSlots.containsKey(slot) ??
+          false;
+    } catch (_) {
+      return false;
+    }
   }
 
   Widget _buildAbSlotSelector({
@@ -96,6 +108,7 @@ extension _EqAbCompareBar on _EqualizerSheetState {
           for (final slot in ComparisonSlot.values) ...[
             Builder(builder: (context) {
               final isSelected = currentSlot == slot;
+              final isPopulated = _isComparisonSlotPopulated(slot);
               final label = switch (slot) {
                 ComparisonSlot.slotA => 'A',
                 ComparisonSlot.slotB => 'B',
@@ -138,13 +151,31 @@ extension _EqAbCompareBar on _EqualizerSheetState {
                           color: isSelected ? p.accent : Colors.transparent,
                           borderRadius: AppRadii.r8All,
                         ),
-                        child: Text(
-                          label,
-                          style: TextStyle(
-                            fontSize: AppFontSize.caption,
-                            fontWeight: FontWeight.w700,
-                            color: isSelected ? p.onAccent : p.textSecondary,
-                          ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              label,
+                              style: TextStyle(
+                                fontSize: AppFontSize.caption,
+                                fontWeight: FontWeight.w700,
+                                color: isSelected ? p.onAccent : p.textSecondary,
+                              ),
+                            ),
+                            if (isPopulated) ...[
+                              const SizedBox(height: 2),
+                              Container(
+                                width: 4,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: isSelected
+                                      ? p.onAccent.withValues(alpha: 0.8)
+                                      : p.accent.withValues(alpha: 0.7),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ),

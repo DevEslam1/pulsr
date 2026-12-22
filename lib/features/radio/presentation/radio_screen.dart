@@ -582,10 +582,15 @@ class _RadioScreenState extends State<RadioScreen> {
       buildWhen: (prev, curr) =>
           prev.currentSong?.path != curr.currentSong?.path ||
           prev.currentSong?.album != curr.currentSong?.album ||
-          prev.isPlaying != curr.isPlaying,
+          prev.isPlaying != curr.isPlaying ||
+          prev.isBuffering != curr.isBuffering ||
+          prev.errorMessage != curr.errorMessage,
       builder: (context, playerState) {
         final isCurrent = playerState.currentSong?.path == station.url;
         final isPlaying = isCurrent && playerState.isPlaying;
+        final isBuffering = isCurrent && playerState.isBuffering;
+        final errorMessage = isCurrent ? playerState.errorMessage : null;
+        final hasError = errorMessage != null && errorMessage.isNotEmpty;
         final icyNowPlaying =
             isCurrent ? (playerState.currentSong?.album.trim() ?? '') : '';
 
@@ -615,14 +620,26 @@ class _RadioScreenState extends State<RadioScreen> {
             velocity: 28.0,
             blankSpace: 36.0,
             style: TextStyle(
-              color: isCurrent ? p.accent : p.textPrimary,
+              color: hasError
+                  ? p.error
+                  : (isCurrent ? p.accent : p.textPrimary),
               fontWeight: FontWeight.w600,
               fontSize: AppFontSize.callout,
             ),
           ),
           subtitle: Row(
             children: [
-              if (station.genre != null && station.genre!.isNotEmpty) ...[
+              if (hasError) ...[
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 4),
+                  child: Icon(
+                    Icons.error_outline_rounded,
+                    size: 14,
+                    color: p.error,
+                  ),
+                ),
+              ] else if (station.genre != null &&
+                  station.genre!.isNotEmpty) ...[
                 Container(
                   margin: const EdgeInsetsDirectional.only(end: 6),
                   padding: const EdgeInsets.symmetric(
@@ -645,18 +662,24 @@ class _RadioScreenState extends State<RadioScreen> {
               ],
               Expanded(
                 child: MarqueeText(
-                  text: icyNowPlaying.isNotEmpty
-                      ? '♫ $icyNowPlaying'
-                      : _stationFallbackSubtitle(station, isArabic: isArabic),
+                  text: hasError
+                      ? errorMessage
+                      : icyNowPlaying.isNotEmpty
+                          ? '♫ $icyNowPlaying'
+                          : _stationFallbackSubtitle(station,
+                              isArabic: isArabic),
                   textAlign: TextAlign.start,
                   allowUserPause: false,
                   showTooltip: false,
                   velocity: 24.0,
                   blankSpace: 32.0,
                   style: TextStyle(
-                    color:
-                        icyNowPlaying.isNotEmpty ? p.accent : p.textSecondary,
-                    fontWeight: icyNowPlaying.isNotEmpty
+                    color: hasError
+                        ? p.error
+                        : (icyNowPlaying.isNotEmpty
+                            ? p.accent
+                            : p.textSecondary),
+                    fontWeight: (hasError || icyNowPlaying.isNotEmpty)
                         ? FontWeight.w600
                         : FontWeight.normal,
                     fontSize: AppFontSize.label,
@@ -689,17 +712,33 @@ class _RadioScreenState extends State<RadioScreen> {
                       minWidth: AppSpacing.minTouchTarget,
                       minHeight: AppSpacing.minTouchTarget,
                     ),
-                    tooltip:
-                        isPlaying ? context.l10n.pause : context.l10n.radioPlay,
-                    icon: Icon(
-                      isPlaying
-                          ? Icons.pause_circle_filled_rounded
-                          : Icons.play_circle_fill_rounded,
-                      color: p.accent,
-                      size: 32,
-                    ),
+                    tooltip: hasError
+                        ? context.l10n.retry
+                        : isPlaying
+                            ? context.l10n.pause
+                            : context.l10n.radioPlay,
+                    icon: isBuffering
+                        ? SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: p.accent,
+                            ),
+                          )
+                        : Icon(
+                            hasError
+                                ? Icons.refresh_rounded
+                                : isPlaying
+                                    ? Icons.pause_circle_filled_rounded
+                                    : Icons.play_circle_fill_rounded,
+                            color: hasError ? p.error : p.accent,
+                            size: 32,
+                          ),
                     onPressed: () {
-                      if (isCurrent) {
+                      if (hasError) {
+                        playerCubit.playRadioStation(localizedStation);
+                      } else if (isCurrent) {
                         playerCubit.togglePlayPause();
                       } else {
                         playerCubit.playRadioStation(localizedStation);
@@ -711,7 +750,9 @@ class _RadioScreenState extends State<RadioScreen> {
             ],
           ),
           onTap: () {
-            if (isCurrent) {
+            if (hasError) {
+              playerCubit.playRadioStation(localizedStation);
+            } else if (isCurrent) {
               playerCubit.togglePlayPause();
             } else {
               playerCubit.playRadioStation(localizedStation);

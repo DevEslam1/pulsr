@@ -28,6 +28,7 @@ import '../../domain/models/audio_quality_info.dart';
 import '../../domain/models/eq_preset.dart';
 import '../player/cubit/player_cubit.dart';
 import '../player/presentation/widgets/audio_quality_badge.dart';
+import '../../data/party/listen_together_service.dart';
 import '../party/presentation/party_sheet.dart';
 import '../../core/widgets/pulsr_bottom_sheet.dart';
 import 'package:pulsr/core/constants/app_spacing.dart';
@@ -139,14 +140,10 @@ class _SongInfoSheetState extends State<SongInfoSheet> {
     final quality = AudioQualityInfo.fromSong(song);
 
     return PulsrBottomSheetContainer(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-              AppSpacing.s20, AppSpacing.xs, AppSpacing.s20, AppSpacing.lg),
-          child: Column(
+      child: SingleChildScrollView(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.s20, AppSpacing.xs, AppSpacing.s20, AppSpacing.lg),
+        child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -364,36 +361,67 @@ class _SongInfoSheetState extends State<SongInfoSheet> {
               const SizedBox(height: AppSpacing.xs),
               SizedBox(
                 width: double.infinity,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48),
-                    backgroundColor: p.surfaceContainer.withValues(alpha: 0.65),
-                    padding:
-                        const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: AppRadii.r14All,
-                    ),
-                    side: BorderSide(color: p.hairline),
-                  ),
-                  onPressed: () {
-                    final env = CapturedSheetContext.capture(
-                      context,
-                      parentContext: widget.parentContext,
+                child: Builder(
+                  builder: (context) {
+                    final inParty = getIt.isRegistered<ListenTogetherService>() &&
+                        getIt<ListenTogetherService>().inParty;
+                    return OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        backgroundColor: inParty
+                            ? p.accent.withValues(alpha: 0.12)
+                            : p.surfaceContainer.withValues(alpha: 0.65),
+                        padding:
+                            const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadii.r14All,
+                        ),
+                        side: BorderSide(
+                          color: inParty
+                              ? p.accent.withValues(alpha: 0.5)
+                              : p.hairline,
+                        ),
+                      ),
+                      onPressed: () {
+                        final env = CapturedSheetContext.capture(
+                          context,
+                          parentContext: widget.parentContext,
+                        );
+                        env.popSheet();
+                        final host = env.liveHostContext;
+                        if (host != null) {
+                          PartySheet.show(host);
+                        }
+                      },
+                      icon: Icon(Icons.group_rounded, size: 20, color: p.accent),
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              context.l10n.listenTogetherPartyMode,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: p.textPrimary,
+                              ),
+                            ),
+                          ),
+                          if (inParty) ...[
+                            const SizedBox(width: AppSpacing.xs),
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: p.accent,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     );
-                    env.popSheet();
-                    final host = env.liveHostContext;
-                    if (host != null) {
-                      PartySheet.show(host);
-                    }
                   },
-                  icon: Icon(Icons.group_rounded, size: 20, color: p.accent),
-                  label: Text(
-                    context.l10n.listenTogetherPartyMode,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: p.textPrimary,
-                    ),
-                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
@@ -431,8 +459,7 @@ class _SongInfoSheetState extends State<SongInfoSheet> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   /// F-28 (save DSP snapshot) + F-57 (per-track bookmark controls).
