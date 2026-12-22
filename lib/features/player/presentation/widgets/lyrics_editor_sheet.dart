@@ -79,8 +79,7 @@ class _LyricsEditorSheetState extends State<LyricsEditorSheet> {
     _lines = List.from(widget.initialLyrics);
     if (_lines.isEmpty) {
       _lines = [
-        LyricsLine(
-            timestamp: const Duration(seconds: 0), text: 'First lyric line...'),
+        LyricsLine(timestamp: const Duration(seconds: 0), text: ''),
       ];
     }
     _rowKeys = List.generate(_lines.length, (_) => UniqueKey());
@@ -162,8 +161,7 @@ class _LyricsEditorSheetState extends State<LyricsEditorSheet> {
 
   void _addNewLine() {
     setState(() {
-      _lines
-          .add(LyricsLine(timestamp: _livePosition.value, text: 'New line...'));
+      _lines.add(LyricsLine(timestamp: _livePosition.value, text: ''));
       _rowKeys.add(UniqueKey());
       _refreshSnapshot();
     });
@@ -385,10 +383,13 @@ class _LyricsEditorSheetState extends State<LyricsEditorSheet> {
                             style: TextStyle(
                                 color: p.textPrimary,
                                 fontSize: AppFontSize.bodySmall),
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               border: InputBorder.none,
                               isDense: true,
                               contentPadding: EdgeInsets.zero,
+                              hintText: index == 0
+                                  ? 'First lyric line...'
+                                  : 'New line...',
                             ),
                             onChanged: (val) {
                               _lines[index] = _lines[index].copyWith(text: val);

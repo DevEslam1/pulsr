@@ -953,19 +953,18 @@ extension PlayerPlaybackOptionsQuran on PlayerPlaybackOptionsController {
   /// and automatically deactivate during local or online music playback.
   Future<bool> isQuranAlwaysOnRadio() async => _quranManager.isAlwaysOnRadio();
 
-  /// Sets whether Quran Mode should always be on when playing radio,
-  /// and automatically disabled when playing local or online tracks.
+  /// Sets whether Quran Mode should always be on when playing Quran radio,
+  /// and automatically disabled when playing non-Quran tracks.
   Future<void> setQuranAlwaysOnRadio(bool value) async {
     await _quranManager.setAlwaysOnRadio(value);
     final song = _getState().currentSong;
-    if (song != null) {
-      final isRadio = song.source == SongSource.radio;
-      if (value) {
-        if (isRadio && !_getState().isQuranModeEnabled) {
-          await setQuranModeEnabled(true);
-        } else if (!isRadio && _getState().isQuranModeEnabled) {
-          await setQuranModeEnabled(false);
-        }
+    if (song != null && value) {
+      final isQuranRadio =
+          song.source == SongSource.radio && isQuranTrack(song);
+      if (isQuranRadio && !_getState().isQuranModeEnabled) {
+        await setQuranModeEnabled(true, isAutoTriggered: true);
+      } else if (!isQuranRadio && _getState().isQuranModeEnabled) {
+        await setQuranModeEnabled(false, isAutoTriggered: true);
       }
     }
   }
@@ -982,9 +981,10 @@ extension PlayerPlaybackOptionsQuran on PlayerPlaybackOptionsController {
       {bool immediate = false}) async {
     final alwaysOnRadio = await _quranManager.isAlwaysOnRadio();
     if (alwaysOnRadio) {
-      final isRadio = song.source == SongSource.radio;
-      if (isRadio != _getState().isQuranModeEnabled) {
-        await setQuranModeEnabled(isRadio);
+      final isQuranRadio =
+          song.source == SongSource.radio && isQuranTrack(song);
+      if (isQuranRadio != _getState().isQuranModeEnabled) {
+        await setQuranModeEnabled(isQuranRadio, isAutoTriggered: true);
       }
       return;
     }

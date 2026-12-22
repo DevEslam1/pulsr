@@ -105,6 +105,14 @@ extension _EqQuickSoundView on _EqualizerSheetState {
                             cubit.setEqualizerEnabled(true);
                           }
                           cubit.setBandGain(idx, gain);
+                          if (_autoPreampEnabled) {
+                            final updatedGains = List<double>.from(gains);
+                            if (idx >= 0 && idx < updatedGains.length) {
+                              updatedGains[idx] = gain;
+                            }
+                            cubit.setPreamp(
+                                EqSheetMath.autoPreampFor(updatedGains));
+                          }
                         }
                       : null,
                 ),
@@ -448,6 +456,14 @@ extension _EqQuickSoundView on _EqualizerSheetState {
                             cubit.setEqualizerEnabled(true);
                           }
                           cubit.setBandGain(idx, gain);
+                          if (_autoPreampEnabled) {
+                            final updatedGains = List<double>.from(gains);
+                            if (idx >= 0 && idx < updatedGains.length) {
+                              updatedGains[idx] = gain;
+                            }
+                            cubit.setPreamp(
+                                EqSheetMath.autoPreampFor(updatedGains));
+                          }
                         }
                       : null,
                 ),

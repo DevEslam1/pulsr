@@ -174,43 +174,88 @@ extension _EqParametricTab on _EqualizerSheetState {
                   AppSpacing.minTouchTarget,
                   MediaQuery.textScalerOf(context).scale(38.0),
                 ),
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  addAutomaticKeepAlives: false,
-                  addRepaintBoundaries: true,
-                  itemCount: EqPreset.defaultPresets.length,
-                  itemBuilder: (context, index) {
-                    final presetItem = EqPreset.defaultPresets[index];
-                    final isSelected = state.selectedHeadphoneProfile == null &&
-                        preset.name == presetItem.name;
-                    return Padding(
-                      padding:
-                          const EdgeInsetsDirectional.only(end: AppSpacing.xs),
-                      child: ChoiceChip(
-                        label: Text(presetItem.name),
-                        selected: isSelected,
-                        selectedColor: p.accent.withValues(alpha: 0.22),
-                        backgroundColor: p.surfaceContainer,
-                        side: BorderSide(
-                          color: isSelected
-                              ? p.accent.withValues(alpha: 0.5)
-                              : p.hairline,
-                        ),
-                        labelStyle: TextStyle(
-                          color: isSelected ? p.accent : p.textSecondary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: AppFontSize.label,
-                        ),
-                        onSelected: dspBlocked != null
-                            ? null
-                            : (_) {
-                                PulsrHaptics.selectionClick();
-                                if (!state.isEqEnabled) {
-                                  cubit.setEqualizerEnabled(true);
-                                }
-                                cubit.applyPreset(presetItem);
-                              },
-                      ),
+                child: Builder(
+                  builder: (context) {
+                    final customProfiles = _headphoneRepo.profiles
+                        .where((prof) => prof.id.startsWith('custom_'))
+                        .toList();
+                    final defaultCount = EqPreset.defaultPresets.length;
+                    return ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      addAutomaticKeepAlives: false,
+                      addRepaintBoundaries: true,
+                      itemCount: defaultCount + customProfiles.length,
+                      itemBuilder: (context, index) {
+                        if (index < defaultCount) {
+                          final presetItem = EqPreset.defaultPresets[index];
+                          final isSelected =
+                              state.selectedHeadphoneProfile == null &&
+                                  preset.name == presetItem.name;
+                          return Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                                end: AppSpacing.xs),
+                            child: ChoiceChip(
+                              label: Text(presetItem.name),
+                              selected: isSelected,
+                              selectedColor: p.accent.withValues(alpha: 0.22),
+                              backgroundColor: p.surfaceContainer,
+                              side: BorderSide(
+                                color: isSelected
+                                    ? p.accent.withValues(alpha: 0.5)
+                                    : p.hairline,
+                              ),
+                              labelStyle: TextStyle(
+                                color: isSelected ? p.accent : p.textSecondary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: AppFontSize.label,
+                              ),
+                              onSelected: dspBlocked != null
+                                  ? null
+                                  : (_) {
+                                      PulsrHaptics.selectionClick();
+                                      if (!state.isEqEnabled) {
+                                        cubit.setEqualizerEnabled(true);
+                                      }
+                                      cubit.applyPreset(presetItem);
+                                    },
+                            ),
+                          );
+                        }
+                        final customProfile =
+                            customProfiles[index - defaultCount];
+                        final isSelected =
+                            state.selectedHeadphoneProfile?.id ==
+                                customProfile.id;
+                        return Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                              end: AppSpacing.xs),
+                          child: ChoiceChip(
+                            label: Text(customProfile.name),
+                            selected: isSelected,
+                            selectedColor: p.accent.withValues(alpha: 0.22),
+                            backgroundColor: p.surfaceContainer,
+                            side: BorderSide(
+                              color: isSelected
+                                  ? p.accent.withValues(alpha: 0.5)
+                                  : p.hairline,
+                            ),
+                            labelStyle: TextStyle(
+                              color: isSelected ? p.accent : p.textSecondary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: AppFontSize.label,
+                            ),
+                            onSelected: dspBlocked != null
+                                ? null
+                                : (_) {
+                                    PulsrHaptics.selectionClick();
+                                    if (!state.isEqEnabled) {
+                                      cubit.setEqualizerEnabled(true);
+                                    }
+                                    cubit.applyHeadphoneProfile(customProfile);
+                                  },
+                          ),
+                        );
+                      },
                     );
                   },
                 ),

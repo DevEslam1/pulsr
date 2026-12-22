@@ -117,6 +117,37 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
   /// it was superseded and unwind without touching state or the error banner.
   int _runToken = 0;
   bool _isApplying = false;
+  PlayerCubit? _playerCubit;
+  bool _pausedMainPlaybackForSweep = false;
+  bool _micPermanentlyDenied = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    try {
+      _playerCubit = context.read<PlayerCubit?>();
+    } catch (_) {
+      _playerCubit = null;
+    }
+  }
+
+  void _resumeMainPlaybackIfPaused() {
+    if (_pausedMainPlaybackForSweep) {
+      _pausedMainPlaybackForSweep = false;
+      try {
+        final cubit = _playerCubit;
+        if (cubit != null) {
+          unawaited(cubit.play());
+        }
+      } catch (e, st) {
+        ErrorLogger.log(
+            'Failed to resume PlayerCubit after room correction sweep',
+            error: e,
+            stackTrace: st,
+            category: 'RoomCorrectionSheet');
+      }
+    }
+  }
 
   static List<String> _pointNames(AppLocalizations l) => [
         l.rcPointListeningCenter,
@@ -158,6 +189,7 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
             error: e, stackTrace: st, category: 'RoomCorrection');
       }
     }
+    _resumeMainPlaybackIfPaused();
     super.dispose();
   }
 
@@ -179,6 +211,7 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
       ErrorLogger.log('Room correction stopCapture failed on cancel',
           error: e, stackTrace: st, category: 'RoomCorrection');
     }
+    _resumeMainPlaybackIfPaused();
     if (mounted) {
       setState(() {
         _phase = _RcPhase.idle;
@@ -265,7 +298,8 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
         if (mounted) {
           final playerCubit = context.read<PlayerCubit?>();
           if (playerCubit?.state.isPlaying == true) {
-            playerCubit?.pause();
+            _pausedMainPlaybackForSweep = true;
+            await playerCubit?.pause();
           }
         }
       } catch (e, st) {
@@ -358,21 +392,23 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
 
   Future<void> _measureCurrentPoint() async {
     if (_phase == _RcPhase.measuring || _phase == _RcPhase.analyzing) return;
-    setState(() {
-      _error = null;
-      _phase = _RcPhase.measuring;
-      _progress = 0.0;
-    });
-
     final mic = await Permission.microphone.request();
     if (!mic.isGranted) {
       if (!mounted) return;
       setState(() {
         _phase = _RcPhase.idle;
+        _micPermanentlyDenied = mic.isPermanentlyDenied;
         _error = context.l10n.rcMicNeeded;
       });
       return;
     }
+
+    setState(() {
+      _error = null;
+      _micPermanentlyDenied = false;
+      _phase = _RcPhase.measuring;
+      _progress = 0.0;
+    });
 
     try {
       // Stay in `measuring` for the whole capture so the sweep-wait and progress
@@ -396,6 +432,7 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
     } catch (e, st) {
       ErrorLogger.log('Room correction failed',
           error: e, stackTrace: st, category: 'RoomCorrection');
+      _resumeMainPlaybackIfPaused();
       if (mounted) {
         setState(() {
           _phase = _RcPhase.idle;
@@ -407,6 +444,7 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
 
   void _finishMeasurements(List<double> tones) {
     if (_pointResponses.isEmpty) return;
+    _resumeMainPlaybackIfPaused();
 
     // Average the measurements across all recorded points
     final avgResponse = List.filled(tones.length, 0.0);
@@ -788,17 +826,41 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
                             border: Border.all(
                                 color: p.error.withValues(alpha: 0.3)),
                           ),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.error_outline_rounded,
-                                  color: p.error, size: 18),
-                              const SizedBox(width: AppSpacing.xs),
-                              Expanded(
-                                child: Text(_error!,
-                                    style: TextStyle(
-                                        color: p.error,
-                                        fontSize: AppFontSize.label)),
+                              Row(
+                                children: [
+                                  Icon(Icons.error_outline_rounded,
+                                      color: p.error, size: 18),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Expanded(
+                                    child: Text(_error!,
+                                        style: TextStyle(
+                                            color: p.error,
+                                            fontSize: AppFontSize.label)),
+                                  ),
+                                ],
                               ),
+                              if (_micPermanentlyDenied) ...[
+                                const SizedBox(height: AppSpacing.xxs),
+                                TextButton.icon(
+                                  onPressed: () {
+                                    unawaited(openAppSettings());
+                                  },
+                                  icon: Icon(Icons.settings_rounded,
+                                      size: 16, color: p.error),
+                                  label: Text(
+                                    context.l10n.openSettings,
+                                    style: TextStyle(
+                                      color: p.error,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: AppFontSize.label,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),

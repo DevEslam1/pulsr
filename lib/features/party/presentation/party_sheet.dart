@@ -268,21 +268,58 @@ class _PartySheetState extends State<PartySheet> {
                     child: const LinearProgressIndicator(minHeight: 2),
                   ),
                 ),
-              if (_partyService.connectionState.value ==
-                      PartyConnectionState.offline &&
-                  _partyService.lastError.value != null)
+              if (_partyService.lastError.value != null &&
+                  _partyService.lastError.value!.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xs),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      resolveUiErrorMessage(
-                          context, _partyService.lastError.value!),
-                      style: TextStyle(
-                        color: p.error,
-                        fontSize: AppFontSize.caption,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.error.withValues(alpha: 0.12),
+                      borderRadius: AppRadii.r10All,
+                      border: Border.all(color: p.error.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              resolveUiErrorMessage(
+                                  context, _partyService.lastError.value!),
+                              style: TextStyle(
+                                color: p.error,
+                                fontSize: AppFontSize.caption,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (_partyService.connectionState.value ==
+                                PartyConnectionState.offline &&
+                            _partyService.inParty) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          TextButton.icon(
+                            key: const ValueKey<String>('party_retry_reconnect'),
+                            onPressed: () {
+                              PulsrHaptics.lightImpact();
+                              _partyService.retryReconnect();
+                            },
+                            icon: const Icon(Icons.refresh_rounded, size: 16),
+                            label: const Text('Retry'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: p.accent,
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.xs,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),
@@ -758,7 +795,7 @@ class _PartySheetState extends State<PartySheet> {
                       tooltip: context.l10n.remove,
                       onPressed: () {
                         PulsrHaptics.lightImpact();
-                        _partyService.sendKick(member.memberId);
+                        _confirmKick(context, member);
                       },
                     ),
                 ],
@@ -883,7 +920,9 @@ class _PartySheetState extends State<PartySheet> {
             ),
           )
         else
-          ...upcoming.map((track) {
+          ...List.generate(upcoming.length, (i) {
+            final track = upcoming[i];
+            final fullIndex = startIdx + i;
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
@@ -938,7 +977,10 @@ class _PartySheetState extends State<PartySheet> {
                       tooltip: context.l10n.remove,
                       onPressed: () {
                         PulsrHaptics.lightImpact();
-                        _partyService.sendQueueRemove(track.videoId);
+                        _partyService.sendQueueRemove(
+                          track.videoId,
+                          index: fullIndex,
+                        );
                       },
                     ),
                 ],
@@ -947,6 +989,31 @@ class _PartySheetState extends State<PartySheet> {
           }),
       ],
     );
+  }
+
+  Future<void> _confirmKick(BuildContext context, PartyMember member) async {
+    final p = context.palette;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(context.l10n.remove),
+        content: Text('Remove ${member.displayName} from the party?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(context.l10n.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: p.error),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(context.l10n.remove),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      _partyService.sendKick(member.memberId);
+    }
   }
 }
 

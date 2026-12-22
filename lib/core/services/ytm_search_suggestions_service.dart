@@ -1,6 +1,7 @@
 // lib/core/services/ytm_search_suggestions_service.dart
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:http/http.dart' as http;
 import 'package:injectable/injectable.dart';
@@ -68,10 +69,16 @@ class YtmFilteredSearchPage {
   const YtmFilteredSearchPage({
     required this.items,
     this.continuationToken,
+    this.errorMessage,
+    this.error,
   });
 
   final List<YtmSearchEntityResult> items;
   final String? continuationToken;
+  final String? errorMessage;
+  final Object? error;
+
+  bool get hasError => errorMessage != null || error != null;
 
   bool get hasMore =>
       continuationToken != null && continuationToken!.trim().isNotEmpty;
@@ -160,7 +167,11 @@ class YtmSearchSuggestionsService {
       return const YtmFilteredSearchPage(items: []);
     }
     if (await NetworkAccessGuard.isBlocked(category: 'YtmFilteredSearch')) {
-      return const YtmFilteredSearchPage(items: []);
+      return const YtmFilteredSearchPage(
+        items: [],
+        errorMessage: 'Network access is blocked (offline or Wi-Fi only mode).',
+        error: 'NETWORK_BLOCKED',
+      );
     }
 
     final uri = Uri.parse(
@@ -188,7 +199,11 @@ class YtmSearchSuggestionsService {
         stackTrace: st,
         category: 'YtmSearchSuggestions',
       );
-      return const YtmFilteredSearchPage(items: []);
+      return YtmFilteredSearchPage(
+        items: const [],
+        errorMessage: e.toString(),
+        error: e,
+      );
     }
 
     if (response.statusCode != 200) {
@@ -196,7 +211,11 @@ class YtmSearchSuggestionsService {
         'YTM filtered search returned HTTP ${response.statusCode}',
         category: 'YtmSearchSuggestions',
       );
-      return const YtmFilteredSearchPage(items: []);
+      return YtmFilteredSearchPage(
+        items: const [],
+        errorMessage: 'HTTP ${response.statusCode}',
+        error: 'HTTP ${response.statusCode}',
+      );
     }
     dynamic decoded;
     try {
@@ -208,10 +227,17 @@ class YtmSearchSuggestionsService {
         stackTrace: st,
         category: 'YtmSearchSuggestions',
       );
-      return const YtmFilteredSearchPage(items: []);
+      return YtmFilteredSearchPage(
+        items: const [],
+        errorMessage: 'Malformed search response',
+        error: e,
+      );
     }
     if (decoded is! Map<String, dynamic>) {
-      return const YtmFilteredSearchPage(items: []);
+      return const YtmFilteredSearchPage(
+        items: [],
+        errorMessage: 'Unexpected search response format',
+      );
     }
 
     final items = <YtmSearchEntityResult>[];
@@ -236,14 +262,23 @@ class YtmSearchSuggestionsService {
         'X-YouTube-Client-Version': _versionResolver.clientVersion,
       };
 
-  Map<String, dynamic> _context() => {
-        'client': {
-          'clientName': 'WEB_REMIX',
-          'clientVersion': _versionResolver.clientVersion,
-          'hl': 'en',
-          'gl': 'US',
-        },
-      };
+  Map<String, dynamic> _context() {
+    final locale = PlatformDispatcher.instance.locale;
+    final hl = locale.languageCode.trim().isNotEmpty
+        ? locale.languageCode.trim()
+        : 'en';
+    final gl = (locale.countryCode ?? '').trim().isNotEmpty
+        ? locale.countryCode!.trim().toUpperCase()
+        : 'US';
+    return {
+      'client': {
+        'clientName': 'WEB_REMIX',
+        'clientVersion': _versionResolver.clientVersion,
+        'hl': hl,
+        'gl': gl,
+      },
+    };
+  }
 
   static List<String> _parseSuggestions(Map<String, dynamic> root) {
     final out = <String>[];

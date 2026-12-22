@@ -111,6 +111,29 @@ extension AudioHandlerSessionWiring on PulsrAudioHandler {
                     _systemSoundTimer?.cancel();
                     _systemSoundTimer = null;
                     if (_duckDepthCounter > 0) _duckDepthCounter--;
+                    if (_duckDepthCounter == 0 && _duckActive) {
+                      _duckSafetyTimer?.cancel();
+                      _duckSafetyTimer = null;
+                      _duckActive = false;
+                      _volumeController?.updateSettings(isDucked: false);
+                      final restoreVol = _preDuckVolume;
+                      _preDuckVolume = null;
+                      _preDuckInactiveVolume = null;
+                      _preDuckSongId = null;
+                      _preDuckRgTarget = null;
+                      if (restoreVol != null) {
+                        try {
+                          await _activePlayer
+                              .setVolume(restoreVol.clamp(0.0, 1.0));
+                        } catch (e, st) {
+                          ErrorLogger.log(
+                              'Failed to restore active player volume on pause interruption',
+                              error: e,
+                              stackTrace: st,
+                              category: 'AudioHandler');
+                        }
+                      }
+                    }
                   }
                   // Stack-safe: keep the original pre-interruption state so an
                   // overlapping duck + call doesn't lose the resume decision.

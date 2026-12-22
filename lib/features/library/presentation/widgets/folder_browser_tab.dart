@@ -80,12 +80,18 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
           final settingsCubit = context.read<SettingsCubit>();
           final count = await settingsCubit.rescanLibrary();
           if (context.mounted) {
-            await cubit.init();
+            await cubit.loadFolders();
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(context.l10n.scanComplete(count))),
             );
           }
+        }
+
+        if (state.isLoading && folders.isEmpty) {
+          return Center(
+            child: CircularProgressIndicator(color: p.accent),
+          );
         }
 
         if (folders.isEmpty) {

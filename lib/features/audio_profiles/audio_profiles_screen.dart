@@ -21,6 +21,7 @@ import '../../core/utils/error_logger.dart';
 import '../../core/widgets/pulsr_dialog.dart';
 import '../../core/widgets/pulsr_empty_state.dart';
 import '../../core/widgets/pulsr_progress.dart';
+import '../../data/services/usb_exclusive_service.dart';
 import '../settings/cubit/settings_cubit.dart';
 import 'audio_profile.dart';
 import 'audio_profile_service.dart';
@@ -161,9 +162,17 @@ class _AudioProfilesScreenState extends State<AudioProfilesScreen> {
       return;
     }
     final device = _resolvedDeviceLabel();
+    final usbStatus = UsbExclusiveService().lastStatus;
+    final deviceVid = usbStatus.attached ? usbStatus.vendorId : null;
+    final devicePid = usbStatus.attached ? usbStatus.productId : null;
     await _runAction(
       () async {
-        await _effectiveService.captureCurrent(trimmed, deviceName: device);
+        await _effectiveService.captureCurrent(
+          trimmed,
+          deviceVid: deviceVid,
+          devicePid: devicePid,
+          deviceName: device,
+        );
         return AudioProfileStrings.captureSaved;
       },
       failureMessage: AudioProfileStrings.captureFailed,

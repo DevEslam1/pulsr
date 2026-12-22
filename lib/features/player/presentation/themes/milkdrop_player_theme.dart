@@ -183,11 +183,8 @@ class _MilkdropPlayerThemeState extends State<MilkdropPlayerTheme> {
               child: isPreview
                   ? ExcludeSemantics(child: canvasLayer)
                   : PlayerGestureScope(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _toggleImmersion,
-                        child: ExcludeSemantics(child: canvasLayer),
-                      ),
+                      onTap: _toggleImmersion,
+                      child: ExcludeSemantics(child: canvasLayer),
                     ),
             ),
 

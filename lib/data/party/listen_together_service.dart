@@ -491,9 +491,44 @@ class ListenTogetherService {
     ).hasMatch(text);
   }
 
+  /// Human-readable message for a terminal party session failure (401/403/404,
+  /// kicked, expired token, or dissolved room) distinct from generic network errors.
+  @visibleForTesting
+  static String terminalSessionFailureMessage(Object? error, [int? closeCode]) {
+    final text = error?.toString().toLowerCase() ?? '';
+    if (closeCode == 4001 ||
+        text.contains('401') ||
+        text.contains('unauthorized')) {
+      return 'Your party session expired. Please rejoin the party.';
+    }
+    if (closeCode == 4003 ||
+        closeCode == 1008 ||
+        text.contains('403') ||
+        text.contains('forbidden')) {
+      return 'You were removed from the party or do not have access.';
+    }
+    if (closeCode == 4004 ||
+        text.contains('404') ||
+        text.contains('not found')) {
+      return 'This party no longer exists.';
+    }
+    return 'Your party session ended. Please rejoin or create a new party.';
+  }
+
   Future<void> _handleTerminalSessionFailure(String message) async {
     await leaveParty(notifyServer: false);
     lastError.value = message;
+  }
+
+  /// Manually resets reconnect attempts and retries connecting to the active party.
+  void retryReconnect() {
+    if (_activeCode == null || _activeToken == null) return;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _reconnectScheduled = false;
+    _reconnectAttempts = 0;
+    lastError.value = null;
+    unawaited(_connectWebSocket());
   }
 
   // --------------------------------------------------------------------------
@@ -541,7 +576,7 @@ class ListenTogetherService {
               error: e, stackTrace: st, category: 'PARTY');
           if (isTerminalSessionFailure(e, channel.closeCode)) {
             unawaited(_handleTerminalSessionFailure(
-              'Unable to reconnect to the party. Check your connection.',
+              terminalSessionFailureMessage(e, channel.closeCode),
             ));
             return;
           }
@@ -550,7 +585,7 @@ class ListenTogetherService {
         onDone: () {
           if (isTerminalSessionFailure(null, channel.closeCode)) {
             unawaited(_handleTerminalSessionFailure(
-              'Unable to reconnect to the party. Check your connection.',
+              terminalSessionFailureMessage(null, channel.closeCode),
             ));
             return;
           }
@@ -568,7 +603,7 @@ class ListenTogetherService {
           error: e, stackTrace: st, category: 'PARTY');
       if (isTerminalSessionFailure(e, _channel?.closeCode)) {
         await _handleTerminalSessionFailure(
-          'Unable to reconnect to the party. Check your connection.',
+          terminalSessionFailureMessage(e, _channel?.closeCode),
         );
         return;
       }

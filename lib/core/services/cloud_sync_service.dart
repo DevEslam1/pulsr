@@ -556,170 +556,228 @@ class CloudSyncService {
     // 1. Upload favorites with stable doc ID and version increment only on change
     if (syncFavorites) {
       final favRes = await _repository.getFavorites();
-      final localFavorites = favRes.fold((l) => <SongsTableData>[], (r) => r);
-      final favCollection = userDoc.collection('favorites');
-      final localFavoriteDocIds = <String>{};
+      final localFavorites = favRes.fold<List<SongsTableData>?>(
+        (l) {
+          ErrorLogger.log(
+            'CloudSync: aborting favorites upload; failed to read local favorites ($l)',
+            category: 'CloudSyncService',
+          );
+          return null;
+        },
+        (r) => r,
+      );
+      if (localFavorites != null) {
+        final favCollection = userDoc.collection('favorites');
+        final localFavoriteDocIds = <String>{};
 
-      for (final song in localFavorites) {
-        final docId = _stableSongId(song);
-        localFavoriteDocIds.add(docId);
-        final payloadRaw =
-            '${song.title}|${song.artist}|${song.album}|${song.durationMs}|${song.path}|${song.remoteId}|${song.remoteArtworkUrl}|${song.source}|true';
-        final hash = sha256.convert(utf8.encode(payloadRaw)).toString();
+        for (final song in localFavorites) {
+          final docId = _stableSongId(song);
+          localFavoriteDocIds.add(docId);
+          final payloadRaw =
+              '${song.title}|${song.artist}|${song.album}|${song.durationMs}|${song.path}|${song.remoteId}|${song.remoteArtworkUrl}|${song.source}|true';
+          final hash = sha256.convert(utf8.encode(payloadRaw)).toString();
 
-        if (_syncedDocHashes[docId] == hash) {
-          continue; // Content unchanged, skip Firestore write
-        }
+          if (_syncedDocHashes[docId] == hash) {
+            continue; // Content unchanged, skip Firestore write
+          }
 
-        final ref = favCollection.doc(docId);
-        // Privacy: hash local/Windows/content paths, keep remoteId for YTM (path is PII)
-        final isLocalPath = isPrivateLocalPath(song);
-        final sanitizedPath = isLocalPath ? null : song.path;
-        final pathHash = isLocalPath
-            ? sha256.convert(utf8.encode(song.path)).toString()
-            : null;
-        currentBatch.set(
-            ref,
-            {
-              'id': song.id,
-              'title': song.title,
-              'artist': song.artist,
-              'album': song.album,
-              'durationMs': song.durationMs,
-              'path': sanitizedPath,
-              'pathHash': pathHash,
-              'remoteId': song.remoteId,
-              'remoteArtworkUrl': song.remoteArtworkUrl,
-              'source': song.source,
-              'isFavorite': true,
-              'deleted': false,
-              'dateAdded': song.dateAdded,
-              'contentHash': hash,
-              'localVersion': FieldValue.increment(1),
-              'modifiedAt': FieldValue.serverTimestamp(),
-              'lastModifiedBy': deviceId,
-              'deviceTimestamp': DateTime.now().millisecondsSinceEpoch,
-            },
-            SetOptions(merge: true));
-        pendingHashes[docId] = hash;
-        opCount++;
-        await commitBatchIfFull();
-        if (commitFailed) return false;
-      }
-
-      // Tombstone favorites this device previously uploaded and no longer has.
-      // The baseline makes this safe on a fresh install: ids this device never
-      // uploaded (e.g. added by another device) are never deleted.
-      for (final removedId
-          in _lastUploadedFavoriteIds.difference(localFavoriteDocIds)) {
-        currentBatch.set(
-            favCollection.doc(removedId),
-            {
-              'deleted': true,
-              'isFavorite': false,
-              'contentHash': 'deleted',
-              'localVersion': FieldValue.increment(1),
-              'modifiedAt': FieldValue.serverTimestamp(),
-              'lastModifiedBy': deviceId,
-              'deviceTimestamp': DateTime.now().millisecondsSinceEpoch,
-            },
-            SetOptions(merge: true));
-        pendingHashes[removedId] = 'deleted';
-        opCount++;
-        await commitBatchIfFull();
-        if (commitFailed) return false;
-      }
-      favoriteBaseline = localFavoriteDocIds;
-    }
-
-    // 2. Upload playlists with stable playlist doc ID
-    if (syncPlaylists) {
-      playlistSongBaseline = <String, Set<String>>{};
-      final playlistRes = await _repository.getPlaylists();
-      final localPlaylists =
-          playlistRes.fold((l) => <PlaylistsTableData>[], (r) => r);
-      final localPlaylistDocIds = <String>{};
-
-      for (final pl in localPlaylists) {
-        final plDocId = _stablePlaylistId(pl, prefs);
-        localPlaylistDocIds.add(plDocId);
-        final plPayloadRaw =
-            '${pl.name}|${pl.createdAt.toIso8601String()}|${pl.isSmart}|${pl.smartCriteria}';
-        final plHash = sha256.convert(utf8.encode(plPayloadRaw)).toString();
-        final plDoc = userDoc.collection('playlists').doc(plDocId);
-
-        if (_syncedDocHashes[plDocId] != plHash) {
+          final ref = favCollection.doc(docId);
+          // Privacy: hash local/Windows/content paths, keep remoteId for YTM (path is PII)
+          final isLocalPath = isPrivateLocalPath(song);
+          final sanitizedPath = isLocalPath ? null : song.path;
+          final pathHash = isLocalPath
+              ? sha256.convert(utf8.encode(song.path)).toString()
+              : null;
           currentBatch.set(
-              plDoc,
+              ref,
               {
-                'id': pl.id,
-                'syncId': plDocId,
-                'name': pl.name,
-                'createdAt': pl.createdAt.toIso8601String(),
-                'isSmart': pl.isSmart,
-                'smartCriteria': pl.smartCriteria,
+                'id': song.id,
+                'title': song.title,
+                'artist': song.artist,
+                'album': song.album,
+                'durationMs': song.durationMs,
+                'path': sanitizedPath,
+                'pathHash': pathHash,
+                'remoteId': song.remoteId,
+                'remoteArtworkUrl': song.remoteArtworkUrl,
+                'source': song.source,
+                'isFavorite': true,
                 'deleted': false,
-                'contentHash': plHash,
+                'dateAdded': song.dateAdded,
+                'contentHash': hash,
                 'localVersion': FieldValue.increment(1),
                 'modifiedAt': FieldValue.serverTimestamp(),
                 'lastModifiedBy': deviceId,
                 'deviceTimestamp': DateTime.now().millisecondsSinceEpoch,
               },
               SetOptions(merge: true));
-          pendingHashes[plDocId] = plHash;
+          pendingHashes[docId] = hash;
           opCount++;
           await commitBatchIfFull();
           if (commitFailed) return false;
         }
 
-        final songsRes = await _repository.getPlaylistSongs(pl.id);
-        final pSongs = songsRes.fold((l) => <SongsTableData>[], (r) => r);
-        final localSongDocIds = <String>{};
-        for (final song in pSongs) {
-          final songDocId = _stableSongId(song);
-          localSongDocIds.add(songDocId);
-          final songPayloadRaw =
-              '${song.title}|${song.artist}|${song.album}|${song.path}|${song.remoteId}|${song.remoteArtworkUrl}|${song.durationMs}|${song.source}';
-          final sHash = sha256.convert(utf8.encode(songPayloadRaw)).toString();
-          final fullKey = '${plDocId}_$songDocId';
+        // Tombstone favorites this device previously uploaded and no longer has.
+        // The baseline makes this safe on a fresh install: ids this device never
+        // uploaded (e.g. added by another device) are never deleted.
+        for (final removedId
+            in _lastUploadedFavoriteIds.difference(localFavoriteDocIds)) {
+          currentBatch.set(
+              favCollection.doc(removedId),
+              {
+                'deleted': true,
+                'isFavorite': false,
+                'contentHash': 'deleted',
+                'localVersion': FieldValue.increment(1),
+                'modifiedAt': FieldValue.serverTimestamp(),
+                'lastModifiedBy': deviceId,
+                'deviceTimestamp': DateTime.now().millisecondsSinceEpoch,
+              },
+              SetOptions(merge: true));
+          pendingHashes[removedId] = 'deleted';
+          opCount++;
+          await commitBatchIfFull();
+          if (commitFailed) return false;
+        }
+        favoriteBaseline = localFavoriteDocIds;
+      }
+    }
 
-          if (_syncedDocHashes[fullKey] != sHash) {
-            final isLocalSongPath = isPrivateLocalPath(song);
+    // 2. Upload playlists with stable playlist doc ID
+    if (syncPlaylists) {
+      final playlistRes = await _repository.getPlaylists();
+      final localPlaylists = playlistRes.fold<List<PlaylistsTableData>?>(
+        (l) {
+          ErrorLogger.log(
+            'CloudSync: aborting playlists upload; failed to read local playlists ($l)',
+            category: 'CloudSyncService',
+          );
+          return null;
+        },
+        (r) => r,
+      );
+      if (localPlaylists != null) {
+        playlistSongBaseline = <String, Set<String>>{};
+        final localPlaylistDocIds = <String>{};
+
+        for (final pl in localPlaylists) {
+          final plDocId = _stablePlaylistId(pl, prefs);
+          localPlaylistDocIds.add(plDocId);
+          final plPayloadRaw =
+              '${pl.name}|${pl.createdAt.toIso8601String()}|${pl.isSmart}|${pl.smartCriteria}';
+          final plHash = sha256.convert(utf8.encode(plPayloadRaw)).toString();
+          final plDoc = userDoc.collection('playlists').doc(plDocId);
+
+          if (_syncedDocHashes[plDocId] != plHash) {
             currentBatch.set(
-                plDoc.collection('songs').doc(songDocId),
+                plDoc,
                 {
-                  'id': song.id,
-                  'title': song.title,
-                  'artist': song.artist,
-                  'album': song.album,
-                  'path': isLocalSongPath ? null : song.path,
-                  'pathHash': isLocalSongPath
-                      ? sha256.convert(utf8.encode(song.path)).toString()
-                      : null,
-                  'remoteId': song.remoteId,
-                  'remoteArtworkUrl': song.remoteArtworkUrl,
-                  'durationMs': song.durationMs,
-                  'source': song.source,
+                  'id': pl.id,
+                  'syncId': plDocId,
+                  'name': pl.name,
+                  'createdAt': pl.createdAt.toIso8601String(),
+                  'isSmart': pl.isSmart,
+                  'smartCriteria': pl.smartCriteria,
                   'deleted': false,
-                  'contentHash': sHash,
+                  'contentHash': plHash,
                   'localVersion': FieldValue.increment(1),
                   'modifiedAt': FieldValue.serverTimestamp(),
                   'lastModifiedBy': deviceId,
                   'deviceTimestamp': DateTime.now().millisecondsSinceEpoch,
                 },
                 SetOptions(merge: true));
-            pendingHashes[fullKey] = sHash;
+            pendingHashes[plDocId] = plHash;
             opCount++;
             await commitBatchIfFull();
             if (commitFailed) return false;
           }
+
+          final songsRes = await _repository.getPlaylistSongs(pl.id);
+          final pSongs = songsRes.fold<List<SongsTableData>?>(
+            (l) {
+              ErrorLogger.log(
+                'CloudSync: skipping playlist ${pl.id} songs upload; failed to read local songs ($l)',
+                category: 'CloudSyncService',
+              );
+              return null;
+            },
+            (r) => r,
+          );
+          if (pSongs == null) {
+            final previous = _lastUploadedPlaylistSongIds[plDocId];
+            if (previous != null) {
+              playlistSongBaseline[plDocId] = previous;
+            }
+            continue;
+          }
+          final localSongDocIds = <String>{};
+          for (final song in pSongs) {
+            final songDocId = _stableSongId(song);
+            localSongDocIds.add(songDocId);
+            final songPayloadRaw =
+                '${song.title}|${song.artist}|${song.album}|${song.path}|${song.remoteId}|${song.remoteArtworkUrl}|${song.durationMs}|${song.source}';
+            final sHash = sha256.convert(utf8.encode(songPayloadRaw)).toString();
+            final fullKey = '${plDocId}_$songDocId';
+
+            if (_syncedDocHashes[fullKey] != sHash) {
+              final isLocalSongPath = isPrivateLocalPath(song);
+              currentBatch.set(
+                  plDoc.collection('songs').doc(songDocId),
+                  {
+                    'id': song.id,
+                    'title': song.title,
+                    'artist': song.artist,
+                    'album': song.album,
+                    'path': isLocalSongPath ? null : song.path,
+                    'pathHash': isLocalSongPath
+                        ? sha256.convert(utf8.encode(song.path)).toString()
+                        : null,
+                    'remoteId': song.remoteId,
+                    'remoteArtworkUrl': song.remoteArtworkUrl,
+                    'durationMs': song.durationMs,
+                    'source': song.source,
+                    'deleted': false,
+                    'contentHash': sHash,
+                    'localVersion': FieldValue.increment(1),
+                    'modifiedAt': FieldValue.serverTimestamp(),
+                    'lastModifiedBy': deviceId,
+                    'deviceTimestamp': DateTime.now().millisecondsSinceEpoch,
+                  },
+                  SetOptions(merge: true));
+              pendingHashes[fullKey] = sHash;
+              opCount++;
+              await commitBatchIfFull();
+              if (commitFailed) return false;
+            }
+          }
+
+          final previousSongIds =
+              _lastUploadedPlaylistSongIds[plDocId] ?? const <String>{};
+          for (final removedId in previousSongIds.difference(localSongDocIds)) {
+            currentBatch.set(
+                plDoc.collection('songs').doc(removedId),
+                {
+                  'deleted': true,
+                  'contentHash': 'deleted',
+                  'localVersion': FieldValue.increment(1),
+                  'modifiedAt': FieldValue.serverTimestamp(),
+                  'lastModifiedBy': deviceId,
+                  'deviceTimestamp': DateTime.now().millisecondsSinceEpoch,
+                },
+                SetOptions(merge: true));
+            pendingHashes['${plDocId}_$removedId'] = 'deleted';
+            opCount++;
+            await commitBatchIfFull();
+            if (commitFailed) return false;
+          }
+          playlistSongBaseline[plDocId] = localSongDocIds;
         }
 
-        final previousSongIds =
-            _lastUploadedPlaylistSongIds[plDocId] ?? const <String>{};
-        for (final removedId in previousSongIds.difference(localSongDocIds)) {
+        final playlistCollection = userDoc.collection('playlists');
+        for (final removedId
+            in _lastUploadedPlaylistIds.difference(localPlaylistDocIds)) {
           currentBatch.set(
-              plDoc.collection('songs').doc(removedId),
+              playlistCollection.doc(removedId),
               {
                 'deleted': true,
                 'contentHash': 'deleted',
@@ -729,35 +787,13 @@ class CloudSyncService {
                 'deviceTimestamp': DateTime.now().millisecondsSinceEpoch,
               },
               SetOptions(merge: true));
-          pendingHashes['${plDocId}_$removedId'] = 'deleted';
+          pendingHashes['pl_tombstone_$removedId'] = 'deleted';
           opCount++;
           await commitBatchIfFull();
           if (commitFailed) return false;
         }
-        playlistSongBaseline ??= <String, Set<String>>{};
-        playlistSongBaseline[plDocId] = localSongDocIds;
+        playlistBaseline = localPlaylistDocIds;
       }
-
-      final playlistCollection = userDoc.collection('playlists');
-      for (final removedId
-          in _lastUploadedPlaylistIds.difference(localPlaylistDocIds)) {
-        currentBatch.set(
-            playlistCollection.doc(removedId),
-            {
-              'deleted': true,
-              'contentHash': 'deleted',
-              'localVersion': FieldValue.increment(1),
-              'modifiedAt': FieldValue.serverTimestamp(),
-              'lastModifiedBy': deviceId,
-              'deviceTimestamp': DateTime.now().millisecondsSinceEpoch,
-            },
-            SetOptions(merge: true));
-        pendingHashes['pl_tombstone_$removedId'] = 'deleted';
-        opCount++;
-        await commitBatchIfFull();
-        if (commitFailed) return false;
-      }
-      playlistBaseline = localPlaylistDocIds;
     }
 
     if (commitFailed) return false;
@@ -1020,9 +1056,19 @@ class CloudSyncService {
     if (syncPlaylists) {
       final plSnapshot = await userDoc.collection('playlists').get();
       final existingPlaylistsRes = await _repository.getPlaylists();
-      final existingPlaylists = existingPlaylistsRes
-          .fold((l) => <PlaylistsTableData>[], (r) => r)
-          .toList();
+      final existingPlaylists = existingPlaylistsRes.fold<List<PlaylistsTableData>?>(
+        (l) {
+          ErrorLogger.log(
+            'CloudSync: aborting playlists merge; failed to read local playlists ($l)',
+            category: 'CloudSyncService',
+          );
+          return null;
+        },
+        (r) => r.toList(),
+      );
+      if (existingPlaylists == null) {
+        return;
+      }
       final prefs = await _getPrefs();
       final deviceId = await getDeviceId();
       final playlistSongsAll = await _db.select(_db.songsTable).get();
@@ -1040,7 +1086,30 @@ class CloudSyncService {
       if (plSnapshot.docs.isNotEmpty) {
         for (final plDoc in plSnapshot.docs) {
           final plData = plDoc.data();
-          if (plData['deleted'] == true) continue;
+          final cloudSyncId = (plData['syncId'] as String?) ?? plDoc.id;
+          final mappedLocalId = prefs.getInt('sync_cloud_pl_$cloudSyncId');
+          if (plData['deleted'] == true) {
+            if (mappedLocalId != null) {
+              final target = existingPlaylists
+                  .where((p) => p.id == mappedLocalId)
+                  .firstOrNull;
+              if (target != null) {
+                final deleteRes = await _repository.deletePlaylist(target.id);
+                deleteRes.fold(
+                  (l) => ErrorLogger.log(
+                    'CloudSync: Failed to delete tombstoned local playlist ${target.id} ($l)',
+                    category: 'CloudSyncService',
+                  ),
+                  (_) {
+                    existingPlaylists.removeWhere((p) => p.id == target.id);
+                  },
+                );
+              }
+              await prefs.remove('sync_cloud_pl_$cloudSyncId');
+              await prefs.remove('sync_pl_stable_id_$mappedLocalId');
+            }
+            continue;
+          }
           final name = (plData['name'] as String?) ?? '';
           if (name.isEmpty) continue;
 
@@ -1051,9 +1120,6 @@ class CloudSyncService {
               category: 'CloudSyncService',
             );
           }
-
-          final cloudSyncId = (plData['syncId'] as String?) ?? plDoc.id;
-          final mappedLocalId = prefs.getInt('sync_cloud_pl_$cloudSyncId');
 
           PlaylistsTableData? pl;
           if (mappedLocalId != null) {

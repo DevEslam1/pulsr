@@ -87,7 +87,7 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
 
   void _showNewPlaylistDialog(BuildContext context) async {
     if (_isMutating) return;
-    final name = await PulsrDialogHelper.showInputDialog(
+    final rawName = await PulsrDialogHelper.showInputDialog(
       context,
       title: context.l10n.createPlaylist,
       hintText: context.l10n.enterPlaylistName,
@@ -95,6 +95,7 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
       confirmLabel: context.l10n.save,
       cancelLabel: context.l10n.cancel,
     );
+    final name = rawName?.trim();
 
     if (name != null && name.isNotEmpty && context.mounted) {
       setState(() => _isMutating = true);
@@ -262,7 +263,9 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
                               ),
                               const SizedBox(height: AppSpacing.md),
                               TextButton.icon(
-                                onPressed: () => setState(() {}),
+                                onPressed: () => setState(() {
+                                  _playlistsStream = null;
+                                }),
                                 icon: const Icon(Icons.refresh_rounded,
                                     size: 18),
                                 label: Text(context.l10n.retry),

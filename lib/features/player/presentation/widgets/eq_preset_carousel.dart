@@ -57,6 +57,28 @@ extension _EqPresetCarousel on _EqualizerSheetState {
       // Read from the cubit at tap time: with the F-10 gating, this build's
       // captured `state` may predate the latest band-drag gains.
       final currentEq = cubit.state.eqPreset;
+      final hasCustomParametric =
+          currentEq.customFrequencies != null || currentEq.qFactors != null;
+      final activeFreqs = hasCustomParametric
+          ? (currentEq.customFrequencies ?? _activeFrequencies(cubit.state))
+          : const <double>[];
+      final filters = hasCustomParametric
+          ? <EqFilter>[
+              for (int i = 0; i < currentEq.gains.length; i++)
+                EqFilter(
+                  frequency: i < activeFreqs.length
+                      ? activeFreqs[i]
+                      : (i < EqPreset.centerFrequencies.length
+                          ? EqPreset.centerFrequencies[i]
+                          : 1000.0),
+                  gain: currentEq.gains[i],
+                  q: (currentEq.qFactors != null &&
+                          i < currentEq.qFactors!.length)
+                      ? currentEq.qFactors![i]
+                      : 1.414,
+                ),
+            ]
+          : const <EqFilter>[];
       final profile = HeadphoneProfile(
         id: id,
         name: name,
@@ -65,6 +87,8 @@ extension _EqPresetCarousel on _EqualizerSheetState {
         category: 'Custom',
         gains: List<double>.from(currentEq.gains),
         bassBoost: currentEq.bassBoost,
+        preampGain: cubit.state.preampDb,
+        filters: filters,
       );
       await _headphoneRepo.addCustomProfile(profile);
       await cubit.applyHeadphoneProfile(profile);

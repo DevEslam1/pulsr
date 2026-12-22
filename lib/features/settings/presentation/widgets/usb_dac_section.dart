@@ -220,6 +220,12 @@ class _UsbDacSectionState extends State<UsbDacSection> {
     if (!mounted) return;
     if (ok) {
       setState(() => _uac2Muted = muted);
+    } else {
+      PulsrToast.show(
+        context,
+        isError: true,
+        message: 'Failed to update USB DAC hardware mute',
+      );
     }
   }
 
@@ -324,6 +330,11 @@ class _UsbDacSectionState extends State<UsbDacSection> {
       // A rejected write must not leave the slider parked on a value the DAC
       // never accepted.
       setState(() => _uac2Position = previous);
+      PulsrToast.show(
+        context,
+        isError: true,
+        message: 'Failed to update USB DAC hardware volume',
+      );
       return;
     }
     setState(() => _uac2Position = position);
@@ -404,6 +415,8 @@ class _UsbDacSectionState extends State<UsbDacSection> {
     // shown: the old -60/0 fallback invented a scale the DAC never claimed.
     final hasHwVolume =
         uac2Range != null || (_status.hasVolumeControl && hasDbRange);
+    final needsPermission = _status.attached && !_status.permitted;
+    final canToggleHwVolume = hasHwVolume || needsPermission;
     final currentDb = (minDb != null && maxDb != null)
         ? (_pendingDb ?? _status.hardwareVolumeDb ?? maxDb).clamp(minDb, maxDb)
         : 0.0;
@@ -421,8 +434,8 @@ class _UsbDacSectionState extends State<UsbDacSection> {
               : context.l10n.settingsUsbHwVolumeGrant,
           value: enabled && hasHwVolume,
           disabledReason:
-              hasHwVolume ? null : context.l10n.settingsDacNoUacVolume,
-          onChanged: hasHwVolume ? _onToggle : (v) {},
+              canToggleHwVolume ? null : context.l10n.settingsDacNoUacVolume,
+          onChanged: canToggleHwVolume ? _onToggle : (v) {},
         ),
         if (enabled && hasHwVolume)
           Padding(

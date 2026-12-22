@@ -177,18 +177,28 @@ class LibraryCubit extends PulsrCubit<LibraryState> {
     safeEmit(state.copyWith(error: null));
   }
 
+  List<String> _lastExcludedFolders = const [];
+
   /// Current hidden-folder paths, shared by every library/discovery
   /// subscription so exclusion changes propagate consistently.
+  /// Retains the last known exclusion list if a lookup transiently fails so
+  /// hidden folders are never exposed by falling back to an empty list.
   Future<List<String>> _currentExcludedFolders() async {
     try {
       final excludedRes = await _folderUseCases.getExcludedFolders();
-      if (isClosed) return const [];
-      final List<String> paths = excludedRes.fold((_) => <String>[], (r) => r);
-      return paths;
+      if (isClosed) return _lastExcludedFolders;
+      final folders = excludedRes.fold<List<String>>(
+        (_) => _lastExcludedFolders,
+        (r) {
+          _lastExcludedFolders = List<String>.unmodifiable(r);
+          return _lastExcludedFolders;
+        },
+      );
+      return folders;
     } catch (e, st) {
       ErrorLogger.log('Failed to fetch excluded folders',
           error: e, stackTrace: st, category: 'LibraryCubit');
-      return const [];
+      return _lastExcludedFolders;
     }
   }
 

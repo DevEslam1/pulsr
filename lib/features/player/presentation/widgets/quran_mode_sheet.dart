@@ -171,6 +171,32 @@ class _QuranModePanelState extends State<QuranModePanel> {
     }
   }
 
+  Future<void> _handleSelectSurah(
+    BuildContext context,
+    PlayerCubit cubit,
+    int surahNumber,
+  ) async {
+    final queue = cubit.state.queue;
+    final repo = getIt.isRegistered<QuranRepository>()
+        ? getIt<QuranRepository>()
+        : QuranRepositoryImpl();
+    for (var i = 0; i < queue.length; i++) {
+      final candidate = queue[i];
+      final uri = candidate.uri ?? candidate.path;
+      if (uri.isEmpty) continue;
+      try {
+        final meta = await repo.getMetadataForTrack(uri);
+        if (meta != null && meta.surahNumber == surahNumber) {
+          await cubit.playSong(candidate, queue: queue, queueIndex: i);
+          return;
+        }
+      } catch (e, st) {
+        ErrorLogger.log('Failed to resolve surah track metadata',
+            error: e, stackTrace: st, category: 'QuranMode');
+      }
+    }
+  }
+
   String _formatDuration(Duration d) {
     final m = d.inMinutes;
     final s = d.inSeconds % 60;
@@ -783,6 +809,8 @@ class _QuranModePanelState extends State<QuranModePanel> {
                         : null,
                     activeAyah: activeAyah,
                     onSeek: (pos) => cubit.seek(pos),
+                    onSelectSurah: (surahNumber) =>
+                        unawaited(_handleSelectSurah(context, cubit, surahNumber)),
                   ),
                 ),
               ],
@@ -1051,7 +1079,8 @@ class _QuranModePanelState extends State<QuranModePanel> {
                     final active =
                         meta.timingForAyah(meta.ayahAt(cubit.state.position));
                     if (active != null) {
-                      cubit.setAbLoopRange(active.start, active.end);
+                      cubit.setAbLoopRange(
+                          active.start, effectiveTimingEnd(active.end));
                     }
                   },
                   labelStyle: TextStyle(
@@ -1068,7 +1097,7 @@ class _QuranModePanelState extends State<QuranModePanel> {
                   onSelected: (_) {
                     if (meta.ayahTimings.isNotEmpty) {
                       cubit.setAbLoopRange(meta.ayahTimings.first.start,
-                          meta.ayahTimings.last.end);
+                          effectiveTimingEnd(meta.ayahTimings.last.end));
                     }
                   },
                   labelStyle: TextStyle(

@@ -12,6 +12,7 @@ import 'package:pulsr/core/network/remote_target_policy.dart';
 import 'package:pulsr/core/responsive/pulsr_layout_metrics.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../core/errors/ytm_error_classifier.dart';
 import '../../../../core/services/ytm_browse_service.dart';
 import '../../../../core/theme/aura_theme.dart';
 import '../../../../core/utils/adaptive.dart';
@@ -25,6 +26,7 @@ import '../../../../core/widgets/pulsr_progress.dart';
 import '../../../../core/widgets/pulsr_refresh_indicator.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../data/db/app_database.dart';
+import '../../auth/presentation/ytm_online_recovery_banner.dart';
 import '../../player/cubit/player_cubit.dart';
 import '../../player/cubit/player_state.dart';
 import '../../playlist_detail/presentation/online_playlist_detail_screen.dart';
@@ -212,14 +214,35 @@ class _YtmBrowseView extends StatelessWidget {
     }
 
     if (state.hasFailure && state.sections.isEmpty) {
-      return PulsrEmptyState(
-        icon: Icons.cloud_off_rounded,
-        iconColor: p.error,
-        title: context.l10n.browseFailedLoadFeed,
-        subtitle: _failureCopy(context, state.failureReason),
-        primaryActionLabel: context.l10n.retry,
-        primaryActionIcon: Icons.refresh_rounded,
-        onPrimaryAction: () => cubit.load(force: true),
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.s20),
+          child: ConstrainedBox(
+            constraints: Adaptive.contentConstraints(context),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.cloud_off_rounded, size: 48, color: p.error),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  context.l10n.browseFailedLoadFeed,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: p.textPrimary,
+                    fontSize: AppFontSize.title,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                YtmOnlineRecoveryBanner(
+                  signal: _blockSignalFor(state.failureReason),
+                  message: _failureCopy(context, state.failureReason),
+                  onRetry: () => cubit.load(force: true),
+                ),
+              ],
+            ),
+          ),
+        ),
       );
     }
 
@@ -603,6 +626,22 @@ class _YtmBrowseView extends StatelessWidget {
       case YtmBrowseFailureReason.unknown:
       case null:
         return context.l10n.downloadErrorNetwork;
+    }
+  }
+
+  YtmBlockSignal? _blockSignalFor(YtmBrowseFailureReason? reason) {
+    switch (reason) {
+      case YtmBrowseFailureReason.offline:
+        return YtmBlockSignal.networkUnavailable;
+      case YtmBrowseFailureReason.geoBlocked:
+        return YtmBlockSignal.geoBlocked;
+      case YtmBrowseFailureReason.botBlocked:
+        return YtmBlockSignal.botChallenge;
+      case YtmBrowseFailureReason.unavailable:
+        return YtmBlockSignal.videoGone;
+      case YtmBrowseFailureReason.unknown:
+      case null:
+        return null;
     }
   }
 }

@@ -139,7 +139,7 @@ class YtmOnlineRecoveryBanner extends StatelessWidget {
                 if (_needsAuth)
                   FilledButton.icon(
                     onPressed: () async {
-                      final ok = await YtmOAuthLoginSheet.show(context);
+                      final ok = await YtmLoginMethodPickerSheet.show(context);
                       if (ok == true && context.mounted) {
                         onRetry?.call();
                       }
@@ -156,11 +156,17 @@ class YtmOnlineRecoveryBanner extends StatelessWidget {
                     label: Text(isAr ? 'إعدادات البروكسي' : 'Proxy Settings'),
                   ),
                 if (onRetry != null)
-                  OutlinedButton.icon(
-                    onPressed: onRetry,
-                    icon: const Icon(Icons.refresh_rounded, size: 16),
-                    label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
-                  ),
+                  (!_needsAuth && !_needsProxy)
+                      ? FilledButton.icon(
+                          onPressed: onRetry,
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
+                        )
+                      : OutlinedButton.icon(
+                          onPressed: onRetry,
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: Text(isAr ? 'إعادة المحاولة' : 'Retry'),
+                        ),
               ],
             ],
           ),

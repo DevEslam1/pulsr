@@ -36,16 +36,19 @@ class _ExclusiveUsbChipState extends State<ExclusiveUsbChip> {
 
   bool _isActive = false;
   int _underruns = 0;
+  UsbClockDomain _clockDomain = UsbClockDomain.unknown;
   bool _pollInFlight = false;
 
   @override
   void initState() {
     super.initState();
     _isActive = _service.lastStatus.streamingActive;
+    _clockDomain = _service.lastStatus.clockDomain;
     _statusSub = _service.statusStream.listen((status) {
       if (mounted) {
         setState(() {
           _isActive = status.streamingActive;
+          _clockDomain = status.clockDomain;
         });
         if (_isActive) {
           _startPolling();
@@ -88,10 +91,16 @@ class _ExclusiveUsbChipState extends State<ExclusiveUsbChip> {
       if (!mounted) return;
       final isStreaming = diag['isStreamActive'] == true;
       final underruns = (diag['underrunCount'] as num?)?.toInt() ?? 0;
-      if (_isActive != isStreaming || _underruns != underruns) {
+      final nextClockDomain = diag.containsKey('clockDomain')
+          ? UsbClockDomain.fromWire(diag['clockDomain'])
+          : _clockDomain;
+      if (_isActive != isStreaming ||
+          _underruns != underruns ||
+          _clockDomain != nextClockDomain) {
         setState(() {
           _isActive = isStreaming;
           _underruns = underruns;
+          _clockDomain = nextClockDomain;
         });
       }
     } catch (e, st) {
@@ -113,6 +122,16 @@ class _ExclusiveUsbChipState extends State<ExclusiveUsbChip> {
   Widget build(BuildContext context) {
     if (!_isActive) return const SizedBox.shrink();
 
+    final isBitPerfect = _clockDomain.isBitPerfect;
+    final badgeColor = switch (_clockDomain) {
+      UsbClockDomain.bitPerfectLocked => AppColors.dacGold,
+      UsbClockDomain.asrc => AppColors.warning,
+      UsbClockDomain.bestEffort || UsbClockDomain.unknown => AppColors.info,
+    };
+    final badgeLabel = isBitPerfect
+        ? context.l10n.exclusiveUsbActive
+        : _clockDomain.toShortLabel();
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -124,10 +143,10 @@ class _ExclusiveUsbChipState extends State<ExclusiveUsbChip> {
             vertical: widget.compact ? 3 : 5,
           ),
           decoration: BoxDecoration(
-            color: AppColors.dacGold.withValues(alpha: 0.16),
+            color: badgeColor.withValues(alpha: 0.16),
             borderRadius: AppRadii.r20All,
             border: Border.all(
-              color: AppColors.dacGold.withValues(alpha: 0.5),
+              color: badgeColor.withValues(alpha: 0.5),
               width: 1.0,
             ),
           ),
@@ -137,22 +156,22 @@ class _ExclusiveUsbChipState extends State<ExclusiveUsbChip> {
               Container(
                 width: 6,
                 height: 6,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.success,
+                  color: isBitPerfect ? AppColors.success : badgeColor,
                 ),
               ),
               const SizedBox(width: AppSpacing.s6),
-              const Icon(
+              Icon(
                 Icons.usb_rounded,
                 size: 13,
-                color: AppColors.dacGold,
+                color: badgeColor,
               ),
               const SizedBox(width: AppSpacing.xxs),
               Text(
-                context.l10n.exclusiveUsbActive,
+                badgeLabel,
                 style: TextStyle(
-                  color: AppColors.dacGold,
+                  color: badgeColor,
                   fontSize: AppFontSize.caption,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.2,
@@ -164,7 +183,7 @@ class _ExclusiveUsbChipState extends State<ExclusiveUsbChip> {
                 height: 3,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.dacGold.withValues(alpha: 0.5),
+                  color: badgeColor.withValues(alpha: 0.5),
                 ),
               ),
               const SizedBox(width: AppSpacing.s6),
@@ -173,7 +192,7 @@ class _ExclusiveUsbChipState extends State<ExclusiveUsbChip> {
                 style: TextStyle(
                   color: _underruns > 0
                       ? AppColors.warning
-                      : AppColors.dacGold.withValues(alpha: 0.8),
+                      : badgeColor.withValues(alpha: 0.8),
                   fontSize: AppFontSize.caption,
                   fontWeight: FontWeight.w600,
                 ),

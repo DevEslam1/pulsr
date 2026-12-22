@@ -29,12 +29,16 @@ class CommandPaletteItem {
   });
 
   bool matches(String query) {
-    if (query.isEmpty) return true;
-    final q = query.toLowerCase();
-    if (title.toLowerCase().contains(q)) return true;
-    if (subtitle?.toLowerCase().contains(q) == true) return true;
-    if (shortcut?.toLowerCase().contains(q) == true) return true;
-    return keywords.any((k) => k.toLowerCase().contains(q));
+    final trimmed = query.trim().toLowerCase();
+    if (trimmed.isEmpty) return true;
+    final tokens = trimmed.split(RegExp(r'\s+'));
+    final haystack = <String>[
+      title.toLowerCase(),
+      if (subtitle != null) subtitle!.toLowerCase(),
+      if (shortcut != null) shortcut!.toLowerCase(),
+      for (final k in keywords) k.toLowerCase(),
+    ].join(' ');
+    return tokens.every((token) => haystack.contains(token));
   }
 }
 

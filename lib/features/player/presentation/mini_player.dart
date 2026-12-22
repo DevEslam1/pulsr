@@ -332,7 +332,7 @@ class MiniPlayerState extends State<MiniPlayer> {
   void _handleVerticalDragEnd(DragEndDetails d) {
     if (_swipeInFlight) return;
     final vy = d.velocity.pixelsPerSecond.dy;
-    if ((_verticalDragDy > 25 || vy > 120) && _verticalDragDy >= 0 && vy >= 0) {
+    if ((_verticalDragDy > 25) || (vy > 120 && _verticalDragDy >= 0)) {
       _swipeInFlight = true;
       PulsrHaptics.selectionClick();
       widget.onSwipeDown?.call();
@@ -340,9 +340,7 @@ class MiniPlayerState extends State<MiniPlayer> {
       _verticalSwipeTimer = Timer(const Duration(milliseconds: 500), () {
         if (mounted) setState(() => _swipeInFlight = false);
       });
-    } else if ((_verticalDragDy < -25 || vy < -120) &&
-        _verticalDragDy <= 0 &&
-        vy <= 0) {
+    } else if ((_verticalDragDy < -25) || (vy < -120 && _verticalDragDy <= 0)) {
       _swipeInFlight = true;
       PulsrHaptics.selectionClick();
       if (widget.onSwipeUp != null) {
@@ -591,6 +589,7 @@ class MiniPlayerState extends State<MiniPlayer> {
                     cubit.playSong(
                       song,
                       queue: queue,
+                      queueIndex: currentIndex,
                       initialPosition: state.position,
                     );
                   },

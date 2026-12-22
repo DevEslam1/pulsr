@@ -6,11 +6,14 @@
 // them, resolves a plan through [AssistantResolver] and hands the plan to an
 // injected player port, so the module never imports PlayerCubit.
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show VoidCallback, visibleForTesting;
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mutex/mutex.dart';
 
+import '../../core/router/app_router.dart' show rootNavigatorKey;
 import '../../core/utils/error_logger.dart';
+import '../../core/widgets/pulsr_toast.dart';
 import 'assistant_query.dart';
 import 'assistant_resolver.dart';
 
@@ -40,10 +43,14 @@ class AssistantIntentService {
     this.dedupeWindow = const Duration(seconds: 1),
     Duration Function()? monotonicClock,
     MethodChannel? channel,
+    void Function(String message)? onFeedback,
+    VoidCallback? onOpenSearch,
   })  : _resolver = resolver,
         _playPlan = playPlan,
         _monotonicClock = monotonicClock ?? _startMonotonicClock(),
-        _channel = channel ?? const MethodChannel(channelName) {
+        _channel = channel ?? const MethodChannel(channelName),
+        _onFeedback = onFeedback,
+        _onOpenSearch = onOpenSearch {
     _channel.setMethodCallHandler((call) async {
       await handleMethodCall(call);
       return null;
@@ -60,11 +67,37 @@ class AssistantIntentService {
   final Future<void> Function(AssistantPlayPlan plan) _playPlan;
   final Duration Function() _monotonicClock;
   final MethodChannel _channel;
+  final void Function(String message)? _onFeedback;
+  final VoidCallback? _onOpenSearch;
 
   String? _lastSignature;
   Duration? _lastRequestElapsed;
   bool _disposed = false;
   final Mutex _dispatchMutex = Mutex();
+
+  void _showFeedback(String message) {
+    final handler = _onFeedback;
+    if (handler != null) {
+      handler(message);
+      return;
+    }
+    final ctx = rootNavigatorKey.currentContext;
+    if (ctx != null && ctx.mounted) {
+      PulsrToast.show(ctx, message: message, isError: true);
+    }
+  }
+
+  void _openSearch() {
+    final handler = _onOpenSearch;
+    if (handler != null) {
+      handler();
+      return;
+    }
+    final ctx = rootNavigatorKey.currentContext;
+    if (ctx != null && ctx.mounted) {
+      ctx.go('/search');
+    }
+  }
 
   /// Default time source for [dedupeWindow]: one [Stopwatch] per service.
   ///
@@ -89,6 +122,7 @@ class AssistantIntentService {
         'Assistant request ignored: ${e.reason}',
         category: 'Assistant',
       );
+      _showFeedback(e.reason);
       return;
     }
     await _dispatch(
@@ -97,8 +131,8 @@ class AssistantIntentService {
     );
   }
 
-  /// Handles a launcher shortcut id. Unknown ids and the search shortcut (which
-  /// belongs to the search UI, not to playback) are logged and ignored.
+  /// Handles a launcher shortcut id. Unknown ids are logged and ignored;
+  /// `shortcut_search` navigates to `/search`.
   Future<void> handleShortcut(String shortcutId) async {
     if (_disposed) return;
     switch (shortcutId) {
@@ -112,10 +146,7 @@ class AssistantIntentService {
       case 'shortcut_favorites':
         await _dispatch('shortcut:favorites', _resolver.resolveFavorites);
       case 'shortcut_search':
-        ErrorLogger.log(
-          'Search shortcut opens the search UI, not the assistant player',
-          category: 'Assistant',
-        );
+        _openSearch();
       default:
         ErrorLogger.log(
           'Unknown assistant shortcut: $shortcutId',
@@ -206,6 +237,7 @@ class AssistantIntentService {
         stackTrace: st,
         category: 'Assistant',
       );
+      _showFeedback('Unable to process voice request.');
       return;
     }
 
@@ -215,6 +247,7 @@ class AssistantIntentService {
           'Assistant could not resolve $signature: ${failure.message}',
           category: 'Assistant',
         );
+        _showFeedback(failure.message);
       case final AssistantPlayPlan plan:
         try {
           await _playPlan(plan);
@@ -225,6 +258,7 @@ class AssistantIntentService {
             stackTrace: st,
             category: 'Assistant',
           );
+          _showFeedback('Unable to start playback.');
         }
     }
   }

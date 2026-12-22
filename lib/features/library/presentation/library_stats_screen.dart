@@ -101,10 +101,12 @@ class _LibraryStatsScreenState extends State<LibraryStatsScreen>
       return _statsCache!;
     }
 
-    final totalDurationMs = songs.fold<int>(0, (sum, s) => sum + s.durationMs);
+    final statsSongs = _filterSongsByTimeRange(songs);
+    final totalDurationMs =
+        statsSongs.fold<int>(0, (sum, s) => sum + s.durationMs);
     final seenCueContainerPaths = <String>{};
     var totalSizeBytes = 0;
-    for (final s in songs) {
+    for (final s in statsSongs) {
       if (s.cueStartMs != null ||
           (s.cueFile != null && s.cueFile!.isNotEmpty)) {
         final key = s.path.replaceAll('\\', '/').toLowerCase();
@@ -112,12 +114,11 @@ class _LibraryStatsScreenState extends State<LibraryStatsScreen>
       }
       totalSizeBytes += s.fileSize ?? 0;
     }
-    final totalPlays = songs.fold<int>(0, (sum, s) => sum + s.playCount);
-    final losslessCount = songs.where(isLosslessSong).length;
-    final lossyCount = songs.length - losslessCount;
+    final totalPlays = statsSongs.fold<int>(0, (sum, s) => sum + s.playCount);
+    final losslessCount = statsSongs.where(isLosslessSong).length;
+    final lossyCount = statsSongs.length - losslessCount;
 
     // Most played songs
-    final statsSongs = _filterSongsByTimeRange(songs);
     final topPlayed = List<SongsTableData>.from(statsSongs)
       ..sort((a, b) => b.playCount.compareTo(a.playCount));
     final topSongs = topPlayed.where((s) => s.playCount > 0).take(10).toList();
@@ -145,6 +146,7 @@ class _LibraryStatsScreenState extends State<LibraryStatsScreen>
         recentSongs.where((s) => (s.lastPlayed ?? 0) > 0).take(5).toList();
 
     final stats = _LibraryStats(
+      trackCount: statsSongs.length,
       totalDurationMs: totalDurationMs,
       totalSizeBytes: totalSizeBytes,
       totalPlays: totalPlays,
@@ -329,9 +331,12 @@ class _LibraryStatsScreenState extends State<LibraryStatsScreen>
                 (stats.totalDurationMs / (1000 * 60 * 60)).toStringAsFixed(1);
             final totalGb = (stats.totalSizeBytes / (1024 * 1024 * 1024))
                 .toStringAsFixed(2);
-            final losslessPct = songs.isEmpty
+            final losslessPct = stats.trackCount == 0
                 ? 0
-                : ((losslessCount / songs.length) * 100).round();
+                : ((losslessCount / stats.trackCount) * 100).round();
+            final playsCardTitle = _timeRangeIndex == 2
+                ? context.l10n.browseTotalPlays
+                : '${context.l10n.browseTotalPlays} (all-time, ${_timeRangeIndex == 0 ? '7d' : '30d'} tracks)';
 
             return RefreshIndicator(
               color: p.accent,
@@ -410,7 +415,7 @@ class _LibraryStatsScreenState extends State<LibraryStatsScreen>
                                   context,
                                   icon: Icons.music_note_rounded,
                                   title: context.l10n.browseTotalTracks,
-                                  value: songs.length.toString(),
+                                  value: stats.trackCount.toString(),
                                   color: p.primary,
                                   p: p,
                                 ),
@@ -420,7 +425,7 @@ class _LibraryStatsScreenState extends State<LibraryStatsScreen>
                                 child: _buildMetricCard(
                                   context,
                                   icon: Icons.play_circle_filled_rounded,
-                                  title: context.l10n.browseTotalPlays,
+                                  title: playsCardTitle,
                                   value: stats.totalPlays.toString(),
                                   color: p.accent,
                                   p: p,
@@ -531,7 +536,7 @@ class _LibraryStatsScreenState extends State<LibraryStatsScreen>
                                 height: 12,
                                 child: Row(
                                   children: [
-                                    if (songs.isNotEmpty) ...[
+                                    if (stats.trackCount > 0) ...[
                                       if (losslessCount > 0)
                                         Expanded(
                                           flex: losslessCount,
@@ -1031,6 +1036,7 @@ class _LibraryStatsScreenState extends State<LibraryStatsScreen>
 }
 
 class _LibraryStats {
+  final int trackCount;
   final int totalDurationMs;
   final int totalSizeBytes;
   final int totalPlays;
@@ -1042,6 +1048,7 @@ class _LibraryStats {
   final List<SongsTableData> recentlyPlayed;
 
   const _LibraryStats({
+    required this.trackCount,
     required this.totalDurationMs,
     required this.totalSizeBytes,
     required this.totalPlays,

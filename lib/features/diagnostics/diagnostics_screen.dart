@@ -125,6 +125,20 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   String _currentDeviceKey() {
     final explicit = widget.deviceKey?.call();
     if (explicit != null && explicit.trim().isNotEmpty) return explicit;
+    if (getIt.isRegistered<SettingsCubit>()) {
+      final info = getIt<SettingsCubit>().state.currentOutputDevice;
+      if (info != null) {
+        final type = info.isUsbDac || info.isUsb
+            ? 'usb'
+            : info.isBluetooth || info.isBt
+                ? 'bluetooth'
+                : (info.activeDeviceType.trim().isNotEmpty
+                    ? info.activeDeviceType.trim()
+                    : 'wired');
+        final name = info.deviceName.trim().isEmpty ? 'unknown' : info.deviceName;
+        return '${type}_$name';
+      }
+    }
     final label = _resolvedDeviceLabel();
     if (label != null && label.trim().isNotEmpty) return label;
     return 'default';

@@ -382,7 +382,10 @@ class AudioVisualizerState extends State<AudioVisualizer>
     _methodChannel.invokeMethod(
         'setAudioSessionId', {'audioSessionId': sessionId}).then((_) {
       if (mounted) setState(() => _hasActiveSession = true);
-    }).catchError((_) {
+    }).catchError((dynamic error) {
+      if (_isPermissionError(error)) {
+        widget.onPermissionDenied?.call();
+      }
       if (mounted) setState(() => _hasActiveSession = false);
     });
 
@@ -404,10 +407,26 @@ class AudioVisualizerState extends State<AudioVisualizer>
         }
       },
       onError: (dynamic error) {
+        if (_isPermissionError(error)) {
+          widget.onPermissionDenied?.call();
+        }
         _stopNativeStream();
         if (mounted) setState(() => _hasActiveSession = false);
       },
     );
+  }
+
+  bool _isPermissionError(Object? error) {
+    if (error == null) return false;
+    final msg = error.toString().toLowerCase();
+    if (msg.contains('permission') || msg.contains('security')) return true;
+    if (error is PlatformException) {
+      final code = error.code.toLowerCase();
+      return code.contains('permission') ||
+          code.contains('security') ||
+          code.contains('denied');
+    }
+    return false;
   }
 
   void _restartNativeStream() {

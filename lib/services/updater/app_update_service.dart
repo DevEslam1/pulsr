@@ -246,10 +246,17 @@ class AppUpdateService {
     }
   }
 
+  String? _lastCheckError;
+  String? get lastCheckError => _lastCheckError;
+
   /// Checks GitHub releases API for newer app version.
   Future<UpdateInfo?> check({String? currentVersionOverride}) async {
     if (_isChecking) return null;
-    if (await NetworkAccessGuard.isBlocked(category: 'Updater')) return null;
+    _lastCheckError = null;
+    if (await NetworkAccessGuard.isBlocked(category: 'Updater')) {
+      _lastCheckError = 'Update checks are disabled in offline mode.';
+      return null;
+    }
     _isChecking = true;
 
     try {
@@ -270,8 +277,29 @@ class AppUpdateService {
         if (ParsedVersion.isNewer(info.version, currentVersion)) {
           return info;
         }
+      } else if (res.statusCode == 403) {
+        _lastCheckError = 'GitHub API rate limit reached. Try again later.';
+      } else {
+        _lastCheckError = 'Update check failed (HTTP ${res.statusCode}).';
       }
+    } on TimeoutException catch (e, st) {
+      _lastCheckError = 'Update check timed out. Check your connection.';
+      ErrorLogger.log(
+        'AppUpdateService.check timed out',
+        error: e,
+        stackTrace: st,
+        category: 'Updater',
+      );
+    } on SocketException catch (e, st) {
+      _lastCheckError = 'Unable to reach update server. You may be offline.';
+      ErrorLogger.log(
+        'AppUpdateService.check offline',
+        error: e,
+        stackTrace: st,
+        category: 'Updater',
+      );
     } catch (e, st) {
+      _lastCheckError = 'Could not check for updates. Try again later.';
       ErrorLogger.log(
         'AppUpdateService.check failed',
         error: e,
@@ -451,8 +479,8 @@ class AppUpdateService {
         return null;
       }
 
-      final bytes = await tempFile.readAsBytes();
-      final actualSha256 = sha256.convert(bytes).toString().toLowerCase();
+      final digest = await sha256.bind(tempFile.openRead()).first;
+      final actualSha256 = digest.toString().toLowerCase();
       if (actualSha256 != expectedSha256) {
         throw StateError(
           'APK SHA-256 checksum mismatch (expected $expectedSha256, got $actualSha256)',
@@ -542,10 +570,12 @@ class AppUpdateService {
     if (update != null) {
       UpdateDialog.show(context, update);
     } else if (userInitiated) {
+      final error = _lastCheckError;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content:
-              Text(context.l10n.updateUpToDate('v${AppConfig.appVersion}')),
+          content: Text(
+            error ?? context.l10n.updateUpToDate('v${AppConfig.appVersion}'),
+          ),
           duration: const Duration(seconds: 3),
           behavior: SnackBarBehavior.floating,
         ),

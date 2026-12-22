@@ -210,8 +210,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
           child: ThemeRegistry.build(settingsConfig.playerThemeMode, props),
         );
 
-        final isSplitView = MediaQuery.sizeOf(context).width >=
-            PulsrLayoutMetrics.splitViewBreakpoint;
+        final isSplitView = PulsrLayoutMetrics.isPlayerSplitMode(context);
         // Pause every ticker/visualizer behind a modal sheet or dialog. The
         // player route stays the current entry below a non-opaque modal route,
         // so without this TickerMode gate vinyl/visualizer/canvas animations

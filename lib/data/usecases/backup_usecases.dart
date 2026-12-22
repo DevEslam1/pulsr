@@ -71,20 +71,40 @@ class ExportBackupUseCase {
   Future<String> execute() async {
     // 1. Favorites
     final favoritesResult = await _repository.getFavorites();
-    final favoritesSongs =
-        favoritesResult.fold((l) => <SongsTableData>[], (r) => r);
+    final favoritesSongs = favoritesResult.fold(
+      (l) {
+        ErrorLogger.log('Backup export failed reading favorites: $l',
+            category: 'Backup');
+        throw StateError('Failed to read favorites for backup: $l');
+      },
+      (r) => r,
+    );
     final favoritePaths = favoritesSongs.map(_songRef).toList();
 
     // 2. Playlists with song file paths
     final playlistsResult = await _repository.getPlaylists();
-    final playlists =
-        playlistsResult.fold((l) => <PlaylistsTableData>[], (r) => r);
+    final playlists = playlistsResult.fold(
+      (l) {
+        ErrorLogger.log('Backup export failed reading playlists: $l',
+            category: 'Backup');
+        throw StateError('Failed to read playlists for backup: $l');
+      },
+      (r) => r,
+    );
     final playlistsData = <Map<String, dynamic>>[];
 
     for (final pl in playlists) {
       final songsResult = await _repository.getPlaylistSongs(pl.id);
-      final playlistSongs =
-          songsResult.fold((l) => <SongsTableData>[], (r) => r);
+      final playlistSongs = songsResult.fold(
+        (l) {
+          ErrorLogger.log(
+              'Backup export failed reading songs for playlist ${pl.id}: $l',
+              category: 'Backup');
+          throw StateError(
+              'Failed to read songs for playlist "${pl.name}": $l');
+        },
+        (r) => r,
+      );
       playlistsData.add({
         'name': pl.name,
         'isSmart': pl.isSmart,
@@ -176,7 +196,14 @@ class ExportBackupUseCase {
 
     // 4. Play History (paths, count, lastPlayed)
     final allSongsResult = await _repository.getAllSongs();
-    final allSongs = allSongsResult.fold((l) => <SongsTableData>[], (r) => r);
+    final allSongs = allSongsResult.fold(
+      (l) {
+        ErrorLogger.log('Backup export failed reading library songs: $l',
+            category: 'Backup');
+        throw StateError('Failed to read library songs for backup: $l');
+      },
+      (r) => r,
+    );
     final historyData = <Map<String, dynamic>>[];
     for (final song in allSongs) {
       if (song.playCount > 0 || song.lastPlayed != null) {
@@ -190,7 +217,14 @@ class ExportBackupUseCase {
 
     // 5. Excluded Folders
     final excludedResult = await _repository.getExcludedFolderPaths();
-    final excludedFolders = excludedResult.fold((l) => <String>[], (r) => r);
+    final excludedFolders = excludedResult.fold(
+      (l) {
+        ErrorLogger.log('Backup export failed reading excluded folders: $l',
+            category: 'Backup');
+        throw StateError('Failed to read excluded folders for backup: $l');
+      },
+      (r) => r,
+    );
 
     // 6. Custom EQ Profiles & Presets
     final customEqProfilesJson = prefs.getString(PrefsKeys.customEqProfiles);
@@ -1080,8 +1114,8 @@ class ImportBackupUseCase {
         'customThemeRadius': 'setting_custom_theme_radius',
       }.entries) {
         final value = settings[entry.key];
-        if (value is int) {
-          await prefs.setInt(entry.value, value);
+        if (value is num) {
+          await prefs.setDouble(entry.value, value.toDouble());
           restoredSettingsCount++;
         }
       }

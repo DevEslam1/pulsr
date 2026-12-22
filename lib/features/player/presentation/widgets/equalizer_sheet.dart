@@ -165,7 +165,25 @@ class _EqualizerSheetState extends State<EqualizerSheet>
   final Set<int> _mutedBands = <int>{};
   final Set<int> _soloedBands = <int>{};
   int? _activeDraggedBandIndex;
-  bool _autoPreampEnabled = false;
+  bool _autoPreampFallback = false;
+
+  bool get _autoPreampEnabled {
+    try {
+      final manager = _cachedEqualizerManager;
+      if (manager != null) return manager.autoPreampEnabled;
+    } catch (_) {
+      // Fallback when a mock EqualizerManager leaves autoPreampEnabled unstubbed.
+    }
+    return _autoPreampFallback;
+  }
+
+  set _autoPreampEnabled(bool value) {
+    _autoPreampFallback = value;
+    final manager = _cachedEqualizerManager;
+    if (manager != null) {
+      unawaited(manager.setAutoPreampEnabled(value));
+    }
+  }
 
   bool get _effectiveIsAbComparing {
     try {
@@ -210,6 +228,14 @@ class _EqualizerSheetState extends State<EqualizerSheet>
     } catch (e, st) {
       _fallbackComparisonSlot = ComparisonSlot.slotA;
       ErrorLogger.log('Failed to read active EQ comparison slot',
+          error: e, stackTrace: st, category: 'EqualizerSheet');
+    }
+    try {
+      _autoPreampFallback =
+          _cachedEqualizerManager?.autoPreampEnabled ?? false;
+    } catch (e, st) {
+      _autoPreampFallback = false;
+      ErrorLogger.log('Failed to read auto-preamp state',
           error: e, stackTrace: st, category: 'EqualizerSheet');
     }
     _loadHeadphoneProfiles();

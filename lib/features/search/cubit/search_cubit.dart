@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/bloc/base_cubit.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/errors/failures.dart';
+import '../../../core/services/ytm_search_suggestions_service.dart';
 import '../../../core/utils/error_logger.dart';
 import '../../../core/utils/search_algorithm_utils.dart';
 import '../../../data/db/app_database.dart';
@@ -362,6 +363,15 @@ class SearchCubit extends PulsrCubit<SearchState> {
   // ── Public API: query / filter ──────────────────────────────────────
   void clearError() {
     safeEmit(state.copyWith(error: null));
+  }
+
+  /// Surfaces an online filtered search error in [state.error] so the UI can
+  /// distinguish HTTP/network failures from genuine zero-result queries.
+  void reportOnlineSearchError(YtmFilteredSearchPage page) {
+    if (!page.hasError || isClosed) return;
+    final message =
+        page.errorMessage ?? page.error?.toString() ?? 'Online search failed';
+    safeEmit(state.copyWith(isLoading: false, error: uiError(message)));
   }
 
   void setFilter(String filter) {

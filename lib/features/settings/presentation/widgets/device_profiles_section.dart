@@ -109,8 +109,8 @@ class _DeviceProfilesSectionState extends State<DeviceProfilesSection> {
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
-          content: Text(context.l10n
-              .appliedProfileTpl(l10n.applyProfileNow, profile.name))),
+          content: Text(
+              l10n.appliedProfileTpl(profile.name, device.deviceLabel))),
     );
   }
 
@@ -155,6 +155,14 @@ class _DeviceProfilesSectionState extends State<DeviceProfilesSection> {
     );
     if (confirmed != true || !mounted) return;
     await getIt<SettingsProfilesService>().deleteProfile(profile.id);
+    final deviceService = _deviceService;
+    final linksToRemove = _links.entries
+        .where((e) => e.value.profileId == profile.id)
+        .map((e) => e.key)
+        .toList();
+    for (final deviceKey in linksToRemove) {
+      await deviceService.forgetLink(deviceKey);
+    }
     await _reload();
   }
 

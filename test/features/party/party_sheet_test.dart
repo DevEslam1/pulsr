@@ -142,7 +142,7 @@ void main() {
     when(() => partyService.roundTripMs).thenReturn(ValueNotifier<int>(24));
     when(() => partyService.sendKick(any())).thenReturn(null);
     when(() => partyService.sendSetHostOnlyControl(any())).thenReturn(null);
-    when(() => partyService.sendQueueRemove(any())).thenReturn(null);
+    when(() => partyService.sendQueueRemove(any(), index: any(named: 'index'))).thenReturn(null);
 
     await tester.pumpWidget(buildHost());
     await tester.pumpAndSettle();
@@ -153,7 +153,9 @@ void main() {
     expect(
         find.byKey(const ValueKey<String>('party_kick_m_host')), findsNothing);
     await tester.tap(find.byKey(const ValueKey<String>('party_kick_m_guest')));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.pumpAndSettle();
     verify(() => partyService.sendKick('m_guest')).called(1);
 
     // 2. Host-only control lock toggle wires to sendSetHostOnlyControl
@@ -171,7 +173,7 @@ void main() {
     expect(removeBtn, findsOneWidget);
     await tester.tap(removeBtn);
     await tester.pump();
-    verify(() => partyService.sendQueueRemove('vid_next')).called(1);
+    verify(() => partyService.sendQueueRemove('vid_next', index: 1)).called(1);
   });
 
   testWidgets(
