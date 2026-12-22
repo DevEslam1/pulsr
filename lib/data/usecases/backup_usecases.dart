@@ -198,7 +198,9 @@ class ExportBackupUseCase {
     if (customEqProfilesJson != null) {
       try {
         customEqProfilesData = jsonDecode(customEqProfilesJson);
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to decode custom EQ profiles for backup', error: e, stackTrace: st, category: 'Backup');
+      }
     }
 
     // 7. Automation Rules
@@ -207,7 +209,9 @@ class ExportBackupUseCase {
     if (rulesJson != null) {
       try {
         automationRulesData = jsonDecode(rulesJson);
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to decode automation rules for backup', error: e, stackTrace: st, category: 'Backup');
+      }
     }
 
     // 7b. Backup v2: DSP snapshots, device profiles, settings profiles.
@@ -1220,7 +1224,9 @@ class ImportBackupUseCase {
           jsonDecode(usbQuirks);
           await prefs.setString('usb_quirks_v1', usbQuirks);
           restoredSettingsCount++;
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to restore usb_quirks_v1 backup entry', error: e, stackTrace: st, category: 'Backup');
+        }
       }
 
       final audioProfDefault = data['audio_profile_default_id'] ??
@@ -1237,7 +1243,9 @@ class ImportBackupUseCase {
           jsonDecode(remoteSources);
           await prefs.setString('remote_sources_v1', remoteSources);
           restoredSettingsCount++;
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to restore remote_sources_v1 backup entry', error: e, stackTrace: st, category: 'Backup');
+        }
       }
 
       final assistantSuggestions = data['assistant_suggestions_enabled'] ??
@@ -1255,7 +1263,9 @@ class ImportBackupUseCase {
           jsonDecode(btLatency);
           await prefs.setString('setting_bt_latency_by_device', btLatency);
           restoredSettingsCount++;
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to restore setting_bt_latency_by_device backup entry', error: e, stackTrace: st, category: 'Backup');
+        }
       }
 
       final autoDeviceProfiles = data['setting_auto_device_profiles_enabled'] ??

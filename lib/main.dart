@@ -257,7 +257,9 @@ Future<void> main() async {
   // the cold-start critical path.
   try {
     await SettingsCache().init();
-  } catch (_) {}
+  } catch (e, st) {
+    ErrorLogger.log('Failed to initialize SettingsCache', error: e, stackTrace: st, category: 'AppInit');
+  }
   unawaited(ArtworkCacheManager().init().catchError((e, st) {
     ErrorLogger.log('ArtworkCacheManager init failed',
         error: e, stackTrace: st, category: 'Startup');
@@ -278,7 +280,9 @@ Future<void> main() async {
     unawaited(GpuBudget.detectHardwareTier());
     GpuBudget.installAdaptiveJankMonitor();
     PulsrHaptics.setEnabled(prefs.getBool(PrefsKeys.hapticsEnabled) ?? true);
-  } catch (_) {}
+  } catch (e, st) {
+    ErrorLogger.log('Failed to apply startup hardware/haptics prefs', error: e, stackTrace: st, category: 'AppInit');
+  }
   // Warm native audio capability cache (best-effort, never blocks).
   unawaited(PlatformCapabilities.ensureLoaded()
       .timeout(const Duration(seconds: 5))
@@ -325,7 +329,9 @@ Future<void> main() async {
       if (_isDependencyReady<PulsrAudioHandler>()) {
         return getIt<PulsrAudioHandler>().playbackState.value.playing;
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to check playback state during startup', error: e, stackTrace: st, category: 'AppInit');
+    }
     return false;
   };
 
@@ -418,7 +424,9 @@ Future<void> main() async {
                 .timeout(const Duration(seconds: 12))
                 .catchError((_) => false));
           }
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to schedule background warmup task', error: e, stackTrace: st, category: 'AppInit');
+        }
         // Warm the native extractor (BotGuard WebView + client matrix) while
         // the user is still looking at the home screen, so the first YTM
         // search/tap doesn't pay cold-start attestation (~seconds).
@@ -430,7 +438,9 @@ Future<void> main() async {
                 .timeout(const Duration(seconds: 15))
                 .catchError((_) {}));
           }
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to schedule native extractor warmup', error: e, stackTrace: st, category: 'AppInit');
+        }
         // Scrobbler session recovery + credential migration (previously only
         // reachable from tests): recover a scrobble interrupted by process
         // death, and proactively move leftover plaintext credentials into

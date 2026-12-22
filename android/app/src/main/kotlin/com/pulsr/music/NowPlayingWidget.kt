@@ -35,6 +35,7 @@ import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetPlugin
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import android.util.Log
 
 class NowPlayingWidget : AppWidgetProvider() {
 
@@ -82,8 +83,9 @@ class NowPlayingWidget : AppWidgetProvider() {
                         updateAppWidget(context, appWidgetManager, appWidgetId, progressOnly)
                     }
                 }
-            } catch (_: Throwable) {
+            } catch (e: Throwable) {
                 // Self-heal gracefully
+                Log.w("NowPlayingWidget", "widget broadcast update failed", e)
             }
             return
         }
@@ -119,8 +121,8 @@ class NowPlayingWidget : AppWidgetProvider() {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
         try {
             updateAppWidget(context, appWidgetManager, appWidgetId, false)
-        } catch (_: Throwable) {
-            // Ignore
+        } catch (e: Throwable) {
+            Log.w("NowPlayingWidget", "onAppWidgetOptionsChanged update failed", e)
         }
     }
 
@@ -227,8 +229,8 @@ class NowPlayingWidget : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             try {
                 updateAppWidget(context, appWidgetManager, appWidgetId, false)
-            } catch (_: Throwable) {
-                // Ignore
+            } catch (e: Throwable) {
+                Log.w("NowPlayingWidget", "onUpdate failed for widget $appWidgetId", e)
             }
         }
     }
@@ -239,7 +241,9 @@ class NowPlayingWidget : AppWidgetProvider() {
         synchronized(mediaBrowserLock) {
             try {
                 cachedMediaBrowser?.disconnect()
-            } catch (_: Throwable) {}
+            } catch (e: Throwable) {
+                Log.d("NowPlayingWidget", "cachedMediaBrowser disconnect failed", e)
+            }
             cachedMediaBrowser = null
             cachedMediaController = null
         }
@@ -406,7 +410,9 @@ class NowPlayingWidget : AppWidgetProvider() {
                     putExtra(Intent.EXTRA_KEY_EVENT, eventUp)
                 }
                 context.sendBroadcast(mediaButtonIntentUp)
-            } catch (_: Throwable) {}
+            } catch (e: Throwable) {
+                Log.w("NowPlayingWidget", "sendExplicitMediaButton failed", e)
+            }
         }
 
         private val mediaBrowserLock = Any()
@@ -428,7 +434,9 @@ class NowPlayingWidget : AppWidgetProvider() {
                             updateAppWidget(appContext, appWidgetManager, id, isProgressOnly)
                         }
                     }
-                } catch (_: Throwable) {}
+                } catch (e: Throwable) {
+                    Log.w("NowPlayingWidget", "debounced widget update failed", e)
+                }
             }
             pendingUpdateRunnable = runnable
             updateHandler.postDelayed(runnable, delayMs)
@@ -492,7 +500,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                         timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
                         if (!actionExecuted.compareAndSet(false, true)) {
                             synchronized(mediaBrowserLock) {
-                                try { localBrowser?.disconnect() } catch (_: Throwable) {}
+                                try { localBrowser?.disconnect() } catch (e: Throwable) { Log.d("NowPlayingWidget", "localBrowser disconnect failed (already executed)", e) }
                             }
                             return
                         }
@@ -516,13 +524,14 @@ class NowPlayingWidget : AppWidgetProvider() {
                                     onDispatched?.invoke()
                                 } else {
                                     fallbackKeyCode?.let { sendExplicitMediaButton(appContext, it) }
-                                    try { localBrowser?.disconnect() } catch (_: Throwable) {}
+                                    try { localBrowser?.disconnect() } catch (e: Throwable) { Log.d("NowPlayingWidget", "localBrowser disconnect failed (no controller)", e) }
                                 }
                             }
-                        } catch (_: Throwable) {
+                        } catch (e: Throwable) {
+                            Log.w("NowPlayingWidget", "onConnected action dispatch failed", e)
                             fallbackKeyCode?.let { sendExplicitMediaButton(appContext, it) }
                             synchronized(mediaBrowserLock) {
-                                try { localBrowser?.disconnect() } catch (_: Throwable) {}
+                                try { localBrowser?.disconnect() } catch (de: Throwable) { Log.d("NowPlayingWidget", "localBrowser disconnect failed after error", de) }
                             }
                         }
                     }
@@ -531,11 +540,11 @@ class NowPlayingWidget : AppWidgetProvider() {
                         timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
                         synchronized(mediaBrowserLock) {
                             if (cachedMediaBrowser === localBrowser) {
-                                try { cachedMediaBrowser?.disconnect() } catch (_: Throwable) {}
+                                try { cachedMediaBrowser?.disconnect() } catch (e: Throwable) { Log.d("NowPlayingWidget", "cachedMediaBrowser disconnect failed on suspend", e) }
                                 cachedMediaBrowser = null
                                 cachedMediaController = null
                             } else {
-                                try { localBrowser?.disconnect() } catch (_: Throwable) {}
+                                try { localBrowser?.disconnect() } catch (e: Throwable) { Log.d("NowPlayingWidget", "localBrowser disconnect failed on suspend", e) }
                             }
                         }
                     }
@@ -544,14 +553,14 @@ class NowPlayingWidget : AppWidgetProvider() {
                         timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
                         if (!actionExecuted.compareAndSet(false, true)) return
                         synchronized(mediaBrowserLock) {
-                            try { localBrowser?.disconnect() } catch (_: Throwable) {}
+                            try { localBrowser?.disconnect() } catch (e: Throwable) { Log.d("NowPlayingWidget", "localBrowser disconnect failed on connection failure", e) }
                         }
                         fallbackKeyCode?.let { sendExplicitMediaButton(appContext, it) }
                     }
                 }
 
                 synchronized(mediaBrowserLock) {
-                    try { cachedMediaBrowser?.disconnect() } catch (_: Throwable) {}
+                    try { cachedMediaBrowser?.disconnect() } catch (e: Throwable) { Log.d("NowPlayingWidget", "cachedMediaBrowser disconnect failed before reconnect", e) }
                     cachedMediaBrowser = null
                     cachedMediaController = null
 
@@ -567,7 +576,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                 timeoutRunnable = Runnable {
                     if (!actionExecuted.compareAndSet(false, true)) return@Runnable
                     synchronized(mediaBrowserLock) {
-                        try { localBrowser?.disconnect() } catch (_: Throwable) {}
+                        try { localBrowser?.disconnect() } catch (e: Throwable) { Log.d("NowPlayingWidget", "localBrowser disconnect failed on timeout", e) }
                         if (cachedMediaBrowser == localBrowser) {
                             cachedMediaBrowser = null
                             cachedMediaController = null
@@ -692,7 +701,9 @@ class NowPlayingWidget : AppWidgetProvider() {
                                 if (getSafeString(latestData, "artwork") != artworkPath) return@post
                                 val mgr = AppWidgetManager.getInstance(appContext)
                                 pushRemoteViews(appContext, mgr, appWidgetId, latestData, false, decoded)
-                            } catch (_: Throwable) {}
+                            } catch (e: Throwable) {
+                                Log.w("NowPlayingWidget", "async artwork widget push failed", e)
+                            }
                         }
                     }
                 }
@@ -729,7 +740,9 @@ class NowPlayingWidget : AppWidgetProvider() {
                         setImageViewResource(R.id.widget_artwork, R.mipmap.launcher_icon)
                     }
                     appWidgetManager.updateAppWidget(appWidgetId, fallbackViews)
-                } catch (_: Throwable) {}
+                } catch (e: Throwable) {
+                    Log.w("NowPlayingWidget", "fallback widget update failed", e)
+                }
             }
         }
 

@@ -12,6 +12,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import android.util.Log
 
 /**
  * MethodChannel plugin for managing proxy pool settings and testing connectivity from Flutter.
@@ -109,7 +110,9 @@ class ProxyPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         try {
             currentExecutor.shutdownNow()
             currentExecutor.awaitTermination(100, java.util.concurrent.TimeUnit.MILLISECONDS)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.d("ProxyPlugin", "executor shutdown/awaitTermination interrupted", e)
+        }
         if (engineAttached) {
             engineAttached = false
             val remaining = activeEngines.updateAndGet { count -> if (count > 0) count - 1 else 0 }
@@ -201,7 +204,8 @@ class ProxyPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                                 mainHandler.post {
                                     try {
                                         result.success(res)
-                                    } catch (_: Exception) {
+                                    } catch (e: Exception) {
+                                        Log.d("ProxyPlugin", "result.success reply failed", e)
                                     }
                                 }
                             }
@@ -210,7 +214,8 @@ class ProxyPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                                 mainHandler.post {
                                     try {
                                         result.error("PLUGIN_DISPOSED", "Proxy plugin is shutting down", null)
-                                    } catch (_: Exception) {
+                                    } catch (e: Exception) {
+                                        Log.d("ProxyPlugin", "result.error reply failed", e)
                                     }
                                 }
                             }

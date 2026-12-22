@@ -5,6 +5,7 @@ import android.content.Intent
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import android.util.Log
 
 class ScrobblerPlugin(private val context: Context) : MethodChannel.MethodCallHandler {
     private var channel: MethodChannel? = null
@@ -156,12 +157,14 @@ class ScrobblerPlugin(private val context: Context) : MethodChannel.MethodCallHa
                 for (pkg in resolveReceivers(action)) {
                     try {
                         context.sendBroadcast(Intent(baseIntent).setPackage(pkg))
-                    } catch (_: Throwable) {
+                    } catch (e: Throwable) {
+                        Log.w("ScrobblerPlugin", "sendBroadcast failed for $pkg", e)
                     }
                 }
             }
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
             // Ignore broadcast failures in restricted environments
+            Log.w("ScrobblerPlugin", "scrobble broadcast failed", e)
         }
     }
 
@@ -195,7 +198,8 @@ class ScrobblerPlugin(private val context: Context) : MethodChannel.MethodCallHa
                     packages.add(pkg)
                 }
             }
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Log.w("ScrobblerPlugin", "resolveReceivers query failed", e)
         }
         // Some scrobblers do not advertise their receiver in <queries>; add the
         // curated list when the package is actually installed.

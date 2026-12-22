@@ -380,10 +380,14 @@ class SystemAudioEffectsController(private val context: Context) {
                 if (managed.priorEnabled && managed.handle.hasControl()) {
                     managed.handle.enabled = true
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d(TAG, "restoring prior effect enabled state failed", e)
+            }
             try {
                 managed.handle.release()
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d(TAG, "effect handle release failed", e)
+            }
         }
         managedEffects.clear()
         partiallyBypassedEffects.clear()

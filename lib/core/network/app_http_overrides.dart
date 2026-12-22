@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../constants/channels.dart';
+import '../utils/error_logger.dart';
 import 'proxy_config.dart';
 import 'remote_target_policy.dart';
 
@@ -92,14 +93,18 @@ class AppHttpOverrides extends HttpOverrides {
     if (_socks5BridgeStarting != null) {
       try {
         await _socks5BridgeStarting;
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('SOCKS5 bridge startup await failed', error: e, stackTrace: st, category: 'Network');
+      }
     }
     final server = _socks5BridgeServer;
     _socks5BridgeServer = null;
     if (server != null) {
       try {
         await server.close();
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to close local proxy server', error: e, stackTrace: st, category: 'Network');
+      }
     }
   }
 
@@ -376,8 +381,8 @@ class AppHttpOverrides extends HttpOverrides {
         // Fall back to raw socket handshake
       } on PlatformException {
         // Fall back to raw socket handshake
-      } catch (_) {
-        // Fall back to raw socket handshake
+      } catch (e, st) {
+        ErrorLogger.log('Platform proxy handshake failed; falling back to raw socket', error: e, stackTrace: st, category: 'Network');
       }
     }
 
@@ -656,7 +661,9 @@ class AppHttpOverrides extends HttpOverrides {
           ascii.encode('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n'),
         );
         await clientSocket.flush();
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to flush 502 response to client socket', error: e, stackTrace: st, category: 'Network');
+      }
       clientSocket.destroy();
     }
   }
@@ -755,7 +762,9 @@ class _SocketByteReader {
     _chunkQueue.clear();
     try {
       target.destroy();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to destroy proxy target socket', error: e, stackTrace: st, category: 'Network');
+    }
   }
 
   void _forwardChunk(Socket target, List<int> chunk) {

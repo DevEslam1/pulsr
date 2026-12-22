@@ -21,7 +21,9 @@ extension PlayerQueuePlaybackExtension on PlayerQueueController {
     }
     try {
       _audioHandler.preemptPendingLoad();
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to preempt pending audio load', error: e, stackTrace: st, category: 'Playback');
+    }
     return _queueMutex.protect(() => _playSongLocked(
           song,
           queue: queue,
@@ -97,7 +99,9 @@ extension PlayerQueuePlaybackExtension on PlayerQueueController {
           }
           effectiveSong = match;
         }
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to resolve effective song match', error: e, stackTrace: st, category: 'Playback');
+      }
     }
 
     if (_isClosed()) return;
@@ -111,11 +115,15 @@ extension PlayerQueuePlaybackExtension on PlayerQueueController {
     try {
       _latencyTracker?.start(videoId: videoIdForLatency);
       _latencyTracker?.markStage(PlaybackStage.tap);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to mark playback latency tap stage', error: e, stackTrace: st, category: 'Playback');
+    }
 
     try {
       _audioHandler.streamPreResolver.onTrackEnqueuedOrTapped(effectiveSong);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to notify stream pre-resolver on tap', error: e, stackTrace: st, category: 'Playback');
+    }
 
     if ((song.sampleRate == null || song.sampleRate! <= 0) &&
         song.path.isNotEmpty &&
@@ -407,10 +415,14 @@ extension PlayerQueuePlaybackExtension on PlayerQueueController {
           );
           try {
             await _audioHandler.pause();
-          } catch (_) {}
+          } catch (e, st) {
+            ErrorLogger.log('Failed to pause audio handler during queue reset', error: e, stackTrace: st, category: 'Playback');
+          }
           try {
             await _audioHandler.clearQueue();
-          } catch (_) {}
+          } catch (e, st) {
+            ErrorLogger.log('Failed to clear queue during reset', error: e, stackTrace: st, category: 'Playback');
+          }
           _invalidateQueueSyncResolution();
           try {
             if (!_isClosed()) {

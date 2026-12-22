@@ -845,7 +845,9 @@ class SmartPlaylistEngine implements ISmartPlaylistEngine {
       if (getIt.isRegistered<SongRatingStore>()) {
         return getIt<SongRatingStore>();
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to resolve SongRatingStore', error: e, stackTrace: st, category: 'SmartPlaylist');
+    }
     return null;
   }
 
@@ -857,7 +859,9 @@ class SmartPlaylistEngine implements ISmartPlaylistEngine {
       if (getIt.isRegistered<BpmOverrideStore>()) {
         return getIt<BpmOverrideStore>();
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to resolve BpmOverrideStore', error: e, stackTrace: st, category: 'SmartPlaylist');
+    }
     return null;
   }
 
@@ -867,7 +871,9 @@ class SmartPlaylistEngine implements ISmartPlaylistEngine {
       if (getIt.isRegistered<PulsrAudioHandler>()) {
         return getIt<PulsrAudioHandler>();
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to resolve PulsrAudioHandler', error: e, stackTrace: st, category: 'SmartPlaylist');
+    }
     return null;
   }
 
@@ -1013,7 +1019,9 @@ class SmartPlaylistEngine implements ISmartPlaylistEngine {
       if (s != null) {
         return s.getRating(song.id.toString());
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to read song rating for smart playlist', error: e, stackTrace: st, category: 'SmartPlaylist');
+    }
     return 0;
   }
 
@@ -1094,7 +1102,9 @@ class SmartPlaylistEngine implements ISmartPlaylistEngine {
       if (s != null) {
         return s.getBpmForTrack(PulsrAudioHandler.trackKeyFor(song));
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to read track BPM override for smart playlist', error: e, stackTrace: st, category: 'SmartPlaylist');
+    }
     return null;
   }
 

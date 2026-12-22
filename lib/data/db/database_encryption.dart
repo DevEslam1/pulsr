@@ -500,15 +500,14 @@ class DatabaseEncryptionBootstrap {
         target.execute('COMMIT;');
         try {
           target.execute('DETACH DATABASE source;');
-        } catch (_) {
-          // Disposing the connection detaches automatically.
+        } catch (detachErr, detachSt) {
+          ErrorLogger.log('Failed to detach source database after migration', error: detachErr, stackTrace: detachSt, category: 'Database');
         }
       } catch (e) {
         try {
           target.execute('ROLLBACK;');
-        } catch (_) {
-          // The transaction may already be aborted; the temp file is deleted
-          // below either way.
+        } catch (rollbackErr, rollbackSt) {
+          ErrorLogger.log('Failed to rollback failed encryption transaction', error: rollbackErr, stackTrace: rollbackSt, category: 'Database');
         }
         rethrow;
       }
@@ -550,11 +549,15 @@ class DatabaseEncryptionBootstrap {
           error: e, stackTrace: st, category: 'Database');
       try {
         target?.close();
-      } catch (_) {}
+      } catch (closeErr, closeSt) {
+        ErrorLogger.log('Failed to close temp encrypted database handle', error: closeErr, stackTrace: closeSt, category: 'Database');
+      }
       if (temp.existsSync()) {
         try {
           temp.deleteSync();
-        } catch (_) {}
+        } catch (deleteErr, deleteSt) {
+          ErrorLogger.log('Failed to delete temp encrypted database file', error: deleteErr, stackTrace: deleteSt, category: 'Database');
+        }
       }
       // If the original was already moved to backup but the replacement
       // failed, restore it so the library is never lost.

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/network/connectivity_guard.dart';
+import '../../core/utils/error_logger.dart';
 import '../db/app_database.dart';
 import 'artwork_uri_resolver.dart';
 
@@ -37,7 +38,9 @@ class SmartPreloadScheduler {
     try {
       final prefs = await SharedPreferences.getInstance();
       _preloadDataUsageBytes = prefs.getInt(_prefDataUsageKey) ?? 0;
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to load preload data usage counter', error: e, stackTrace: st, category: 'Preload');
+    }
   }
 
   static Future<void> resetPreloadDataUsage() async {
@@ -45,7 +48,9 @@ class SmartPreloadScheduler {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_prefDataUsageKey, 0);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to reset preload data usage counter', error: e, stackTrace: st, category: 'Preload');
+    }
   }
 
   static void recordPreloadDataUsage(int bytes) {
@@ -55,7 +60,9 @@ class SmartPreloadScheduler {
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setInt(_prefDataUsageKey, _preloadDataUsageBytes);
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to persist preload data usage counter', error: e, stackTrace: st, category: 'Preload');
+      }
     }());
   }
 
@@ -182,8 +189,8 @@ class SmartPreloadScheduler {
   Future<void> _refreshMeteredState() async {
     try {
       _meteredCache = await ConnectivityGuard.isMeteredConnection();
-    } catch (_) {
-      // Keep the last known state on failure.
+    } catch (e, st) {
+      ErrorLogger.log('Failed to refresh metered network state', error: e, stackTrace: st, category: 'Preload');
     }
   }
 

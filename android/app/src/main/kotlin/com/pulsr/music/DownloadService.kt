@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import android.util.Log
 
 /**
  * B-07 fix: Foreground Service for downloads (dataSync).
@@ -143,10 +144,10 @@ class DownloadService : Service() {
             payload: String,
         ) {
             legacy?.let {
-                try { it(payload) } catch (_: Exception) {}
+                try { it(payload) } catch (e: Exception) { Log.d(TAG, "legacy listener threw", e) }
             }
             for (listener in registry) {
-                try { listener(payload) } catch (_: Exception) {}
+                try { listener(payload) } catch (e: Exception) { Log.d(TAG, "listener threw", e) }
             }
         }
 
@@ -279,9 +280,11 @@ class DownloadService : Service() {
                 } else {
                     appContext.startService(intent)
                 }
-            } catch (_: IllegalStateException) {
+            } catch (e: IllegalStateException) {
                 // Background start blocked when service isn't live; drop safely.
-            } catch (_: SecurityException) {
+                Log.w(TAG, "startForegroundService blocked in background", e)
+            } catch (e: SecurityException) {
+                Log.w(TAG, "startForegroundService denied", e)
             }
         }
 
@@ -304,7 +307,9 @@ class DownloadService : Service() {
             }
             try {
                 appContext.startService(intent)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w(TAG, "startService failed for pause/resume", e)
+            }
         }
 
         fun stop(context: Context) {
@@ -323,7 +328,9 @@ class DownloadService : Service() {
             }
             try {
                 appContext.startService(intent)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w(TAG, "startService failed for stop", e)
+            }
         }
 
         /**
@@ -347,7 +354,9 @@ class DownloadService : Service() {
             }
             try {
                 appContext.startService(intent)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w(TAG, "startService failed for release", e)
+            }
         }
     }
 
@@ -386,7 +395,8 @@ class DownloadService : Service() {
         pausedDownloads.addAll(timeoutPausedIds)
         try {
             DownloadChunkStateStore.purgeExpired(this)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "purgeExpired chunk state failed", e)
         }
     }
 
@@ -426,7 +436,7 @@ class DownloadService : Service() {
         }
         if (progress >= 100) {
             recordTombstone(vid)
-            try { DownloadChunkStateStore.clearChunksForVideo(this, vid) } catch (_: Exception) {}
+            try { DownloadChunkStateStore.clearChunksForVideo(this, vid) } catch (e: Exception) { Log.w(TAG, "clearChunksForVideo failed on complete for $vid", e) }
             speedStates.remove(vid)
             activeDownloads.remove(vid)
             downloadTitles.remove(vid)
@@ -539,7 +549,7 @@ class DownloadService : Service() {
                     timeoutPausedIds.removeAll(ids.toSet())
                     for (id in ids) {
                         recordTombstone(id)
-                        try { DownloadChunkStateStore.clearChunksForVideo(this, id) } catch (_: Exception) {}
+                        try { DownloadChunkStateStore.clearChunksForVideo(this, id) } catch (e: Exception) { Log.w(TAG, "clearChunksForVideo failed on cancelAll for $id", e) }
                         dispatchListener(onDownloadCancelledListener, cancelledListeners, id)
                     }
                     stopForegroundAndSelf()
@@ -556,7 +566,7 @@ class DownloadService : Service() {
                         speedStates.remove(vid)
                         pausedDownloads.remove(vid)
                         timeoutPausedIds.remove(vid)
-                        try { DownloadChunkStateStore.clearChunksForVideo(this, vid) } catch (_: Exception) {}
+                        try { DownloadChunkStateStore.clearChunksForVideo(this, vid) } catch (e: Exception) { Log.w(TAG, "clearChunksForVideo failed on release for $vid", e) }
                         if (wasActive) {
                             dispatchListener(onDownloadCancelledListener, cancelledListeners, vid)
                         }
@@ -670,7 +680,9 @@ class DownloadService : Service() {
             try {
                 (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                     .notify(NOTIFICATION_ID, notificationFor(title, progress, targetVideoId, paused, showTransport))
-            } catch (_: Exception) {}
+            } catch (ne: Exception) {
+                Log.w(TAG, "fallback notification notify failed", ne)
+            }
         }
     }
 
@@ -690,11 +702,13 @@ class DownloadService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, n)
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "startForeground failed during cleanup", e)
         }
         try {
             stopForeground(STOP_FOREGROUND_REMOVE)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.d(TAG, "stopForeground failed during cleanup", e)
         }
         stopSelf()
     }
@@ -703,7 +717,9 @@ class DownloadService : Service() {
         cancelIdleStop()
         try {
             stopForeground(STOP_FOREGROUND_REMOVE)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.d(TAG, "stopForeground failed", e)
+        }
         stopSelf()
         foregroundStarted = false
         activeDownloads.clear()
@@ -899,7 +915,9 @@ class DownloadService : Service() {
         try {
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                 .notify(TIMEOUT_NOTIFICATION_ID, timeoutNotification(title))
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "timeout notification notify failed", e)
+        }
     }
 
     private fun timeoutNotification(title: String): Notification {

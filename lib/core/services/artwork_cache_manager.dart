@@ -121,12 +121,16 @@ class ArtworkCacheManager {
                     .setLastModified(DateTime.now())
                     .catchError((_) => file));
               }
-            } catch (_) {}
+            } catch (e, st) {
+              ErrorLogger.log('Failed to touch artwork cache entry', error: e, stackTrace: st, category: 'ArtworkCache');
+            }
             return bytes;
           }
         }
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to read cached artwork', error: e, stackTrace: st, category: 'ArtworkCache');
+    }
     return null;
   }
 
@@ -228,8 +232,8 @@ class ArtworkCacheManager {
         if (entity is File && !entity.path.endsWith('.tmp')) {
           try {
             total += await entity.length();
-          } catch (_) {
-            // Concurrent eviction or temp cleanup may remove a file mid-scan.
+          } catch (e, st) {
+            ErrorLogger.log('Failed to read artwork file length during scan', error: e, stackTrace: st, category: 'ArtworkCache');
           }
         }
       }
@@ -278,7 +282,9 @@ class ArtworkCacheManager {
           await file.delete().catchError((_) => file);
         }
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to remove artwork cache entry', error: e, stackTrace: st, category: 'ArtworkCache');
+    }
   }
 
   /// Clears only the in-memory caches on transient memory pressure, leaving the
@@ -327,7 +333,9 @@ class ArtworkCacheManager {
                 size: stat.size,
                 modifiedMs: stat.modified.millisecondsSinceEpoch,
               ));
-            } catch (_) {}
+            } catch (e, st) {
+              ErrorLogger.log('Failed to stat artwork cache file', error: e, stackTrace: st, category: 'ArtworkCache');
+            }
           }
 
           if (currentSize > maxBytes) {
@@ -340,7 +348,9 @@ class ArtworkCacheManager {
               try {
                 item.file.deleteSync();
                 currentSize -= item.size;
-              } catch (_) {}
+              } catch (e, st) {
+                ErrorLogger.log('Failed to evict artwork cache file', error: e, stackTrace: st, category: 'ArtworkCache');
+              }
             }
           }
         });
@@ -364,7 +374,9 @@ class ArtworkCacheManager {
       if (key.isEmpty || _memoryCache.containsKey(key)) continue;
       try {
         await get(key);
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to prefetch artwork cache entry', error: e, stackTrace: st, category: 'ArtworkCache');
+      }
     }
   }
 

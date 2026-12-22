@@ -234,7 +234,9 @@ class CastDiscoveryPlugin(
                                     attrs[k] = String(v, Charsets.UTF_8)
                                 }
                             }
-                        } catch (_: Exception) {}
+                        } catch (e: Exception) {
+                            Log.w(TAG, "TXT record attribute parse failed", e)
+                        }
                         val id = attrs["id"] ?: info.serviceName
                         val host = info.host?.hostAddress ?: ""
                         devices[id] = mapOf(
@@ -294,7 +296,9 @@ class CastDiscoveryPlugin(
                         "devices" to snapshot,
                     )
                 )
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d(TAG, "emitDevices eventSink failed", e)
+            }
         }
     }
 
@@ -303,7 +307,9 @@ class CastDiscoveryPlugin(
         mainHandler.post {
             try {
                 sink.success(mapOf("type" to "error", "error" to code))
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d(TAG, "emitError eventSink failed", e)
+            }
         }
     }
 }

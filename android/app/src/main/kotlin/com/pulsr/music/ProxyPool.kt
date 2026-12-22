@@ -129,12 +129,14 @@ object ProxyPool {
     private fun notifyPathChanged(label: String) {
         try {
             legacyPathListener?.invoke(label)
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Log.d(TAG, "legacyPathListener threw", e)
         }
         for (listener in pathListeners) {
             try {
                 listener(label)
-            } catch (_: Throwable) {
+            } catch (e: Throwable) {
+                Log.d(TAG, "pathListener threw", e)
             }
         }
     }

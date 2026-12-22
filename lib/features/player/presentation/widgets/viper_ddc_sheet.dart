@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:just_audio/just_audio.dart' hide PlayerState;
 import '../../../../core/di/injection.dart';
+import '../../../../core/utils/error_logger.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/utils/safe_file_path.dart';
 import '../../../../data/audio/equalizer_manager.dart';
@@ -70,7 +71,9 @@ class _ViperDdcSheetState extends State<ViperDdcSheet> {
             _customProfiles[profileName] = parsed;
             return parsed;
           }
-        } catch (_) {}
+        } catch (e, st) {
+          ErrorLogger.log('Failed to parse custom ViPER DDC profile', error: e, stackTrace: st, category: 'Audio');
+        }
       }
     }
     return null;
@@ -81,8 +84,8 @@ class _ViperDdcSheetState extends State<ViperDdcSheet> {
     super.didChangeDependencies();
     try {
       _playerCubit = context.read<PlayerCubit>();
-    } catch (_) {
-      // Optional in isolated widget tests without PlayerCubit.
+    } catch (e, st) {
+      ErrorLogger.log('PlayerCubit unavailable in ViPER DDC sheet', error: e, stackTrace: st, category: 'Audio');
     }
   }
 
@@ -93,8 +96,8 @@ class _ViperDdcSheetState extends State<ViperDdcSheet> {
     try {
       _tonePlayer?.stop();
       _tonePlayer?.dispose();
-    } catch (_) {
-      // Best-effort tone player cleanup.
+    } catch (e, st) {
+      ErrorLogger.log('Failed to dispose ViPER DDC tone player', error: e, stackTrace: st, category: 'Audio');
     }
     _tonePlayer = null;
     // AUDIT-FIX (P2-19): Restore only playback/DDC state that this sheet
@@ -109,8 +112,8 @@ class _ViperDdcSheetState extends State<ViperDdcSheet> {
       _ddcDisabledBySheetBypass = false;
       try {
         _playerCubit?.setViperDdcEnabled(true);
-      } catch (_) {
-        // Best-effort DDC restore on dispose.
+      } catch (e, st) {
+        ErrorLogger.log('Failed to restore ViPER DDC enabled state on dispose', error: e, stackTrace: st, category: 'Audio');
       }
     }
     super.dispose();
@@ -312,8 +315,8 @@ class _ViperDdcSheetState extends State<ViperDdcSheet> {
     _toneSubscription = null;
     try {
       await _tonePlayer?.stop();
-    } catch (_) {
-      // Best-effort tone stop.
+    } catch (e, st) {
+      ErrorLogger.log('Failed to stop ViPER DDC tone player', error: e, stackTrace: st, category: 'Audio');
     }
     if (!mounted) return;
     if (mounted) setState(() => _isPlayingTone = false);

@@ -244,7 +244,9 @@ class MainActivity : AudioServiceActivity() {
         try {
             mediaReceiver?.let { unregisterReceiver(it) }
             mediaReceiver = null
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.d("MainActivity", "unregisterReceiver failed on destroy", e)
+        }
         super.onDestroy()
     }
  
@@ -407,7 +409,9 @@ class MainActivity : AudioServiceActivity() {
                     }
                     return
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w("MainActivity", "handling audio clipData/URIs failed", e)
+            }
         }
         val textExtra = intent.getStringExtra(Intent.EXTRA_TEXT)
         val streamUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -595,7 +599,9 @@ class MainActivity : AudioServiceActivity() {
                                         }
                                     }
                                 }
-                            } catch (_: Exception) {}
+                            } catch (e: Exception) {
+                                Log.w("MainActivity", "jaudiotagger lyrics read failed", e)
+                            }
                             // 2) MediaMetadataRetriever fallback – some OEMs write lyrics that jaudiotagger misses
                             if (found.isNullOrBlank()) {
                                 var retriever: MediaMetadataRetriever? = null
@@ -617,8 +623,10 @@ class MainActivity : AudioServiceActivity() {
                                             found = v; break
                                         }
                                     }
-                                } catch (_: Exception) {} finally {
-                                    try { retriever?.release() } catch (_: Exception) {}
+                                } catch (e: Exception) {
+                                    Log.w("MainActivity", "MediaMetadataRetriever lyrics read failed", e)
+                                } finally {
+                                    try { retriever?.release() } catch (e: Exception) { Log.d("MainActivity", "MediaMetadataRetriever release failed", e) }
                                 }
                             }
                             return found
@@ -957,9 +965,12 @@ class MainActivity : AudioServiceActivity() {
                 // targets down to Settings.ACTION_APPLICATION_DETAILS_SETTINGS.
                 startActivity(intent)
                 return true
-            } catch (_: ActivityNotFoundException) {
-            } catch (_: SecurityException) {
-            } catch (_: Exception) {
+            } catch (e: ActivityNotFoundException) {
+                Log.d("MainActivity", "OEM settings activity not found", e)
+            } catch (e: SecurityException) {
+                Log.w("MainActivity", "OEM settings activity denied", e)
+            } catch (e: Exception) {
+                Log.w("MainActivity", "OEM settings activity launch failed", e)
             }
         }
         return false
@@ -986,7 +997,9 @@ class MainActivity : AudioServiceActivity() {
             } else {
                 registerReceiver(mediaReceiver, filter)
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w("MainActivity", "registerReceiver failed for mediaReceiver", e)
+        }
     }
 
 

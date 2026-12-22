@@ -150,7 +150,8 @@ object NetworkPathMonitor {
         for (listener in listeners) {
             try {
                 listener(snapshot)
-            } catch (_: Throwable) {
+            } catch (e: Throwable) {
+                Log.d(TAG, "network path listener threw", e)
             }
         }
     }

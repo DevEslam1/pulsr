@@ -37,6 +37,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.logging.Level
 import java.util.logging.Logger
+import android.util.Log
 
 class TagEditorPlugin : FlutterPlugin, MethodCallHandler, ActivityAware, PluginRegistry.ActivityResultListener {
     private lateinit var channel: MethodChannel
@@ -181,7 +182,9 @@ class TagEditorPlugin : FlutterPlugin, MethodCallHandler, ActivityAware, PluginR
         private fun disableLogger() {
             try {
                 Logger.getLogger("org.jaudiotagger").level = Level.OFF
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d("TagEditorPlugin", "failed to silence jaudiotagger logger", e)
+            }
         }
 
         internal data class TagVerificationOutcome(
@@ -420,8 +423,9 @@ class TagEditorPlugin : FlutterPlugin, MethodCallHandler, ActivityAware, PluginR
                                 // "unknown" and falls back to codec defaults.
                                 tagMap["bitsPerSample"] = runCatching { header.bitsPerSample }.getOrDefault(0)
                             }
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
                             // Jaudiotagger does not support WebM, Opus in some containers, etc.
+                            Log.d("TagEditorPlugin", "jaudiotagger read failed; falling back to native extractors", e)
                         }
 
                         // Fallback & supplement using Android's native MediaMetadataRetriever and MediaExtractor
@@ -760,7 +764,9 @@ class TagEditorPlugin : FlutterPlugin, MethodCallHandler, ActivityAware, PluginR
                             context?.let { ctx ->
                                 try {
                                     MediaScannerConnection.scanFile(ctx, arrayOf(path), null, null)
-                                } catch (_: Exception) {}
+                                } catch (e: Exception) {
+                                    Log.w("TagEditorPlugin", "MediaScannerConnection.scanFile failed", e)
+                                }
                             }
                         }
 
@@ -1059,11 +1065,14 @@ class TagEditorPlugin : FlutterPlugin, MethodCallHandler, ActivityAware, PluginR
                     tagMap["artworkBytes"] = pic
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("TagEditorPlugin", "MediaMetadataRetriever tag extraction failed", e)
         } finally {
             try {
                 retriever?.release()
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d("TagEditorPlugin", "MediaMetadataRetriever release failed", e)
+            }
         }
     }
 
@@ -1108,11 +1117,14 @@ class TagEditorPlugin : FlutterPlugin, MethodCallHandler, ActivityAware, PluginR
                     break
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("TagEditorPlugin", "MediaExtractor format read failed", e)
         } finally {
             try {
                 extractor?.release()
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d("TagEditorPlugin", "MediaExtractor release failed", e)
+            }
         }
     }
 }

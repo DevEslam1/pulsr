@@ -1,6 +1,7 @@
 package com.pulsr.music
 
 import java.util.concurrent.CopyOnWriteArrayList
+import android.util.Log
 
 /**
  * 2026-09 gap 2: flavor-safe egress change signal. The main flavor publishes
@@ -40,11 +41,15 @@ object EgressSignals {
     fun notify(egressId: String) {
         try {
             legacyListener?.invoke(egressId)
-        } catch (_: Throwable) {}
+        } catch (e: Throwable) {
+            Log.d("EgressSignals", "legacyListener threw", e)
+        }
         for (listener in listeners) {
             try {
                 listener(egressId)
-            } catch (_: Throwable) {}
+            } catch (e: Throwable) {
+                Log.d("EgressSignals", "listener threw", e)
+            }
         }
     }
 }

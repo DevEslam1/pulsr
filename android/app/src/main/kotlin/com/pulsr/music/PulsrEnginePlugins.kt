@@ -47,7 +47,9 @@ class PulsrEnginePlugins private constructor(
         remove(engine)
         try {
             engine.removeEngineLifecycleListener(lifecycleListener)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.d(TAG, "removeEngineLifecycleListener failed", e)
+        }
         val steps: List<Pair<String, () -> Unit>> = listOf(
             "AudioEffects" to { audioEffects.cleanup() },
             "TagEditor" to { tagEditor.cleanup() },

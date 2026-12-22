@@ -531,9 +531,9 @@ class WaveformPlugin : FlutterPlugin, MethodCallHandler {
             }
             return out
         } finally {
-            try { codec?.stop() } catch (_: Exception) {}
-            try { codec?.release() } catch (_: Exception) {}
-            try { extractor.release() } catch (_: Exception) {}
+            try { codec?.stop() } catch (e: Exception) { Log.d(TAG, "codec stop failed", e) }
+            try { codec?.release() } catch (e: Exception) { Log.d(TAG, "codec release failed", e) }
+            try { extractor.release() } catch (e: Exception) { Log.d(TAG, "extractor release failed", e) }
         }
     }
 

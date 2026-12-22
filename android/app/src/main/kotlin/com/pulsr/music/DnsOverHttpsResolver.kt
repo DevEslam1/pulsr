@@ -13,6 +13,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import org.json.JSONObject
+import android.util.Log
 
 /**
  * Layer 4: Native DNS-over-HTTPS (DoH) resolver.
@@ -178,7 +179,8 @@ object DnsOverHttpsResolver {
                                 val timeout = minOf(QUERY_TIMEOUT_MS.toLong(), remaining).toInt()
                                 collect(queryDoH(baseUrl, normalizedHost, recordType, timeout))
                             }
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
+                            Log.w("DnsOverHttpsResolver", "DoH query failed for $baseUrl ($recordType)", e)
                         } finally {
                             synchronized(waitLock) {
                                 inFlight.decrementAndGet()

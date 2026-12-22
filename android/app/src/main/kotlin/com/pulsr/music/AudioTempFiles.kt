@@ -9,6 +9,7 @@ import android.provider.OpenableColumns
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import android.util.Log
 
 /**
  * Content URIs carry no filename, but jaudiotagger and MediaMetadataRetriever
@@ -97,7 +98,9 @@ object AudioTempFiles {
         val pathsToTry = linkedSetOf<String>()
         try {
             pathsToTry.add(file.canonicalPath)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.d("AudioTempFiles", "canonicalPath resolution failed", e)
+        }
         pathsToTry.add(file.absolutePath)
         pathsToTry.add(path)
         runCatching { pathsToTry.add(Uri.decode(path)) }
@@ -140,7 +143,9 @@ object AudioTempFiles {
                             }
                         }
                     }
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Log.w("AudioTempFiles", "temp file cleanup scan failed", e)
+                }
             }
         }
         return null

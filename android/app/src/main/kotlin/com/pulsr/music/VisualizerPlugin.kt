@@ -13,6 +13,7 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
 import kotlin.math.hypot
+import android.util.Log
 
 class VisualizerPlugin : FlutterPlugin, MethodCallHandler, EventChannel.StreamHandler {
     private lateinit var methodChannel: MethodChannel
@@ -135,7 +136,9 @@ class VisualizerPlugin : FlutterPlugin, MethodCallHandler, EventChannel.StreamHa
                 } catch (_: Exception) {
                     try {
                         vis.captureSize = captureSizeRange[0]
-                    } catch (_: Exception) {}
+                    } catch (e: Exception) {
+                        Log.w("VisualizerPlugin", "failed to set minimum captureSize", e)
+                    }
                 }
             }
             vis.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
@@ -177,7 +180,9 @@ class VisualizerPlugin : FlutterPlugin, MethodCallHandler, EventChannel.StreamHa
                     mainHandler.post {
                         try {
                             eventSink?.success(normalizedList)
-                        } catch (_: Throwable) {}
+                        } catch (e: Throwable) {
+                            Log.d("VisualizerPlugin", "eventSink.success failed", e)
+                        }
                     }
                 } catch (e: Exception) {
                     android.util.Log.w("VisualizerPlugin", "FFT processing failed: ${e.message}")
@@ -245,7 +250,8 @@ class VisualizerPlugin : FlutterPlugin, MethodCallHandler, EventChannel.StreamHa
         try {
             visualizer?.enabled = false
             visualizer?.release()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.d("VisualizerPlugin", "visualizer disable/release failed", e)
         } finally {
             visualizer = null
             if (clearSession) {

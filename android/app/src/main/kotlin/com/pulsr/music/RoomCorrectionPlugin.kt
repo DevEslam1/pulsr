@@ -166,7 +166,9 @@ class RoomCorrectionPlugin private constructor(private val appContext: Context) 
                                 if (capturing.get()) {
                                     try {
                                         eventSink?.success(payload)
-                                    } catch (_: Exception) {}
+                                    } catch (e: Exception) {
+                                        Log.d(TAG, "eventSink.success failed", e)
+                                    }
                                 }
                             }
                         }
@@ -179,7 +181,8 @@ class RoomCorrectionPlugin private constructor(private val appContext: Context) 
                             stopRecording(expectedRecord = record)
                             try {
                                 eventSink?.error("CAPTURE_ERROR", msg, null)
-                            } catch (_: Exception) {
+                            } catch (e: Exception) {
+                                Log.d(TAG, "eventSink.error failed", e)
                             }
                         }
                     }
@@ -222,20 +225,28 @@ class RoomCorrectionPlugin private constructor(private val appContext: Context) 
         captureThread = null
         try {
             thread?.interrupt()
-        } catch (_: Throwable) {}
+        } catch (e: Throwable) {
+            Log.d(TAG, "captureThread interrupt failed", e)
+        }
 
         val releaseTask = Runnable {
             try {
                 record?.stop()
-            } catch (_: Throwable) {}
+            } catch (e: Throwable) {
+                Log.d(TAG, "AudioRecord stop failed", e)
+            }
             try {
                 if (thread != null && thread !== Thread.currentThread()) {
                     thread.join(500)
                 }
-            } catch (_: Throwable) {}
+            } catch (e: Throwable) {
+                Log.d(TAG, "captureThread join failed", e)
+            }
             try {
                 record?.release()
-            } catch (_: Throwable) {}
+            } catch (e: Throwable) {
+                Log.d(TAG, "AudioRecord release failed", e)
+            }
         }
         if (runCatching { backgroundExecutor.execute(releaseTask) }.isFailure) {
             releaseTask.run()

@@ -8,6 +8,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.view.KeyEvent
 import androidx.annotation.RequiresApi
+import android.util.Log
 
 /**
  * Quick Settings Tile allowing one-tap play/pause toggle from the notification shade.
@@ -43,7 +44,9 @@ class PulsrPlaybackTileService : TileService() {
             // Ask the system to re-bind the tile once the player publishes the
             // real state. No optimistic toggle here.
             PlaybackTileState.requestRefresh(this)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w("PulsrPlaybackTileService", "tile click action failed", e)
+        }
     }
 
     private fun updateTileState() {
@@ -82,7 +85,8 @@ object PlaybackTileState {
                 context,
                 ComponentName(context, PulsrPlaybackTileService::class.java)
             )
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Log.w("PulsrPlaybackTileService", "requestListeningState failed", e)
         }
     }
 }

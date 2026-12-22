@@ -12,6 +12,7 @@ import '../motion/pulsr_motion.dart';
 import '../services/sound_feedback_service.dart';
 import '../theme/aura_theme.dart';
 import '../utils/adaptive.dart';
+import '../utils/error_logger.dart';
 import 'pulsr_dock_tracker.dart';
 import 'pulsr_modal_tracker.dart';
 
@@ -57,8 +58,8 @@ class PulsrToast {
     // unguarded — and always clear both statics.
     try {
       _activeEntry?.remove();
-    } catch (_) {
-      // Already detached: nothing to remove.
+    } catch (e, st) {
+      ErrorLogger.log('Failed to remove active toast overlay', error: e, stackTrace: st, category: 'UI');
     }
     _activeEntry = null;
     _activeWidgetState = null;
@@ -112,7 +113,9 @@ class PulsrToast {
     if (_activeEntry != null) {
       try {
         _activeEntry?.remove();
-      } catch (_) {}
+      } catch (e, st) {
+        ErrorLogger.log('Failed to dismiss previous toast overlay', error: e, stackTrace: st, category: 'UI');
+      }
       _activeEntry = null;
       _activeWidgetState = null;
     }
@@ -127,7 +130,9 @@ class PulsrToast {
       } else {
         PulsrHaptics.lightImpact();
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to trigger toast haptic feedback', error: e, stackTrace: st, category: 'UI');
+    }
 
     // `Overlay.of` throws when `context` has no Overlay ancestor — e.g. the
     // root Navigator's own context, whose Overlay is a *child* of that
@@ -156,7 +161,9 @@ class PulsrToast {
         onDismiss: () {
           try {
             entry.remove();
-          } catch (_) {}
+          } catch (e, st) {
+            ErrorLogger.log('Failed to remove toast overlay on dismiss', error: e, stackTrace: st, category: 'UI');
+          }
           if (_activeEntry == entry) {
             _activeEntry = null;
             _activeWidgetState = null;
@@ -378,7 +385,9 @@ class _ToastWidgetState extends State<_ToastWidget>
       if (getIt.isRegistered<PlayerCubit>()) {
         hasSong = getIt<PlayerCubit>().state.currentSong != null;
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log('Failed to check PlayerCubit state for toast offset', error: e, stackTrace: st, category: 'UI');
+    }
 
     final fallbackHeight =
         hasSong ? (isTablet ? 166.0 : 158.0) : (isTablet ? 82.0 : 74.0);

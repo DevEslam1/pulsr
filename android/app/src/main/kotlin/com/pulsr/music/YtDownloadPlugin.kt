@@ -17,6 +17,7 @@ import io.flutter.plugin.common.MethodChannel.Result
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import android.util.Log
 
 /**
  * Copies an already-downloaded audio file into the public Music/ collection via
@@ -396,7 +397,8 @@ class YtDownloadPlugin : FlutterPlugin, MethodCallHandler {
             if (!contentUri.isNullOrEmpty()) {
                 try {
                     deleted = resolver.delete(Uri.parse(contentUri), null, null) > 0
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.w("YtDownloadPlugin", "MediaStore delete by contentUri failed", e)
                 }
             }
             if (!deleted && !path.isNullOrEmpty()) {
@@ -414,7 +416,8 @@ class YtDownloadPlugin : FlutterPlugin, MethodCallHandler {
                             deleted = resolver.delete(uri, null, null) > 0
                         }
                     }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.w("YtDownloadPlugin", "MediaStore query/delete by path failed", e)
                 }
             }
         }
@@ -422,14 +425,16 @@ class YtDownloadPlugin : FlutterPlugin, MethodCallHandler {
             try {
                 val file = File(path)
                 if (file.exists()) deleted = file.delete() || deleted
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w("YtDownloadPlugin", "direct file delete failed", e)
             }
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             if (!contentUri.isNullOrEmpty()) {
                 try {
                     deleted = resolver.delete(Uri.parse(contentUri), null, null) > 0 || deleted
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.w("YtDownloadPlugin", "legacy MediaStore delete by contentUri failed", e)
                 }
             }
             if (!path.isNullOrEmpty()) {
@@ -441,7 +446,8 @@ class YtDownloadPlugin : FlutterPlugin, MethodCallHandler {
                         arrayOf(path),
                     )
                     deleted = (rows > 0) || deleted
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.w("YtDownloadPlugin", "legacy MediaStore delete by DATA failed", e)
                 }
             }
         }
@@ -582,7 +588,9 @@ class YtDownloadPlugin : FlutterPlugin, MethodCallHandler {
                             put(MediaStore.Audio.Media.IS_PENDING, 0)
                         }, null, null)
                         resolver.delete(uri, null, null)
-                    } catch (_: Throwable) {}
+                    } catch (e: Throwable) {
+                        Log.d("YtDownloadPlugin", "cleanup of pending MediaStore URI failed", e)
+                    }
                 }
             }
         }
@@ -610,7 +618,7 @@ class YtDownloadPlugin : FlutterPlugin, MethodCallHandler {
                 FileOutputStream(dest).use { out -> input.copyTo(out) }
             }
         } catch (e: Exception) {
-            try { if (dest.exists()) dest.delete() } catch (_: Exception) {}
+            try { if (dest.exists()) dest.delete() } catch (ce: Exception) { Log.d("YtDownloadPlugin", "cleanup of partial dest file failed", ce) }
             throw e
         }
 
@@ -634,7 +642,7 @@ class YtDownloadPlugin : FlutterPlugin, MethodCallHandler {
             return SavedAudio(dest.absolutePath, insertedUri?.toString())
         } catch (e: Exception) {
             android.util.Log.w("YtDownloadPlugin", "MediaStore insert threw; falling back to scanner and preserving file at ${dest.absolutePath}", e)
-            try { insertedUri?.let { resolver.delete(it, null, null) } } catch (_: Exception) {}
+            try { insertedUri?.let { resolver.delete(it, null, null) } } catch (ce: Exception) { Log.d("YtDownloadPlugin", "cleanup of insertedUri failed", ce) }
             MediaScannerConnection.scanFile(context, arrayOf(dest.absolutePath), arrayOf(resolvedMimeType), null)
             return SavedAudio(dest.absolutePath, null)
         }
