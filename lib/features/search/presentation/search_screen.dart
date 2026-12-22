@@ -498,7 +498,10 @@ class _SearchViewState extends State<_SearchView> {
       // Fallback to search query when LibraryCubit or GoRouter is unavailable.
     }
     context.read<SearchCubit?>()?.applySavedSearch(name, 'Artists');
-    _controller.text = name;
+    _controller.value = TextEditingValue(
+      text: name,
+      selection: TextSelection.collapsed(offset: name.length),
+    );
     setState(() => _text = name);
   }
 
@@ -529,7 +532,10 @@ class _SearchViewState extends State<_SearchView> {
       // Fallback to search query when LibraryCubit or GoRouter is unavailable.
     }
     context.read<SearchCubit?>()?.applySavedSearch(name, 'Albums');
-    _controller.text = name;
+    _controller.value = TextEditingValue(
+      text: name,
+      selection: TextSelection.collapsed(offset: name.length),
+    );
     setState(() => _text = name);
   }
 

@@ -1,4 +1,6 @@
 // lib/features/player/presentation/widgets/quran_mushaf_view.dart
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/constants/app_radii.dart';
 import '../../../../core/constants/app_spacing.dart';
@@ -50,6 +52,8 @@ class _QuranMushafViewState extends State<QuranMushafView> {
   bool _blindRecallMode = false;
   final Set<int> _revealedAyahs = {};
   int _lastActiveAyah = -1;
+  bool _userScrolling = false;
+  Timer? _resumeAutoScrollTimer;
   int? _browsedSurah;
   QuranRepository? _fallbackRepo;
 
@@ -60,7 +64,15 @@ class _QuranMushafViewState extends State<QuranMushafView> {
           : (_fallbackRepo ??= QuranRepositoryImpl()));
 
   @override
+  void initState() {
+    super.initState();
+    _scheduleScrollForCurrentState();
+  }
+
+  @override
   void dispose() {
+    _resumeAutoScrollTimer?.cancel();
+    _resumeAutoScrollTimer = null;
     _scrollController.dispose();
     super.dispose();
   }
@@ -72,9 +84,47 @@ class _QuranMushafViewState extends State<QuranMushafView> {
       _browsedSurah = null;
       _resetReadingState();
     }
+    final prevAyah = _resolveActiveAyah(oldWidget);
+    final nextAyah = _resolveActiveAyah(widget);
+    if (nextAyah != null &&
+        (nextAyah != prevAyah || oldWidget.metadata != widget.metadata)) {
+      _scheduleScrollForCurrentState();
+    }
+  }
+
+  int? _resolveActiveAyah(QuranMushafView w) {
+    final surahNumber = _browsedSurah ?? w.metadata?.surahNumber ?? 1;
+    final meta = w.metadata?.surahNumber == surahNumber && w.metadata!.isValid
+        ? w.metadata
+        : null;
+    return w.activeAyah ??
+        (meta != null && meta.ayahTimings.isNotEmpty
+            ? meta.ayahAt(w.currentPosition)
+            : null);
+  }
+
+  void _scheduleScrollForCurrentState() {
+    final surahNumber = _browsedSurah ?? widget.metadata?.surahNumber ?? 1;
+    final activeAyah = _resolveActiveAyah(widget);
+    if (activeAyah == null) return;
+    final ayahs = _repo.getAyahsForSurah(surahNumber);
+    _scrollToActiveAyah(activeAyah, ayahs);
+  }
+
+  void _resumeAutoScroll() {
+    _resumeAutoScrollTimer?.cancel();
+    _resumeAutoScrollTimer = null;
+    if (_userScrolling) {
+      setState(() => _userScrolling = false);
+    }
+    _lastActiveAyah = -1;
+    _scheduleScrollForCurrentState();
   }
 
   void _resetReadingState() {
+    _resumeAutoScrollTimer?.cancel();
+    _resumeAutoScrollTimer = null;
+    _userScrolling = false;
     _revealedAyahs.clear();
     _ayahKeys.clear();
     _lastActiveAyah = -1;
@@ -96,11 +146,11 @@ class _QuranMushafViewState extends State<QuranMushafView> {
   }
 
   void _scrollToActiveAyah(int ayah, [List<QuranAyahText>? ayahs]) {
-    if (_lastActiveAyah == ayah) return;
+    if (_userScrolling || _lastActiveAyah == ayah) return;
     _lastActiveAyah = ayah;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
+      if (!mounted || _userScrolling || !_scrollController.hasClients) return;
       final target = _ayahKeys[ayah]?.currentContext;
       if (target != null) {
         _scrollController.position.ensureVisible(
@@ -218,8 +268,6 @@ class _QuranMushafViewState extends State<QuranMushafView> {
         (meta != null && meta.ayahTimings.isNotEmpty
             ? meta.ayahAt(widget.currentPosition)
             : null);
-
-    if (activeAyah != null) _scrollToActiveAyah(activeAyah, ayahs);
 
     final isInSplit = widget.isExpanded || PlayerSplitViewScope.of(context);
 
@@ -385,35 +433,54 @@ class _QuranMushafViewState extends State<QuranMushafView> {
     int? activeAyah,
     QuranMetadata? meta,
   ) {
-    return ListView.builder(
-      controller: _scrollController,
-      physics: const BouncingScrollPhysics(),
-      scrollCacheExtent: const ScrollCacheExtent.pixels(800.0),
-      itemCount: ayahs.length,
-      itemBuilder: (context, idx) {
-        final ayah = ayahs[idx];
-        final isCurrent = ayah.ayahNumber == activeAyah;
-        final isRevealed = _revealedAyahs.contains(ayah.ayahNumber);
-        final shouldBlur = _blindRecallMode && !isRevealed;
+    final listView = NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification is ScrollStartNotification &&
+            notification.dragDetails != null) {
+          _resumeAutoScrollTimer?.cancel();
+          if (!_userScrolling && mounted) {
+            setState(() => _userScrolling = true);
+          }
+        } else if (notification is ScrollEndNotification && _userScrolling) {
+          _resumeAutoScrollTimer?.cancel();
+          _resumeAutoScrollTimer = Timer(const Duration(seconds: 6), () {
+            if (mounted && _userScrolling) {
+              setState(() => _userScrolling = false);
+            }
+          });
+        }
+        return false;
+      },
+      child: ListView.builder(
+        controller: _scrollController,
+        physics: const BouncingScrollPhysics(),
+        scrollCacheExtent: const ScrollCacheExtent.pixels(800.0),
+        itemCount: ayahs.length,
+        itemBuilder: (context, idx) {
+          final ayah = ayahs[idx];
+          final isCurrent = ayah.ayahNumber == activeAyah;
+          final isRevealed = _revealedAyahs.contains(ayah.ayahNumber);
+          final shouldBlur = _blindRecallMode && !isRevealed;
 
-        _ayahKeys[ayah.ayahNumber] ??= GlobalKey();
+          _ayahKeys[ayah.ayahNumber] ??= GlobalKey();
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.s8),
-          child: GestureDetector(
-            key: _ayahKeys[ayah.ayahNumber],
-            onTap: () {
-              PulsrHaptics.selectionClick();
-              if (_blindRecallMode && !isRevealed) {
-                setState(() => _revealedAyahs.add(ayah.ayahNumber));
-              }
-              if (meta != null && meta.ayahTimings.isNotEmpty) {
-                final timing = meta.timingForAyah(ayah.ayahNumber);
-                if (timing != null) {
-                  widget.onSeek?.call(timing.start);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.s8),
+            child: GestureDetector(
+              key: _ayahKeys[ayah.ayahNumber],
+              onTap: () {
+                PulsrHaptics.selectionClick();
+                if (_blindRecallMode && !isRevealed) {
+                  setState(() => _revealedAyahs.add(ayah.ayahNumber));
+                  return;
                 }
-              }
-            },
+                if (meta != null && meta.ayahTimings.isNotEmpty) {
+                  final timing = meta.timingForAyah(ayah.ayahNumber);
+                  if (timing != null) {
+                    widget.onSeek?.call(timing.start);
+                  }
+                }
+              },
             child: AnimatedContainer(
               duration: context.motionMs(260),
               curve: context.motionCurve(PulsrMotion.enter),
@@ -507,6 +574,33 @@ class _QuranMushafViewState extends State<QuranMushafView> {
           ),
         );
       },
+      ),
+    );
+    if (!_userScrolling || activeAyah == null) {
+      return listView;
+    }
+    return Stack(
+      children: [
+        listView,
+        Positioned(
+          bottom: AppSpacing.xs,
+          right: AppSpacing.xs,
+          child: ActionChip(
+            avatar: Icon(Icons.my_location_rounded, size: 16, color: p.accent),
+            label: Text(
+              'Follow',
+              style: TextStyle(
+                fontSize: AppFontSize.caption,
+                fontWeight: FontWeight.w700,
+                color: p.accent,
+              ),
+            ),
+            backgroundColor: p.surfaceContainer,
+            side: BorderSide(color: p.accent.withValues(alpha: 0.45)),
+            onPressed: _resumeAutoScroll,
+          ),
+        ),
+      ],
     );
   }
 }

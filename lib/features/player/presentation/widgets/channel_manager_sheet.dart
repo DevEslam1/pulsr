@@ -116,6 +116,17 @@ class _ChannelManagerSheetState extends State<ChannelManagerSheet> {
     }
   }
 
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: context.palette.error,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   Future<void> _persistAndPushMaster() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -128,6 +139,7 @@ class _ChannelManagerSheetState extends State<ChannelManagerSheet> {
     } catch (e, st) {
       ErrorLogger.log('Failed to apply channel manager toggle/count',
           error: e, stackTrace: st, category: 'ChannelManagerSheet');
+      _showError('Failed to apply channel manager settings: $e');
     }
   }
 
@@ -146,6 +158,7 @@ class _ChannelManagerSheetState extends State<ChannelManagerSheet> {
     } catch (e, st) {
       ErrorLogger.log('Failed to apply channel manager channel $ch',
           error: e, stackTrace: st, category: 'ChannelManagerSheet');
+      _showError('Failed to update channel ${ch + 1} (${_labels[ch]}): $e');
     }
   }
 
@@ -172,6 +185,7 @@ class _ChannelManagerSheetState extends State<ChannelManagerSheet> {
     } catch (e, st) {
       ErrorLogger.log('Failed to reset channel manager defaults',
           error: e, stackTrace: st, category: 'ChannelManagerSheet');
+      _showError('Failed to reset channel manager defaults: $e');
     }
   }
 
@@ -234,7 +248,7 @@ class _ChannelManagerSheetState extends State<ChannelManagerSheet> {
             else
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
                       AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.md),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,35 +305,72 @@ class _ChannelManagerSheetState extends State<ChannelManagerSheet> {
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              Semantics(
-                                label: '${_labels[ch]} trim in decibels',
-                                child: Slider(
-                                  min: ChannelManagerSheet.minTrimDb,
-                                  max: ChannelManagerSheet.maxTrimDb,
-                                  value: _trims[ch],
-                                  onChanged: _enabled
-                                      ? (v) => setState(() => _trims[ch] = v)
-                                      : null,
-                                  onChangeEnd: _enabled
-                                      ? (_) =>
-                                          unawaited(_persistAndPushChannel(ch))
-                                      : null,
-                                ),
+                              Row(
+                                children: [
+                                  SizedBox(
+                                    width: 44,
+                                    child: Text(
+                                      'Trim',
+                                      style: TextStyle(
+                                        color: p.textSecondary,
+                                        fontSize: AppFontSize.caption,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Semantics(
+                                      label: '${_labels[ch]} trim in decibels',
+                                      child: Slider(
+                                        min: ChannelManagerSheet.minTrimDb,
+                                        max: ChannelManagerSheet.maxTrimDb,
+                                        value: _trims[ch],
+                                        onChanged: _enabled
+                                            ? (v) =>
+                                                setState(() => _trims[ch] = v)
+                                            : null,
+                                        onChangeEnd: _enabled
+                                            ? (_) => unawaited(
+                                                _persistAndPushChannel(ch))
+                                            : null,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              Semantics(
-                                label: '${_labels[ch]} delay in milliseconds',
-                                child: Slider(
-                                  min: ChannelManagerSheet.minDelayMs,
-                                  max: ChannelManagerSheet.maxDelayMs,
-                                  value: _delays[ch],
-                                  onChanged: _enabled
-                                      ? (v) => setState(() => _delays[ch] = v)
-                                      : null,
-                                  onChangeEnd: _enabled
-                                      ? (_) =>
-                                          unawaited(_persistAndPushChannel(ch))
-                                      : null,
-                                ),
+                              Row(
+                                children: [
+                                  SizedBox(
+                                    width: 44,
+                                    child: Text(
+                                      'Delay',
+                                      style: TextStyle(
+                                        color: p.textSecondary,
+                                        fontSize: AppFontSize.caption,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Semantics(
+                                      label:
+                                          '${_labels[ch]} delay in milliseconds',
+                                      child: Slider(
+                                        min: ChannelManagerSheet.minDelayMs,
+                                        max: ChannelManagerSheet.maxDelayMs,
+                                        value: _delays[ch],
+                                        onChanged: _enabled
+                                            ? (v) =>
+                                                setState(() => _delays[ch] = v)
+                                            : null,
+                                        onChangeEnd: _enabled
+                                            ? (_) => unawaited(
+                                                _persistAndPushChannel(ch))
+                                            : null,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),

@@ -69,13 +69,15 @@ class PlayerGestureScope extends StatelessWidget {
                   final velocity = details.primaryVelocity;
                   if (velocity == null) return;
 
+                  final isRtl =
+                      Directionality.of(context) == TextDirection.rtl;
                   final cubit = context.read<PlayerCubit>();
                   if (velocity < -200) {
                     PulsrHaptics.lightImpact();
-                    cubit.next();
+                    isRtl ? cubit.previous() : cubit.next();
                   } else if (velocity > 200) {
                     PulsrHaptics.lightImpact();
-                    cubit.previous();
+                    isRtl ? cubit.next() : cubit.previous();
                   }
                 },
       child: child,

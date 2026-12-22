@@ -126,7 +126,10 @@ extension _YtmWebLoginShell on _YtmWebLoginSheetState {
             },
             onLoadStart: (controller, url) async {
               if (mounted) {
-                _setStateSafe(() => _isLoading = true);
+                _setStateSafe(() {
+                  _isLoading = true;
+                  _loadErrorMessage = null;
+                });
               }
               final urlStr = url?.toString() ?? '';
               final urlLower = urlStr.toLowerCase();
@@ -232,7 +235,15 @@ extension _YtmWebLoginShell on _YtmWebLoginSheetState {
               debugPrint(
                   '[YtmWebLogin] Web resource error: ${error.type} - ${error.description}');
               if (mounted) {
-                _setStateSafe(() => _isLoading = false);
+                final isMainFrame = request.isForMainFrame ?? true;
+                _setStateSafe(() {
+                  _isLoading = false;
+                  if (isMainFrame) {
+                    final desc = error.description.trim();
+                    _loadErrorMessage =
+                        desc.isNotEmpty ? desc : 'Failed to load page';
+                  }
+                });
               }
             },
             onUpdateVisitedHistory: (controller, url, isReload) async {

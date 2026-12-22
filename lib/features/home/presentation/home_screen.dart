@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show PlatformDispatcher;
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -210,6 +211,12 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
   bool _notificationBannerDismissed = false;
   bool _openedAppSettingsForNotification = false;
 
+  static String _defaultLoggedOutCategory() {
+    final countryCode =
+        PlatformDispatcher.instance.locale.countryCode?.toUpperCase();
+    return countryCode == 'EG' ? 'Trending Egypt' : 'Global Top Hits';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -217,7 +224,7 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
     _homeCubit = context.read<HomeCubit>();
     final isLoggedIn = _ytmAccountService.isLoggedIn;
     _selectedOnlineCategory =
-        isLoggedIn ? 'Recommended For You' : 'Trending Egypt';
+        isLoggedIn ? 'Recommended For You' : _defaultLoggedOutCategory();
     _preloadScope();
     _checkNotificationDenied();
     final libraryCubit = context.read<LibraryCubit?>();
@@ -360,6 +367,13 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
         (widget.enableOnlineOverride ?? AppConfig.ytmEnabled) && !offlineOnly;
 
     // Reset to local tab if offline only is enabled
+    if (offlineOnly && _scope != SourceScope.local) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scope != SourceScope.local) {
+          setState(() => _scope = SourceScope.local);
+        }
+      });
+    }
     final currentTab = showOnlineTab ? _selectedTab : 0;
     final safePadding = MediaQuery.paddingOf(context);
     final basePad = Adaptive.pagePadding(context);
@@ -386,9 +400,11 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
         if (homeState.isLoggedIn) {
           setState(() => _selectedOnlineCategory = 'Recommended For You');
         } else if (!_onlineCategories.contains(_selectedOnlineCategory)) {
+          final fallback = _defaultLoggedOutCategory();
           setState(() {
-            _selectedOnlineCategory =
-                _onlineCategories.firstOrNull ?? 'Trending Egypt';
+            _selectedOnlineCategory = _onlineCategories.contains(fallback)
+                ? fallback
+                : (_onlineCategories.firstOrNull ?? fallback);
           });
         }
         if (showOnlineTab && _scope == SourceScope.online) {
@@ -690,7 +706,17 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
                                 child: KeyedSubtree(
                                   key: ValueKey('home_tab_$currentTab'),
                                   child: (showOnlineTab && !_scopeLoaded)
-                                      ? const SizedBox.shrink()
+                                      ? SizedBox(
+                                          key: const ValueKey(
+                                              'home_scope_loading'),
+                                          height: 220,
+                                          child: Center(
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: p.accent,
+                                            ),
+                                          ),
+                                        )
                                       : currentTab == 0
                                           ? _buildLocalView(
                                               context,

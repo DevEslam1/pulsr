@@ -76,6 +76,12 @@ class PlaybackInterruptionManager {
       {required bool shouldPauseInstead, required bool resumeAllowed}) {
     if (shouldPauseInstead) {
       final wasPlaying = _stateMachine.end(InterruptionKind.duck);
+      if (_duckDepth > 0) {
+        _duckDepth--;
+        if (!wasPlaying && _duckDepth == 0) {
+          return InterruptionDecision.unduck;
+        }
+      }
       if (wasPlaying && resumeAllowed) {
         return InterruptionDecision.resume;
       }

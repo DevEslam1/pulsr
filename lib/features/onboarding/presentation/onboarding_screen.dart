@@ -48,13 +48,15 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends State<OnboardingScreen>
+    with WidgetsBindingObserver {
   final PageController _pageController = PageController();
   StreamSubscription<ScanProgressUpdate>? _progressSub;
   int _currentPage = 0;
   bool _isLoading = false;
   bool _hasScanned = false;
   bool _notificationsGranted = false;
+  bool _awaitingSettingsReturn = false;
   int _scannedTrackCount = 0;
   double? _scanProgress;
 
@@ -68,7 +70,37 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _bindProgressStream();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _awaitingSettingsReturn) {
+      _awaitingSettingsReturn = false;
+      unawaited(_recheckStoragePermissionAfterSettings());
+    }
+  }
+
+  Future<void> _recheckStoragePermissionAfterSettings() async {
+    try {
+      final granted = await widget.scannerService.checkPermission();
+      if (granted && mounted && !_hasScanned && !_isLoading) {
+        setState(() => _isLoading = true);
+        try {
+          await _scanLibrary();
+        } finally {
+          if (mounted) setState(() => _isLoading = false);
+        }
+      }
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to re-check storage permission after returning from settings',
+        error: e,
+        stackTrace: st,
+        category: 'Onboarding',
+      );
+    }
   }
 
   void _bindProgressStream() {
@@ -88,6 +120,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _progressSub?.cancel();
     _pageController.dispose();
     super.dispose();
@@ -327,6 +360,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _nextPage();
       }
     } else if (action == 'settings') {
+      _awaitingSettingsReturn = true;
       await openAppSettings();
     }
   }
@@ -552,9 +586,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                             ),
                                           ),
                                           const SizedBox(width: AppSpacing.xxs),
-                                          const Icon(
-                                            Icons
-                                                .keyboard_double_arrow_right_rounded,
+                                          Icon(
+                                            Directionality.of(context) ==
+                                                    TextDirection.rtl
+                                                ? Icons
+                                                    .keyboard_double_arrow_left_rounded
+                                                : Icons
+                                                    .keyboard_double_arrow_right_rounded,
                                             size: 16,
                                           ),
                                         ],

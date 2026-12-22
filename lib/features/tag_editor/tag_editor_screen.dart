@@ -292,6 +292,14 @@ class _TagEditorViewState extends State<_TagEditorView> {
                   content:
                       Text(state.errorMessage ?? context.l10n.tagsSaveError),
                   backgroundColor: p.error,
+                  action: SnackBarAction(
+                    label: context.l10n.retry,
+                    textColor: Colors.white,
+                    onPressed: () {
+                      if (!mounted) return;
+                      context.read<TagEditorCubit>().saveTags();
+                    },
+                  ),
                 ),
               );
             return;
@@ -404,6 +412,11 @@ class _TagEditorAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final unsupportedReason = state.isBatchMode
+        ? null
+        : TagEditorCubit.unsupportedTrackReason(state.song);
+    final isReadOnly = unsupportedReason != null;
+    final saveDisabled = isSaving || isAutoFetching || isReadOnly;
     return AppBar(
       backgroundColor: p.bg,
       elevation: 0,
@@ -441,13 +454,13 @@ class _TagEditorAppBar extends StatelessWidget implements PreferredSizeWidget {
                   minHeight: AppSpacing.minTouchTarget),
               tooltip: context.l10n.undo,
               icon: const Icon(Icons.undo_rounded),
-              onPressed: canUndo && !isSaving ? () => cubit.undo() : null,
+              onPressed:
+                  canUndo && !isSaving && !isReadOnly ? () => cubit.undo() : null,
             );
           },
         ),
         TextButton(
-          onPressed:
-              (isSaving || isAutoFetching) ? null : () => cubit.saveTags(),
+          onPressed: saveDisabled ? null : () => cubit.saveTags(),
           child: isSaving
               ? SizedBox(
                   width: AppSpacing.s18,
@@ -458,7 +471,7 @@ class _TagEditorAppBar extends StatelessWidget implements PreferredSizeWidget {
               : Text(
                   context.l10n.save,
                   style: TextStyle(
-                    color: p.accent,
+                    color: saveDisabled ? p.textTertiary : p.accent,
                     fontWeight: FontWeight.w700,
                     fontSize: AppFontSize.bodyLarge,
                   ),
@@ -485,6 +498,12 @@ class _TagEditorBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final unsupportedReason = state.isBatchMode
+        ? null
+        : TagEditorCubit.unsupportedTrackReason(state.song);
+    final isReadOnly = unsupportedReason != null;
+    final p = context.palette;
+
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
@@ -498,27 +517,72 @@ class _TagEditorBody extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (isReadOnly)
+                      Container(
+                        key: const ValueKey('tag_editor_readonly_banner'),
+                        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                        padding: const EdgeInsets.all(AppSpacing.sm),
+                        decoration: BoxDecoration(
+                          color: p.error.withValues(alpha: 0.1),
+                          borderRadius: AppRadii.r12All,
+                          border: Border.all(
+                            color: p.error.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.lock_outline_rounded,
+                                color: p.error, size: 20),
+                            const SizedBox(width: AppSpacing.s10),
+                            Expanded(
+                              child: Text(
+                                unsupportedReason,
+                                style: TextStyle(
+                                  fontSize: AppFontSize.label,
+                                  color: p.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     if (state.isBatchMode)
                       _BatchEditBanner(count: state.batchSongs.length),
-                    ArtworkPicker(
-                      songId: state.song.id,
-                      newArtworkPath: state.newArtworkPath,
-                      artworkBytes: state.artworkBytes,
-                      removeArtwork: state.removeArtwork,
-                      onPick: () => cubit.pickArtwork(),
-                      onRemove: () => cubit.removeArtworkImage(),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Center(
-                      child: _AutoFetchButton(
-                        state: state,
-                        cubit: cubit,
-                        isSaving: isSaving,
-                        isAutoFetching: isAutoFetching,
+                    IgnorePointer(
+                      ignoring: isReadOnly,
+                      child: ExcludeFocus(
+                        excluding: isReadOnly,
+                        child: Opacity(
+                          opacity: isReadOnly ? 0.55 : 1.0,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ArtworkPicker(
+                                songId: state.song.id,
+                                newArtworkPath: state.newArtworkPath,
+                                artworkBytes: state.artworkBytes,
+                                removeArtwork: state.removeArtwork,
+                                onPick: () => cubit.pickArtwork(),
+                                onRemove: () => cubit.removeArtworkImage(),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              Center(
+                                child: _AutoFetchButton(
+                                  state: state,
+                                  cubit: cubit,
+                                  isSaving: isSaving,
+                                  isAutoFetching: isAutoFetching,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.s20),
+                              _TagFields(state: state, cubit: cubit),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.s20),
-                    _TagFields(state: state, cubit: cubit),
                     const SizedBox(height: AppSpacing.xl),
                   ],
                 ),

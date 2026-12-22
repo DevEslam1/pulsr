@@ -63,6 +63,83 @@ mixin SettingsSearchResults
     }
 
     if (results.isEmpty) {
+      final proMatches = !state.isProfessional
+          ? allEntries.where((e) {
+              if (!e.pro) return false;
+              return e.title.toLowerCase().contains(query) ||
+                  e.subtitle.toLowerCase().contains(query) ||
+                  e.category.toLowerCase().contains(query) ||
+                  e.keywords.any((k) => k.toLowerCase().contains(query));
+            }).toList()
+          : const <_SearchItem>[];
+
+      if (proMatches.isNotEmpty) {
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xl, vertical: AppSpacing.lg),
+            child: Container(
+              width: double.infinity,
+              constraints: const BoxConstraints(maxWidth: 420),
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                color: p.surfaceContainer,
+                borderRadius: AppRadii.r16All,
+                border: Border.all(color: p.accent.withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: p.accent.withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.lock_outline_rounded,
+                      color: p.accent,
+                      size: 26,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    'Available in Professional mode',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: p.textPrimary,
+                      fontSize: AppFontSize.bodyLarge,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.s6),
+                  Text(
+                    '${proMatches.length} setting${proMatches.length == 1 ? '' : 's'} matching "${_searchQuery.trim()}" '
+                    '(${proMatches.take(3).map((e) => e.title).join(', ')}) '
+                    'require Professional mode.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: p.textSecondary,
+                      fontSize: AppFontSize.label,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  FilledButton.icon(
+                    onPressed: () {
+                      cubit.setExperienceMode(ExperienceMode.professional);
+                    },
+                    icon: const Icon(Icons.tune_rounded, size: 18),
+                    label: const Text('Enable Professional mode'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+
       final suggestions = [
         'Equalizer',
         'Theme',

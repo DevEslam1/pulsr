@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -85,6 +86,9 @@ class DiscordRpcService {
   int _heartbeatInterval = 41250;
   int get heartbeatInterval => _heartbeatInterval;
   bool _disposed = false;
+
+  /// Human-readable gateway connection status for UI display.
+  final ValueNotifier<String?> statusMessage = ValueNotifier<String?>(null);
 
   bool get _isNetworkBlocked =>
       !AppConfig.isCloudSyncAllowed ||
@@ -396,6 +400,9 @@ class DiscordRpcService {
     if (isFatalCloseCode(closeCode)) {
       debugPrint(
           '[DiscordRPC] Fatal close code $closeCode; halting auto-reconnect.');
+      statusMessage.value = closeCode == 4004
+          ? 'Disconnected: Invalid token (code 4004)'
+          : 'Disconnected: Fatal error (code $closeCode)';
       return;
     }
 
@@ -404,11 +411,15 @@ class DiscordRpcService {
       if (_reconnectAttempts > maxReconnectAttempts) {
         debugPrint(
             '[DiscordRPC] Max reconnect attempts ($maxReconnectAttempts) reached.');
+        statusMessage.value =
+            'Disconnected: Max reconnect attempts ($maxReconnectAttempts) reached';
         return;
       }
       _reconnectTimer?.cancel();
       final delaySeconds =
           DiscordRpcProtocol.computeBackoffSeconds(_reconnectAttempts);
+      statusMessage.value =
+          'Reconnecting (attempt $_reconnectAttempts/$maxReconnectAttempts)...';
       _reconnectTimer = Timer(Duration(seconds: delaySeconds), () {
         if (_enabled && !_disposed && !_isNetworkBlocked && !_isConnected) {
           connect();
@@ -435,6 +446,7 @@ class DiscordRpcService {
     _heartbeatTimer = null;
     _isConnected = false;
     _sessionReady = false;
+    statusMessage.value = null;
     _closeSocketSafely('DiscordRpcService.disconnect.closeSocket');
   }
 
@@ -465,7 +477,8 @@ class DiscordRpcService {
           _sessionId = null;
           _resumeGatewayUrl = null;
           final gen = _connectGeneration;
-          Future.delayed(const Duration(milliseconds: 150), () {
+          final delayMs = 1000 + Random().nextInt(4000);
+          Future.delayed(Duration(milliseconds: delayMs), () {
             if (!_disposed &&
                 _isConnected &&
                 gen == _connectGeneration &&
@@ -487,10 +500,12 @@ class DiscordRpcService {
             }
             _reconnectAttempts = 0;
             _sessionReady = true;
+            statusMessage.value = 'Connected';
             _replayLastPresence();
           } else if (frame.eventName == 'RESUMED') {
             _reconnectAttempts = 0;
             _sessionReady = true;
+            statusMessage.value = 'Connected';
             _replayLastPresence();
           }
           break;
@@ -754,6 +769,9 @@ class DiscordRpcService {
     _playerSub?.cancel();
     _playerSub = null;
     disconnect();
+    if (!identical(this, instance)) {
+      statusMessage.dispose();
+    }
     if (_ownsClient && !identical(this, instance)) {
       _httpClient.close();
     }

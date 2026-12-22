@@ -18,6 +18,7 @@ import '../../../../domain/models/download_task.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../player/cubit/player_cubit.dart';
+import '../../settings/cubit/settings_cubit.dart';
 import '../../sheets/add_to_playlist_sheet.dart';
 import '../cubit/downloads_cubit.dart';
 import '../cubit/downloads_state.dart';
@@ -1040,6 +1041,16 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   /// Re-queues every failed task with the cubit's pacing and reports the count.
   Future<void> _retryAllFailed() async {
     if (_retryingBatch) return;
+    final offlineOnly =
+        context.read<SettingsCubit?>()?.state.offlineOnlyMode ?? false;
+    if (offlineOnly) {
+      PulsrToast.show(
+        context,
+        message: context.l10n.offlineOnlyMode,
+        icon: Icons.wifi_off_rounded,
+      );
+      return;
+    }
     final cubit = context.read<DownloadsCubit>();
     setState(() => _retryingBatch = true);
     var queued = 0;

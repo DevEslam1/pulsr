@@ -55,6 +55,10 @@ class StartPlan {
 class PartySyncController {
   /// Errors inside this band are inaudible on headphones; acting on them would
   /// cause more seeks than drift.
+  ///
+  /// Kept at 15 ms as the default (asserted by unit tests for compensated
+  /// playback). Pass a custom `deadbandMs` to [PartySyncController] when tuning
+  /// for higher-jitter links.
   static const int audibleDeadbandMs = 15;
 
   /// Beyond this the error is obvious enough to jump for immediately.
@@ -75,6 +79,11 @@ class PartySyncController {
   /// Anchors closer than this are not worth arming a timer for; the timer
   /// resolution would be the larger error.
   static const int minScheduledStartWaitMs = 12;
+
+  /// Per-instance audible deadband in ms. Defaults to [audibleDeadbandMs].
+  final int deadbandMs;
+
+  PartySyncController({this.deadbandMs = audibleDeadbandMs});
 
   int _strikes = 0;
 
@@ -125,7 +134,7 @@ class PartySyncController {
     );
     final magnitude = error.abs();
 
-    if (magnitude <= audibleDeadbandMs) {
+    if (magnitude <= deadbandMs) {
       _strikes = 0;
       return SyncDecision(errorMs: error, action: SyncAction.none);
     }

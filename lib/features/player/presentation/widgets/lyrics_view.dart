@@ -306,8 +306,14 @@ class _LyricsViewState extends State<LyricsView> {
     }
   }
 
-  Future<void> _adjustManualOffset(int deltaMs) =>
-      _applyManualOffsetWithUndo(_manualOffsetMs + deltaMs);
+  Future<void> _adjustManualOffset(
+    int deltaMs, {
+    bool showUndoSnack = true,
+  }) =>
+      _applyManualOffsetWithUndo(
+        _manualOffsetMs + deltaMs,
+        showUndoSnack: showUndoSnack,
+      );
 
   Future<void> _resetManualOffset() => _applyManualOffsetWithUndo(0);
 
@@ -354,7 +360,8 @@ class _LyricsViewState extends State<LyricsView> {
                   children: [
                     OutlinedButton(
                       onPressed: () async {
-                        final save = _adjustManualOffset(-50);
+                        final save =
+                            _adjustManualOffset(-50, showUndoSnack: false);
                         setSheet(() {});
                         await save;
                       },
@@ -363,7 +370,8 @@ class _LyricsViewState extends State<LyricsView> {
                     const SizedBox(width: AppSpacing.md),
                     OutlinedButton(
                       onPressed: () async {
-                        final save = _adjustManualOffset(50);
+                        final save =
+                            _adjustManualOffset(50, showUndoSnack: false);
                         setSheet(() {});
                         await save;
                       },
@@ -596,8 +604,21 @@ class _LyricsViewState extends State<LyricsView> {
             _isTranslating = false;
           });
         }
-      } catch (e) {
-        if (mounted) setState(() => _isTranslating = false);
+      } catch (e, st) {
+        ErrorLogger.log('Lyrics romanization failed',
+            error: e, stackTrace: st, category: 'Lyrics');
+        if (!mounted) return;
+        setState(() {
+          _translationMode = 0;
+          _translatedLyrics = null;
+          _isTranslating = false;
+        });
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(context.l10n.lyricsTranslationUnavailable),
+          ),
+        );
       }
     } else {
       // Romanized -> Off

@@ -118,7 +118,10 @@ mixin PulsrAudioTransport on BaseAudioHandler {
     if (stillLoading) {
       _playGeneration++;
       cancelPrefetches();
-      _pendingLazyPosition = _activePlayer.position;
+      final pos = _activePlayer.position;
+      if (pos > Duration.zero || _pendingLazyPosition == null) {
+        _pendingLazyPosition = pos;
+      }
     }
     await _activePlayer.pause();
   }
@@ -222,7 +225,7 @@ mixin PulsrAudioTransport on BaseAudioHandler {
       // Unconditional: cancel() is a cheap no-op when idle, and it also stops
       // a plain fadeVolume() (e.g. a pause fade) that isCrossfading misses.
       await _crossfadeManager.cancel(_inactivePlayer, _activePlayer,
-          restoreVolume: _volume);
+          restoreVolume: _preCrossfadeVolume ?? _volume);
       if (_gaplessMode && _gaplessLoaded) {
         // Native advance: invalidate any in-flight manual playSongAt resolve so
         // a slow YouTube URL fetch cannot clobber the new current item.
@@ -255,20 +258,21 @@ mixin PulsrAudioTransport on BaseAudioHandler {
                   initialPosition: Duration.zero);
             }
           } else {
-            // True end-of-queue: Reset to track 0 instead of staying on the last track
+            // True end-of-queue with repeat off: stay on the final track and
+            // pause, matching crossfade mode. Repeat-all still wraps to track 0.
             if (_songs.isNotEmpty) {
-              await _activePlayer.seek(Duration.zero, index: 0);
-              _lastGaplessIndex = 0;
-              _currentIndex = 0;
-              _savedQueueIndex = 0;
-              final song = _songs[0];
-              final fastArtUri = song.artworkUri != null
-                  ? Uri.tryParse(song.artworkUri!)
-                  : null;
-              mediaItem
-                  .add(PulsrAudioHandler._songToMediaItem(song, fastArtUri));
-              _notifyTrackChanged(song);
               if (wasPlaying && _activePlayer.loopMode != LoopMode.off) {
+                await _activePlayer.seek(Duration.zero, index: 0);
+                _lastGaplessIndex = 0;
+                _currentIndex = 0;
+                _savedQueueIndex = 0;
+                final song = _songs[0];
+                final fastArtUri = song.artworkUri != null
+                    ? Uri.tryParse(song.artworkUri!)
+                    : null;
+                mediaItem
+                    .add(PulsrAudioHandler._songToMediaItem(song, fastArtUri));
+                _notifyTrackChanged(song);
                 unawaited(_activePlayer.play());
               } else {
                 await _activePlayer.pause();
@@ -363,7 +367,7 @@ mixin PulsrAudioTransport on BaseAudioHandler {
         _activePlayer.processingState == ProcessingState.completed;
 
     await _crossfadeManager.cancel(_inactivePlayer, _activePlayer,
-        restoreVolume: _volume);
+        restoreVolume: _preCrossfadeVolume ?? _volume);
     if (_gaplessMode && _gaplessLoaded) {
       _playGeneration++;
       if (!isDoubleTap && _activePlayer.position > const Duration(seconds: 3)) {

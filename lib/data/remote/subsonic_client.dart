@@ -594,13 +594,23 @@ final class SubsonicClient {
     Map<String, String> params = const {},
   ]) async {
     final signed = _sign(method, params);
+    final effectiveTimeout =
+        method == 'ping' && _timeout > const Duration(seconds: 12)
+            ? const Duration(seconds: 12)
+            : _timeout;
+    final deadline = Stopwatch()..start();
+    Duration remaining() {
+      final left = effectiveTimeout - deadline.elapsed;
+      return left.isNegative ? Duration.zero : left;
+    }
+
     final http.Response response;
     try {
       final request = http.Request('GET', signed.uri)
         ..headers['Accept'] = 'application/json'
         ..followRedirects = false;
-      final streamed = await _client.send(request).timeout(_timeout);
-      response = await http.Response.fromStream(streamed).timeout(_timeout);
+      final streamed = await _client.send(request).timeout(remaining());
+      response = await http.Response.fromStream(streamed).timeout(remaining());
     } on TimeoutException catch (error, stackTrace) {
       throw SubsonicError(
         code: 'SUBSONIC_TIMEOUT',

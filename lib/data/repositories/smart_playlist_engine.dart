@@ -369,14 +369,26 @@ class SmartPlaylistEngine implements ISmartPlaylistEngine {
                   'WAV',
                   'AIFF',
                   'PCM',
+                  'APE',
+                  'WV',
+                  'TTA',
+                  'TAK',
+                  'MLP',
+                  'DSD',
                   'DSF',
-                  'DFF'
+                  'DFF',
                 ])) |
             (t.bitDepth.isNotNull() & t.bitDepth.isBiggerOrEqualValue(24)) |
             t.path.lower().like('%.flac') |
             t.path.lower().like('%.wav') |
             t.path.lower().like('%.alac') |
             t.path.lower().like('%.aiff') |
+            t.path.lower().like('%.ape') |
+            t.path.lower().like('%.wv') |
+            t.path.lower().like('%.tta') |
+            t.path.lower().like('%.tak') |
+            t.path.lower().like('%.mlp') |
+            t.path.lower().like('%.dsd') |
             t.path.lower().like('%.dsf') |
             t.path.lower().like('%.dff');
         final wantLossless = valStr.toLowerCase() != 'false' &&

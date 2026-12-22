@@ -331,7 +331,16 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
       result.path,
       allowedExtensions: ['m3u', 'm3u8', 'pls', 'wpl'],
     );
-    if (file == null) return;
+    if (file == null) {
+      if (context.mounted) {
+        PulsrToast.show(
+          context,
+          message: context.l10n.importPlaylistFailed('Invalid or inaccessible file path'),
+          isError: true,
+        );
+      }
+      return;
+    }
 
     final filePath = file.path;
     final playlistName = result.name.replaceAll(
@@ -396,14 +405,27 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
       confirmLabel: context.l10n.confirm,
       cancelLabel: context.l10n.cancel,
     );
-    if (url != null && url.isNotEmpty && context.mounted) {
-      cubit.fetchOnlinePlaylistByUrl(url);
-      final args = OnlinePlaylistDetailArgs(playlistId: url);
+    if (url != null && url.trim().isNotEmpty && context.mounted) {
+      final trimmed = url.trim();
+      final uri = Uri.tryParse(trimmed);
+      final isValidUrl = uri != null &&
+          (uri.scheme == 'http' || uri.scheme == 'https') &&
+          uri.host.isNotEmpty;
+      if (!isValidUrl) {
+        PulsrToast.show(
+          context,
+          message: context.l10n.radioErrorInvalidUrl,
+          isError: true,
+        );
+        return;
+      }
+      cubit.fetchOnlinePlaylistByUrl(trimmed);
+      final args = OnlinePlaylistDetailArgs(playlistId: trimmed);
       if (context.isTwoPanePlaylist && _scope == SourceScope.online) {
         setState(() => _selectedOnlineArgs = args);
       } else {
         context.push(
-          '/online-playlist?id=${Uri.encodeComponent(url)}',
+          '/online-playlist?id=${Uri.encodeComponent(trimmed)}',
           extra: args,
         );
       }

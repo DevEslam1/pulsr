@@ -301,12 +301,23 @@ class _ViperDdcSheetState extends State<ViperDdcSheet> {
           _stopTone();
         }
       });
-    } catch (_) {
+    } catch (e, st) {
+      ErrorLogger.log('Failed to play ViPER DDC test tone',
+          error: e, stackTrace: st, category: 'Audio');
       if (_pausedMainPlaybackForSweep) {
         _pausedMainPlaybackForSweep = false;
         unawaited(_playerCubit?.play());
       }
-      if (mounted) setState(() => _isPlayingTone = false);
+      if (mounted) {
+        setState(() => _isPlayingTone = false);
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text('Test tone playback failed: $e'),
+            backgroundColor: context.palette.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 
@@ -537,6 +548,15 @@ class _ViperDdcSheetState extends State<ViperDdcSheet> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
+                              if (_builtInProfiles
+                                  .containsKey(state.viperDdcProfileName))
+                                Text(
+                                  'Sample (synthetic demo curve)',
+                                  style: TextStyle(
+                                    color: p.textTertiary,
+                                    fontSize: AppFontSize.caption,
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -826,17 +846,30 @@ class _ViperDdcSheetState extends State<ViperDdcSheet> {
                               ),
                               const SizedBox(width: AppSpacing.sm),
                               Expanded(
-                                child: Text(
-                                  entry.key,
-                                  style: TextStyle(
-                                    color: isSelected
-                                        ? p.textPrimary
-                                        : p.textSecondary,
-                                    fontSize: AppFontSize.bodySmall,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.normal,
-                                  ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      entry.key,
+                                      style: TextStyle(
+                                        color: isSelected
+                                            ? p.textPrimary
+                                            : p.textSecondary,
+                                        fontSize: AppFontSize.bodySmall,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w700
+                                            : FontWeight.normal,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Sample (synthetic demo curve)',
+                                      style: TextStyle(
+                                        color: p.textTertiary,
+                                        fontSize: AppFontSize.caption,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               if (isSelected)

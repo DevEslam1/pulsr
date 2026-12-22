@@ -66,6 +66,7 @@ class DspInspectorSheet extends StatefulWidget {
 class _DspInspectorSheetState extends State<DspInspectorSheet>
     with WidgetsBindingObserver {
   DspDebugReport? _report;
+  String? _loadError;
   bool _isLoading = true;
   bool _isResyncing = false;
   int _pipelineLatencyFrames = 0;
@@ -128,8 +129,12 @@ class _DspInspectorSheetState extends State<DspInspectorSheet>
         setState(() => _isLoading = true);
       }
       final channel = AudioEffectsChannel();
+      String? reportError;
       final results = await Future.wait<Object?>([
-        channel.getDspDebugReport().catchError((_, __) => null),
+        channel.getDspDebugReport().catchError((Object e, StackTrace _) {
+          reportError = e.toString();
+          return null;
+        }),
         channel.getPipelineLatencyFrames().catchError((_, __) => 0),
         channel.getLimiterGrDb().catchError((_, __) => 0.0),
         channel.getDynEqGrDb().catchError((_, __) => 0.0),
@@ -145,7 +150,12 @@ class _DspInspectorSheetState extends State<DspInspectorSheet>
       final latencyFrames = results[1] as int? ?? 0;
       if (mounted) {
         setState(() {
-          if (report != null) _report = report;
+          if (report != null) {
+            _report = report;
+            _loadError = null;
+          } else {
+            _loadError = reportError ?? 'DSP telemetry unavailable';
+          }
           _pipelineLatencyFrames = latencyFrames;
           _limiterGrDb = results[2] as double? ?? 0;
           _dynEqGrDb = results[3] as double? ?? 0;
@@ -154,9 +164,12 @@ class _DspInspectorSheetState extends State<DspInspectorSheet>
           _isLoading = false;
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _loadError = e.toString();
+          _isLoading = false;
+        });
       }
     } finally {
       _refreshInFlight = false;
@@ -411,6 +424,62 @@ class _DspInspectorSheetState extends State<DspInspectorSheet>
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              if (_loadError != null) ...[
+                                Container(
+                                  margin: const EdgeInsets.only(
+                                      bottom: AppSpacing.sm),
+                                  padding:
+                                      const EdgeInsets.all(AppSpacing.s12),
+                                  decoration: BoxDecoration(
+                                    color: p.warning.withValues(alpha: 0.12),
+                                    borderRadius: AppRadii.r12All,
+                                    border: Border.all(
+                                      color: p.warning.withValues(alpha: 0.4),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.error_outline_rounded,
+                                        size: 18,
+                                        color: p.warning,
+                                      ),
+                                      const SizedBox(width: AppSpacing.xs),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              _report == null
+                                                  ? 'Unable to load DSP telemetry'
+                                                  : 'DSP telemetry degraded (showing last snapshot)',
+                                              style: TextStyle(
+                                                fontSize: AppFontSize.label,
+                                                fontWeight: FontWeight.w700,
+                                                color: p.textPrimary,
+                                              ),
+                                            ),
+                                            Text(
+                                              _loadError!,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: AppFontSize.caption,
+                                                color: p.textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: () => _refreshReport(),
+                                        child: const Text('Retry'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                               // Master Engine Banner
                               _buildMasterEngineCard(
                                 p: p,

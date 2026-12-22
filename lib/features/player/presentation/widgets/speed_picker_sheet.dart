@@ -181,7 +181,7 @@ class _SpeedPickerSheetState extends State<SpeedPickerSheet> {
                     physics: const BouncingScrollPhysics(),
                     child: Row(
                       children: options.map((speed) {
-                        final isSelected = (currentSpeed == speed);
+                        final isSelected = (currentSpeed - speed).abs() < 0.01;
                         return Padding(
                           padding: const EdgeInsetsDirectional.only(
                               end: AppSpacing.xs),

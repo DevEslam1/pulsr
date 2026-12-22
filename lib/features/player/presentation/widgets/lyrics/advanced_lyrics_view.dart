@@ -132,11 +132,15 @@ class _AdvancedLyricsViewState extends State<AdvancedLyricsView> {
     return index;
   }
 
-  void _scrollToActiveIndex(int index) {
+  static const Duration _manualScrollLockDuration = Duration(seconds: 10);
+
+  void _scrollToActiveIndex(int index, {bool force = false}) {
     if (index < 0 || !_scrollController.hasClients) return;
     final now = DateTime.now();
-    if (_userIsScrolling && now.difference(_lastUserScrollTime).inSeconds < 3) {
-      return; // Pause auto-scroll briefly when user touched the list
+    if (!force &&
+        _userIsScrolling &&
+        now.difference(_lastUserScrollTime) < _manualScrollLockDuration) {
+      return; // Pause auto-scroll while user is manually browsing lyrics
     }
     _userIsScrolling = false;
 
@@ -180,6 +184,16 @@ class _AdvancedLyricsViewState extends State<AdvancedLyricsView> {
     }
   }
 
+  void _syncToCurrentLine() {
+    PulsrHaptics.selectionClick();
+    final activeIdx = _findActiveIndex(widget.currentPosition);
+    setState(() => _userIsScrolling = false);
+    if (activeIdx >= 0) {
+      _lastActiveIndex = activeIdx;
+      _scrollToActiveIndex(activeIdx, force: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -190,8 +204,10 @@ class _AdvancedLyricsViewState extends State<AdvancedLyricsView> {
 
     final Widget listView = NotificationListener<UserScrollNotification>(
       onNotification: (_) {
-        _userIsScrolling = true;
         _lastUserScrollTime = DateTime.now();
+        if (!_userIsScrolling) {
+          setState(() => _userIsScrolling = true);
+        }
         return false;
       },
       child: ListView.builder(
@@ -237,27 +253,87 @@ class _AdvancedLyricsViewState extends State<AdvancedLyricsView> {
       ),
     );
 
-    if (isInSplit) {
-      return ShaderMask(
-        shaderCallback: (Rect bounds) {
-          return const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppColors.fadeStopTransparent,
-              AppColors.fadeStopOpaque,
-              AppColors.fadeStopOpaque,
-              AppColors.fadeStopTransparent,
-            ],
-            stops: [0.0, 0.08, 0.88, 1.0],
-          ).createShader(bounds);
-        },
-        blendMode: BlendMode.dstIn,
-        child: listView,
-      );
-    }
+    final Widget lyricsContent = isInSplit
+        ? ShaderMask(
+            shaderCallback: (Rect bounds) {
+              return const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  AppColors.fadeStopTransparent,
+                  AppColors.fadeStopOpaque,
+                  AppColors.fadeStopOpaque,
+                  AppColors.fadeStopTransparent,
+                ],
+                stops: [0.0, 0.08, 0.88, 1.0],
+              ).createShader(bounds);
+            },
+            blendMode: BlendMode.dstIn,
+            child: listView,
+          )
+        : listView;
 
-    return listView;
+    return Stack(
+      children: [
+        lyricsContent,
+        if (_userIsScrolling && activeIdx >= 0)
+          PositionedDirectional(
+            bottom: AppSpacing.md,
+            end: isInSplit ? AppSpacing.md : AppSpacing.lg,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const ValueKey('lyrics_sync_pill'),
+                borderRadius: AppRadii.full,
+                onTap: _syncToCurrentLine,
+                child: Container(
+                  constraints: const BoxConstraints(
+                    minHeight: AppSpacing.minTouchTarget,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.surfaceContainerHigh.withValues(alpha: 0.92),
+                    borderRadius: AppRadii.full,
+                    border: Border.all(
+                      color: widget.activeColor.withValues(alpha: 0.45),
+                      width: 1.0,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.24),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.my_location_rounded,
+                        size: 15,
+                        color: widget.activeColor,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        'Sync',
+                        style: TextStyle(
+                          color: p.textPrimary,
+                          fontSize: AppFontSize.label,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }
 

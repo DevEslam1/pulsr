@@ -13,7 +13,9 @@
 
 import 'dart:async';
 
+import '../../core/router/app_router.dart' show rootNavigatorKey;
 import '../../core/utils/error_logger.dart';
+import '../../core/widgets/pulsr_toast.dart';
 import '../../data/services/usb_exclusive_service.dart';
 import 'audio_profile_service.dart';
 
@@ -159,12 +161,38 @@ class AudioProfileBootstrap {
       if (!attached) return;
     }
 
-    await _apply(
+    final report = await _apply(
       startup: false,
       vid: vid,
       pid: pid,
       deviceKey: _deviceKey(status),
     );
+    if (report != null && report.appliedCount > 0) {
+      _notifyProfileApplied(status);
+    }
+  }
+
+  void _notifyProfileApplied(UsbExclusiveStatus status) {
+    try {
+      final ctx = rootNavigatorKey.currentContext;
+      if (ctx == null || !ctx.mounted) return;
+      final deviceLabel = (status.deviceName != null &&
+              status.deviceName!.trim().isNotEmpty)
+          ? status.deviceName!.trim()
+          : 'USB DAC';
+      PulsrToast.show(
+        ctx,
+        message: 'Applied audio profile for $deviceLabel',
+        isSuccess: true,
+      );
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to show audio-profile auto-switch toast',
+        error: e,
+        stackTrace: st,
+        category: 'AudioProfiles',
+      );
+    }
   }
 
   Future<AudioProfileApplyReport?> _apply({

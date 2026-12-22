@@ -19,6 +19,7 @@ import '../../../../core/widgets/pulsr_slider.dart';
 import '../../../settings/cubit/settings_cubit.dart';
 import '../../../settings/cubit/settings_state.dart';
 import '../../cubit/player_cubit.dart';
+import '../../cubit/player_state.dart';
 import 'waveform_seek_bar.dart';
 
 class PlayerSeekBar extends StatefulWidget {
@@ -264,31 +265,39 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
   /// Adds the "Up Next" strip below the seek bar (shared by every theme).
   Widget _withUpNext(Widget seek) {
     if (!widget.showUpNext) return seek;
-    final hasNext = context.select<PlayerCubit, bool>((c) {
+    final nextTrackInfo = context.select<
+        PlayerCubit, ({String title, String? artist, bool isRepeatOne})?>((c) {
       final q = c.state.queue;
       final i = c.state.currentIndex;
-      return i >= 0 && i + 1 < q.length && q[i + 1].title.isNotEmpty;
+      final repeat = c.state.repeatMode;
+      if (repeat == PlayerRepeatMode.one) {
+        final song = (i >= 0 && i < q.length) ? q[i] : c.state.currentSong;
+        if (song == null || song.title.isEmpty) return null;
+        return (title: song.title, artist: song.artist, isRepeatOne: true);
+      }
+      if (i >= 0 && i + 1 < q.length) {
+        final song = q[i + 1];
+        if (song.title.isEmpty) return null;
+        return (title: song.title, artist: song.artist, isRepeatOne: false);
+      }
+      if (repeat == PlayerRepeatMode.all && q.isNotEmpty) {
+        final song = q[0];
+        if (song.title.isEmpty) return null;
+        return (title: song.title, artist: song.artist, isRepeatOne: false);
+      }
+      return null;
     });
-    if (!hasNext) return seek;
+    if (nextTrackInfo == null) return seek;
     return Column(
       mainAxisSize: MainAxisSize.min,
-      children: [seek, _upNextRow(context)],
+      children: [seek, _upNextRow(context, nextTrackInfo)],
     );
   }
 
-  Widget _upNextRow(BuildContext context) {
-    final nextTrackInfo =
-        context.select<PlayerCubit, ({String title, String? artist})?>((c) {
-      final q = c.state.queue;
-      final i = c.state.currentIndex;
-      if (i < 0 || i + 1 >= q.length) return null;
-      final song = q[i + 1];
-      return (title: song.title, artist: song.artist);
-    });
-    if (nextTrackInfo == null || nextTrackInfo.title.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
+  Widget _upNextRow(
+    BuildContext context,
+    ({String title, String? artist, bool isRepeatOne}) nextTrackInfo,
+  ) {
     final p = context.palette;
     final cubit = context.read<PlayerCubit>();
     final displayText = (nextTrackInfo.artist != null &&
@@ -357,13 +366,17 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.skip_next_rounded,
+                      nextTrackInfo.isRepeatOne
+                          ? Icons.repeat_one_rounded
+                          : Icons.skip_next_rounded,
                       size: 13,
                       color: widget.activeColor,
                     ),
                     const SizedBox(width: 3),
                     Text(
-                      context.l10n.upNext,
+                      nextTrackInfo.isRepeatOne
+                          ? context.l10n.repeatOne
+                          : context.l10n.upNext,
                       style: TextStyle(
                         color: widget.activeColor,
                         fontSize: AppFontSize.caption,

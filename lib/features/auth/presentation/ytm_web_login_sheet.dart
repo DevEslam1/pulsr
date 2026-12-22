@@ -45,12 +45,14 @@ class YtmWebLoginSheet extends StatefulWidget {
   final String? initialUrl;
   final String? title;
   final bool isBrowseMode;
+  final bool enableDrag;
 
   const YtmWebLoginSheet({
     super.key,
     this.initialUrl,
     this.title,
     this.isBrowseMode = false,
+    this.enableDrag = false,
   });
 
   static bool _isShowing = false;
@@ -72,6 +74,7 @@ class YtmWebLoginSheet extends StatefulWidget {
           initialUrl: initialUrl,
           title: title,
           isBrowseMode: isBrowseMode,
+          enableDrag: false,
         ),
       );
     } finally {
@@ -182,6 +185,7 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
   InAppWebViewController? _webViewController;
   InAppWebViewSettings? _settings;
   bool _isLoading = true;
+  String? _loadErrorMessage;
 
   /// The UA actually pushed onto the live WebView. On Android it is derived
   /// from the device's real System WebView (see [_resolveUserAgent]) so the UA
@@ -1169,14 +1173,25 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
     }
 
     if (_isLoggedIn && accountService.isLoggedIn) {
-      final valid = await accountService.validateSession();
-      if (valid) {
+      final verdict = await accountService.validateSessionDetailed();
+      if (verdict == SessionValidationResult.valid) {
         if (mounted && Navigator.of(context).canPop()) {
           Navigator.of(context).pop(true);
         } else {
           // Hosted as a page rather than a route: there is nothing to pop, but
           // the sheet must not latch `_finishing` and kill the Done button.
           _finishing = false;
+        }
+        return;
+      }
+      if (verdict == SessionValidationResult.unknown) {
+        _finishing = false;
+        if (mounted) {
+          PulsrToast.show(
+            context,
+            message: 'Could not verify session due to a network error. Please try again.',
+            duration: const Duration(seconds: 3),
+          );
         }
         return;
       }
@@ -1261,17 +1276,19 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
                           AppSpacing.s6),
                       child: Column(
                         children: [
-                          Center(
-                            child: Container(
-                              width: 36,
-                              height: 4,
-                              decoration: BoxDecoration(
-                                color: p.textTertiary.withValues(alpha: 0.3),
-                                borderRadius: AppRadii.r2All,
+                          if (widget.enableDrag) ...[
+                            Center(
+                              child: Container(
+                                width: 36,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: p.textTertiary.withValues(alpha: 0.3),
+                                  borderRadius: AppRadii.r2All,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
+                            const SizedBox(height: AppSpacing.xs),
+                          ],
                           if (isBrowse) ...[
                             // BROWSER TOOLBAR
                             ..._buildBrowseToolbar(p),
@@ -1294,6 +1311,9 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
                     // Geo-block alert banner with one-tap bypass & YouTube fallback
                     if (_isGeoBlocked) _buildGeoBlockBanner(p),
 
+                    // Inline WebView load error banner with Retry button
+                    if (_loadErrorMessage != null) _buildLoadErrorBanner(p),
+
                     if (_isLoading || _progressNotifier.value < 1.0)
                       _buildLoadingBar(p),
                     const Divider(height: 1),
@@ -1308,6 +1328,52 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadErrorBanner(PulsrPalette p) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        margin: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md, vertical: AppSpacing.xxs),
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+        decoration: BoxDecoration(
+          color: p.error.withValues(alpha: 0.12),
+          borderRadius: AppRadii.r8All,
+          border: Border.all(color: p.error.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.error_outline_rounded, size: 18, color: p.error),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: Text(
+                _loadErrorMessage ?? 'Failed to load page',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: AppFontSize.label,
+                  fontWeight: FontWeight.w600,
+                  color: p.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            TextButton(
+              onPressed: () {
+                _setStateSafe(() {
+                  _loadErrorMessage = null;
+                  _isLoading = true;
+                });
+                unawaited(_reloadPage());
+              },
+              child: Text(context.l10n.retry),
+            ),
+          ],
         ),
       ),
     );

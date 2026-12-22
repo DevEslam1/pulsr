@@ -10,6 +10,7 @@ import '../../../../core/constants/app_blur.dart';
 import '../../../../core/constants/app_radii.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/motion/pulsr_motion.dart';
+import '../../../../core/theme/aura_theme.dart';
 import '../../../../core/utils/error_logger.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/widgets/pulsr_toast.dart';
@@ -475,9 +476,14 @@ class CanvasToggleChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final isCanvasEnabled = context.select<SettingsCubit, bool>(
       (c) => c.state.canvasEnabled,
     );
+    final inactiveBg =
+        p.surfaceContainerHigh.withValues(alpha: p.isDark ? 0.50 : 0.72);
+    final inactiveBorder = p.hairline;
+    final inactiveFg = p.textSecondary;
 
     return Material(
       color: Colors.transparent,
@@ -505,12 +511,12 @@ class CanvasToggleChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: isCanvasEnabled
                 ? activeColor.withValues(alpha: 0.18)
-                : Colors.white.withValues(alpha: 0.06),
+                : inactiveBg,
             borderRadius: AppRadii.r20All,
             border: Border.all(
               color: isCanvasEnabled
                   ? activeColor.withValues(alpha: 0.50)
-                  : Colors.white.withValues(alpha: 0.15),
+                  : inactiveBorder,
               width: 1.0,
             ),
             boxShadow: isCanvasEnabled
@@ -531,7 +537,7 @@ class CanvasToggleChip extends StatelessWidget {
                     ? Icons.motion_photos_on_rounded
                     : Icons.motion_photos_off_rounded,
                 size: compact ? 13 : 15,
-                color: isCanvasEnabled ? activeColor : Colors.white60,
+                color: isCanvasEnabled ? activeColor : inactiveFg,
               ),
               const SizedBox(width: 4),
               Text(
@@ -540,7 +546,7 @@ class CanvasToggleChip extends StatelessWidget {
                   fontSize: AppFontSize.caption,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.8,
-                  color: isCanvasEnabled ? activeColor : Colors.white60,
+                  color: isCanvasEnabled ? activeColor : inactiveFg,
                 ),
               ),
             ],

@@ -291,6 +291,9 @@ class LandscapeSidebarState extends State<LandscapeSidebar> {
                                         icon: item.icon,
                                         activeIcon: item.activeIcon,
                                         label: item.label,
+                                        tooltip: item.index == 2
+                                            ? '${item.label} (Long-press for Command Palette)'
+                                            : null,
                                         isSelected:
                                             widget.currentIndex == item.index,
                                         isExtended: isExtended,
@@ -304,6 +307,12 @@ class LandscapeSidebarState extends State<LandscapeSidebar> {
                                               item.index) {
                                             widget.onDestinationSelected(
                                                 item.index);
+                                          } else {
+                                            final nav =
+                                                Navigator.maybeOf(context);
+                                            if (nav != null && nav.canPop()) {
+                                              nav.pop();
+                                            }
                                           }
                                         },
                                         onLongPress: item.index == 2
@@ -332,6 +341,9 @@ class LandscapeSidebarState extends State<LandscapeSidebar> {
                                         icon: item.icon,
                                         activeIcon: item.activeIcon,
                                         label: item.label,
+                                        tooltip: item.index == 2
+                                            ? '${item.label} (Long-press for Command Palette)'
+                                            : null,
                                         isSelected:
                                             widget.currentIndex == item.index,
                                         isExtended: isExtended,
@@ -345,6 +357,12 @@ class LandscapeSidebarState extends State<LandscapeSidebar> {
                                               item.index) {
                                             widget.onDestinationSelected(
                                                 item.index);
+                                          } else {
+                                            final nav =
+                                                Navigator.maybeOf(context);
+                                            if (nav != null && nav.canPop()) {
+                                              nav.pop();
+                                            }
                                           }
                                         },
                                         onLongPress: item.index == 2
@@ -552,6 +570,7 @@ class _SidebarNavItem extends StatelessWidget {
   final IconData icon;
   final IconData activeIcon;
   final String label;
+  final String? tooltip;
   final bool isSelected;
   final bool isExtended;
   final double iconSize;
@@ -566,6 +585,7 @@ class _SidebarNavItem extends StatelessWidget {
     required this.icon,
     required this.activeIcon,
     required this.label,
+    this.tooltip,
     required this.isSelected,
     required this.isExtended,
     required this.iconSize,
@@ -589,7 +609,7 @@ class _SidebarNavItem extends StatelessWidget {
         excludeSemantics: true,
         child: Center(
           child: Tooltip(
-            message: label,
+            message: tooltip ?? label,
             waitDuration: const Duration(milliseconds: 350),
             child: Material(
               color: Colors.transparent,
