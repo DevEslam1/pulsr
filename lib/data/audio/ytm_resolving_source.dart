@@ -14,7 +14,9 @@ import 'package:path/path.dart' as p;
 import '../../core/constants/embedded_browser_ua.dart';
 import '../../core/di/injection.dart';
 import '../../core/errors/ytm_error_classifier.dart';
+import '../../core/network/network_access_guard.dart';
 import '../../core/utils/error_logger.dart';
+import '../../core/utils/ytm_rate_limiter.dart';
 import 'adaptive_buffer_engine.dart';
 import '../../core/services/stream_url_verifier.dart';
 import '../../core/services/ytm_cache_manager.dart';
@@ -109,6 +111,7 @@ class YtmResolvingSource extends StreamAudioSource {
   LockCachingAudioSource? _inner;
   File? _innerCacheFile;
   Future<LockCachingAudioSource>? _pending;
+  bool _pendingForceRefresh = false;
   DateTime? _resolvedExpiresAt;
 
   /// Set when the next creation must bypass every URL cache. Consumed once.
@@ -244,6 +247,14 @@ class YtmResolvingSource extends StreamAudioSource {
         if (_cancelled || byteErr is _YtmSourceCancelledException) {
           throw const _YtmSourceCancelledException();
         }
+        final byteInfo = YtmErrorClassifier.classify(byteErr);
+        if (byteInfo.signal == YtmBlockSignal.rateLimited) {
+          YtmRateLimiter.shared.onRateLimited();
+          debugPrint(
+              '[YtmResolvingSource] HTTP 429 rate-limited for $videoId — keeping cache and backing off');
+          onError?.call(byteErr);
+          rethrow;
+        }
         final burned = isUrlBurned(byteErr);
 
         debugPrint(
@@ -259,7 +270,7 @@ class YtmResolvingSource extends StreamAudioSource {
         _discardInner(invalidateUrl: burned);
         if (burned) {
           try {
-            await _deleteCacheFilesFor(videoId);
+            await _deleteCacheFilesFor(videoId, quality: quality);
           } catch (e, st) {
             ErrorLogger.log('Failed to delete cache files for burned videoId',
                 error: e, stackTrace: st, category: 'YtmResolvingSource');
@@ -384,10 +395,11 @@ class YtmResolvingSource extends StreamAudioSource {
     _inner = null;
     _innerCacheFile = null;
     _pending = null;
+    _pendingForceRefresh = false;
     old?.dispose();
     if (invalidateUrl) {
       _forceNextRefresh = true;
-      _effectiveUrlCache?.invalidate(videoId);
+      _effectiveUrlCache?.invalidate(videoId, quality: quality);
     }
   }
 
@@ -407,7 +419,7 @@ class YtmResolvingSource extends StreamAudioSource {
       if (existing != null && !_isExpiringSoon()) return existing;
     }
     final pending = _pending;
-    if (pending != null) {
+    if (pending != null && (!forceRefresh || _pendingForceRefresh)) {
       try {
         return await pending;
       } catch (e, st) {
@@ -416,16 +428,24 @@ class YtmResolvingSource extends StreamAudioSource {
         ErrorLogger.log('Pending inner creation failed, clearing stale pending',
             error: e, stackTrace: st, category: 'YtmResolvingSource');
         _pending = null;
+        _pendingForceRefresh = false;
       }
     }
     final fut = _createInner(forceRefresh: forceRefresh);
     _pending = fut;
+    _pendingForceRefresh = forceRefresh;
     try {
       final inner = await fut;
-      _pending = null;
+      if (identical(_pending, fut)) {
+        _pending = null;
+        _pendingForceRefresh = false;
+      }
       return inner;
     } catch (e) {
-      _pending = null;
+      if (identical(_pending, fut)) {
+        _pending = null;
+        _pendingForceRefresh = false;
+      }
       rethrow;
     }
   }
@@ -465,7 +485,9 @@ class YtmResolvingSource extends StreamAudioSource {
         // no network at all.
         if (_probingEnabled &&
             !urlCache.isVerified(videoId, quality: quality) &&
-            !await _hasCompleteByteCache()) {
+            !await _hasCompleteByteCache() &&
+            !await NetworkAccessGuard.isBlocked(
+                category: 'YtmResolvingSource')) {
           // Same header set as the playback request, from the same helper: a
           // probe that asks as somebody else answers a question nobody asked.
           final headers = _playbackHeaders(cachedUrl,
@@ -517,6 +539,10 @@ class YtmResolvingSource extends StreamAudioSource {
     }
 
     if (url == null) {
+      if (_probingEnabled &&
+          await NetworkAccessGuard.isBlocked(category: 'YtmResolvingSource')) {
+        throw const YtmException('YTM_OFFLINE', 'Offline mode active');
+      }
       try {
         _latency?.markStage(PlaybackStage.pluginEntered);
       } catch (e, st) {
@@ -808,10 +834,12 @@ class YtmResolvingSource extends StreamAudioSource {
   /// those behind orphaned them for good whenever the container changed: nothing
   /// else knows their names, so they sat in the cache directory counting against
   /// the size limit until a prune happened to reach them.
-  static Future<void> _deleteCacheFilesFor(String videoId) async {
+  static Future<void> _deleteCacheFilesFor(String videoId,
+      {required String quality}) async {
     final dir = await _cacheManager.getCacheDirectory();
     final hash = _cacheManager.getHashForVideoId(videoId);
-    for (final name in YtmCacheManager.allCacheFileNames(hash)) {
+    for (final ext in YtmCacheManager.allCacheExtensions) {
+      final name = YtmCacheManager.cacheFileName(hash, quality, ext);
       for (final suffix in const ['', '.part', '.mime']) {
         final f = File(p.join(dir.path, '$name$suffix'));
         if (await f.exists()) {

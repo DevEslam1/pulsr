@@ -25,6 +25,7 @@ abstract class YtmSearchState with _$YtmSearchState {
     @Default('') String query,
     @Default([]) List<YtmTrack> results,
     @Default(false) bool isLoading,
+    @Default(false) bool isLoadingMore,
     @Default(false) bool hasSearched,
     @Default(false) bool loadMoreFailed,
     AppError? error,

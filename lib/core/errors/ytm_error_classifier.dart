@@ -449,7 +449,7 @@ class YtmErrorClassifier {
   /// only fail again: the signature expired, the IP no longer matches, the
   /// quota is exhausted, or the resource is gone. A 5xx is deliberately absent
   /// — that is YouTube's own hiccup and the same URL usually works next time.
-  static const Set<int> _burnedStatuses = {401, 403, 404, 407, 410, 416, 429};
+  static const Set<int> _burnedStatuses = {401, 403, 404, 407, 410, 416};
 
   /// Whether [error] means "resolve a new URL" rather than "try that one again".
   ///
@@ -478,7 +478,9 @@ class YtmErrorClassifier {
     final status = _httpStatusIn(error.toString());
     if (status != null) return _burnedStatuses.contains(status);
     final signal = classify(error).signal;
-    return signal != null && signal != YtmBlockSignal.networkUnavailable;
+    return signal != null &&
+        signal != YtmBlockSignal.networkUnavailable &&
+        signal != YtmBlockSignal.rateLimited;
   }
 
   /// User-facing text for [error].
@@ -508,6 +510,9 @@ class YtmErrorClassifier {
       final raw = error.message?.trim().toLowerCase() ?? '';
       if (error.code == 0) {
         final status = _httpStatusIn(raw);
+        if (status == 429) {
+          return _mapSignal(YtmBlockSignal.rateLimited, null, traceId);
+        }
         if (status != null && _burnedStatuses.contains(status)) {
           // A googlevideo URL that starts 403ing mid-track is an expired link,
           // not a bot challenge: re-resolve it instead of rotating identity.
@@ -760,7 +765,9 @@ class YtmErrorClassifier {
         combined.contains('unavailable in your')) {
       return _mapSignal(YtmBlockSignal.geoBlocked, details, traceId);
     }
-    if (combined.contains('proxy')) {
+    if (combined.contains('proxy authentication') ||
+        combined.contains('proxy_auth') ||
+        combined.contains('407')) {
       return _mapSignal(YtmBlockSignal.ipBlocked, details, traceId);
     }
     if (_isNetworkText(combined)) {

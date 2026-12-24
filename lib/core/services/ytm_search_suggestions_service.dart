@@ -139,6 +139,7 @@ class YtmSearchSuggestionsService {
 
       final suggestions = _parseSuggestions(decoded);
       if (suggestions.isNotEmpty) {
+        _cache.remove(key);
         if (_cache.length >= _maxCacheEntries) {
           _cache.remove(_cache.keys.first);
         }
@@ -253,6 +254,9 @@ class YtmSearchSuggestionsService {
   }
 
   void clearCache() => _cache.clear();
+
+  @disposeMethod
+  void dispose() => _http.close();
 
   Map<String, String> _headers() => {
         'Content-Type': 'application/json',

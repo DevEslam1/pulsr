@@ -10,6 +10,10 @@ part of 'ytm_service.dart';
 extension YtmServiceDartResolve on YtmService {
   Future<YtmStream?> _resolveStreamDart(String videoId,
       {String quality = 'high', bool preferM4a = false}) async {
+    if (!_debugHttpClientInjected &&
+        await NetworkAccessGuard.isBlocked(category: 'YTM')) {
+      throw const YtmException('YTM_OFFLINE', 'Offline mode active');
+    }
     String apiKey = YtmClientVersionResolver.fallbackApiKey;
     String androidVersion = '19.44.38';
     String androidVrVersion = '1.63.27';
@@ -136,7 +140,9 @@ extension YtmServiceDartResolve on YtmService {
           .timeout(const Duration(seconds: 12));
 
       if (response.statusCode == 429) {
-        YtmRateLimiter.shared.onRateLimited();
+        YtmRateLimiter.shared.onRateLimited(
+          int.tryParse(response.headers['retry-after'] ?? ''),
+        );
       }
       if (response.statusCode != 200) {
         throw YtmException('YTM_HTTP_${response.statusCode}',

@@ -41,7 +41,7 @@ class YtmRateLimiter {
 
   DateTime _backoffUntil = DateTime.fromMillisecondsSinceEpoch(0);
   int _adaptiveMultiplier = 1;
-  DateTime _lastSuccess = clock.now();
+  DateTime _lastRateLimitedAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   final Map<String, Future<dynamic>> _inFlightRequests = {};
 
@@ -85,8 +85,8 @@ class YtmRateLimiter {
       _writeToPrefs();
       return;
     }
-    _persistDebounceTimer?.cancel();
-    _persistDebounceTimer = Timer(const Duration(seconds: 1), () {
+    if (_persistDebounceTimer != null) return;
+    _persistDebounceTimer = Timer(const Duration(seconds: 30), () {
       _persistDebounceTimer = null;
       _writeToPrefs();
     });
@@ -150,6 +150,7 @@ class YtmRateLimiter {
     shared._lastRefill = clock.now();
     shared._backoffUntil = DateTime.fromMillisecondsSinceEpoch(0);
     shared._adaptiveMultiplier = 1;
+    shared._lastRateLimitedAt = DateTime.fromMillisecondsSinceEpoch(0);
 
     shared._inFlightRequests.clear();
   }
@@ -161,6 +162,7 @@ class YtmRateLimiter {
     _lastRefill = clock.now();
     _backoffUntil = DateTime.fromMillisecondsSinceEpoch(0);
     _adaptiveMultiplier = 1;
+    _lastRateLimitedAt = DateTime.fromMillisecondsSinceEpoch(0);
     _inFlightRequests.clear();
     _persist(immediate: true);
   }
@@ -218,6 +220,7 @@ class YtmRateLimiter {
   /// incremented but never read), so repeated blocks cool down longer.
   void onRateLimited([int? retryAfterSeconds]) {
     final now = clock.now();
+    _lastRateLimitedAt = now;
     _adaptiveMultiplier = (_adaptiveMultiplier * 2).clamp(1, 16);
 
     if (retryAfterSeconds != null && retryAfterSeconds > 0) {
@@ -252,13 +255,13 @@ class YtmRateLimiter {
   /// Never clears an active cooling window: one success through an alternate
   /// route must not instantly hammer the blocked route again. The window
   /// expires naturally; success only decays the adaptive multiplier after
-  /// 10 minutes of clean traffic.
+  /// 10 minutes without a 429.
   void onSuccess() {
     final now = clock.now();
-    if (now.difference(_lastSuccess).inMinutes > 10) {
+    if (_adaptiveMultiplier > 1 &&
+        now.difference(_lastRateLimitedAt).inMinutes >= 10) {
       _adaptiveMultiplier = 1;
     }
-    _lastSuccess = now;
     _persist();
   }
 

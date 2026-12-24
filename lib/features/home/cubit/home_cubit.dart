@@ -18,11 +18,26 @@ class HomeCategoryState {
     this.status = HomeCategoryStatus.initial,
     this.tracks = const [],
     this.error,
+    this.isFallback = false,
   });
 
   final HomeCategoryStatus status;
   final List<YtmTrack> tracks;
   final AppError? error;
+  final bool isFallback;
+
+  HomeCategoryState copyWith({
+    HomeCategoryStatus? status,
+    List<YtmTrack>? tracks,
+    AppError? error,
+    bool? isFallback,
+  }) =>
+      HomeCategoryState(
+        status: status ?? this.status,
+        tracks: tracks ?? this.tracks,
+        error: error ?? this.error,
+        isFallback: isFallback ?? this.isFallback,
+      );
 
   @override
   bool operator ==(Object other) =>
@@ -31,10 +46,12 @@ class HomeCategoryState {
           runtimeType == other.runtimeType &&
           status == other.status &&
           listEquals(tracks, other.tracks) &&
-          error == other.error;
+          error == other.error &&
+          isFallback == other.isFallback;
 
   @override
-  int get hashCode => Object.hash(status, Object.hashAll(tracks), error);
+  int get hashCode =>
+      Object.hash(status, Object.hashAll(tracks), error, isFallback);
 }
 
 /// Minimal state: [loginEpoch] bumps whenever the account login state flips so
@@ -234,6 +251,7 @@ class HomeCubit extends PulsrCubit<HomeState> {
           return <YtmTrack>[];
         }
         final List<YtmTrack> result;
+        var isFallback = false;
         if (category == 'Recommended For You') {
           List<YtmTrack>? recsResult;
           if (_account.isLoggedIn) {
@@ -253,6 +271,7 @@ class HomeCubit extends PulsrCubit<HomeState> {
           if (recsResult != null) {
             result = recsResult;
           } else {
+            isFallback = true;
             List<YtmTrack>? trendingResult;
             try {
               final trending = await _ytm.trending(limit: 25);
@@ -300,6 +319,7 @@ class HomeCubit extends PulsrCubit<HomeState> {
                 : HomeCategoryState(
                     status: HomeCategoryStatus.loaded,
                     tracks: List<YtmTrack>.unmodifiable(result),
+                    isFallback: isFallback,
                   ),
           );
         }
@@ -390,19 +410,7 @@ class HomeCubit extends PulsrCubit<HomeState> {
   }
 
   void retryCategory(String category) {
-    _categoryTokens[category] = (_categoryTokens[category] ?? 0) + 1;
-    _inFlightCategories.remove(category);
-    _categoryFutures.remove(category);
-    _categoryFetchTimestamps.remove(category);
-    if (!isClosed) {
-      final next = Map<String, HomeCategoryState>.of(state.categories);
-      next[category] =
-          const HomeCategoryState(status: HomeCategoryStatus.loading);
-      safeEmit(state.copyWith(
-        refreshEpoch: state.refreshEpoch + 1,
-        categories: Map.unmodifiable(next),
-      ));
-    }
+    unawaited(refreshCategory(category));
   }
 
   void clearCache() {

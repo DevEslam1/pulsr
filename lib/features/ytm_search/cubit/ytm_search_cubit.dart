@@ -111,6 +111,14 @@ class YtmSearchCubit extends PulsrCubit<YtmSearchState> {
     }
   }
 
+  Future<void> _historyQueue = Future<void>.value();
+
+  Future<void> _enqueueHistoryWrite(Future<void> Function() op) {
+    final next = _historyQueue.then((_) => op(), onError: (_) => op());
+    _historyQueue = next.catchError((_) {});
+    return next;
+  }
+
   /// Persists [query] (or [state.query]) to search history.
   /// BUG FIX: history used to be written on every debounced keystroke,
   /// polluting recent searches with typing fragments. Now saved explicitly
@@ -121,48 +129,56 @@ class YtmSearchCubit extends PulsrCubit<YtmSearchState> {
     await _saveToHistory(q);
   }
 
-  Future<void> _saveToHistory(String query) async {
+  Future<void> _saveToHistory(String query) {
     final q = query.trim();
-    if (q.isEmpty || q.length < 2) return;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final list = prefs.getStringList(_historyKey) ?? [];
-      list.removeWhere((item) => item.toLowerCase() == q.toLowerCase());
-      list.insert(0, q);
-      if (list.length > _maxHistory) list.removeRange(_maxHistory, list.length);
-      await prefs.setStringList(_historyKey, list);
-      _updateHistoryNotifier(list);
-    } catch (e, st) {
-      // FIX-A05: Log failure to save history
-      ErrorLogger.log('Failed to save query to search history',
-          error: e, stackTrace: st, category: 'YtmSearchCubit');
-    }
+    if (q.isEmpty || q.length < 2) return Future<void>.value();
+    return _enqueueHistoryWrite(() async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final list = prefs.getStringList(_historyKey) ?? [];
+        list.removeWhere((item) => item.toLowerCase() == q.toLowerCase());
+        list.insert(0, q);
+        if (list.length > _maxHistory) {
+          list.removeRange(_maxHistory, list.length);
+        }
+        await prefs.setStringList(_historyKey, list);
+        _updateHistoryNotifier(list);
+      } catch (e, st) {
+        // FIX-A05: Log failure to save history
+        ErrorLogger.log('Failed to save query to search history',
+            error: e, stackTrace: st, category: 'YtmSearchCubit');
+      }
+    });
   }
 
-  Future<void> removeHistoryQuery(String query) async {
+  Future<void> removeHistoryQuery(String query) {
     final q = query.trim().toLowerCase();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final list = prefs.getStringList(_historyKey) ?? [];
-      list.removeWhere((e) => e.toLowerCase() == q);
-      await prefs.setStringList(_historyKey, list);
-      _updateHistoryNotifier(list);
-    } catch (e, st) {
-      ErrorLogger.log('Failed to remove query from search history',
-          error: e, stackTrace: st, category: 'YtmSearchCubit');
-    }
+    return _enqueueHistoryWrite(() async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final list = prefs.getStringList(_historyKey) ?? [];
+        list.removeWhere((e) => e.toLowerCase() == q);
+        await prefs.setStringList(_historyKey, list);
+        _updateHistoryNotifier(list);
+      } catch (e, st) {
+        ErrorLogger.log('Failed to remove query from search history',
+            error: e, stackTrace: st, category: 'YtmSearchCubit');
+      }
+    });
   }
 
-  Future<void> clearHistory() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_historyKey);
-      _updateHistoryNotifier(const []);
-    } catch (e, st) {
-      // FIX-A05: Log failure to clear history
-      ErrorLogger.log('Failed to clear search history',
-          error: e, stackTrace: st, category: 'YtmSearchCubit');
-    }
+  Future<void> clearHistory() {
+    return _enqueueHistoryWrite(() async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_historyKey);
+        _updateHistoryNotifier(const []);
+      } catch (e, st) {
+        // FIX-A05: Log failure to clear history
+        ErrorLogger.log('Failed to clear search history',
+            error: e, stackTrace: st, category: 'YtmSearchCubit');
+      }
+    });
   }
 
   /// Persistent YTM health strip for the search screen: bot cooldown, offline
@@ -223,12 +239,21 @@ class YtmSearchCubit extends PulsrCubit<YtmSearchState> {
     safeEmit(state.copyWith(error: null));
   }
 
-  Future<void> retry() => _executeSearch(state.query);
+  Future<void> retry() {
+    _debounceTimer?.cancel();
+    return _executeSearch(state.query);
+  }
 
   /// Fetches the next page of the current query by raising the search limit,
   /// appending only tracks whose videoId is not already shown.
   Future<void> loadMore() async {
-    if (isClosed || state.isLoading || isDebouncing || !_hasMore) return;
+    if (isClosed ||
+        state.isLoading ||
+        state.isLoadingMore ||
+        isDebouncing ||
+        !_hasMore) {
+      return;
+    }
     final query = state.query;
     if (query.trim().isEmpty ||
         FileIntentHandler.extractYouTubeVideoId(query) != null) {
@@ -240,7 +265,11 @@ class YtmSearchCubit extends PulsrCubit<YtmSearchState> {
       return;
     }
     final gen = _generation;
-    safeEmit(state.copyWith(isLoading: true, loadMoreFailed: false));
+    safeEmit(state.copyWith(
+      isLoading: true,
+      isLoadingMore: true,
+      loadMoreFailed: false,
+    ));
     try {
       final more = await _service.searchWithFallback(query, limit: nextLimit);
       if (gen != _generation || isClosed) return;
@@ -258,12 +287,17 @@ class YtmSearchCubit extends PulsrCubit<YtmSearchState> {
       safeEmit(state.copyWith(
           results: List<YtmTrack>.unmodifiable(appended),
           isLoading: false,
+          isLoadingMore: false,
           error: null));
     } catch (e, st) {
       if (gen != _generation || isClosed) return;
       ErrorLogger.log('Failed to load more YTM search results',
           error: e, stackTrace: st, category: 'YtmSearchCubit');
-      safeEmit(state.copyWith(isLoading: false, loadMoreFailed: true));
+      safeEmit(state.copyWith(
+        isLoading: false,
+        isLoadingMore: false,
+        loadMoreFailed: true,
+      ));
     }
   }
 
@@ -492,7 +526,9 @@ class YtmSearchCubit extends PulsrCubit<YtmSearchState> {
           userMessage: errorInfo.message,
         ),
       ));
-      unawaited(_maybeShowCached(query, effectiveGeneration));
+      if (isOffline) {
+        unawaited(_maybeShowCached(query, effectiveGeneration));
+      }
     }
   }
 

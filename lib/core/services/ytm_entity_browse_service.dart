@@ -1,4 +1,5 @@
 // lib/core/services/ytm_entity_browse_service.dart
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -7,6 +8,8 @@ import 'package:injectable/injectable.dart';
 import '../../domain/models/ytm_track.dart';
 import '../network/network_access_guard.dart';
 import '../utils/error_logger.dart';
+import '../utils/ytm_locale.dart';
+import '../utils/ytm_rate_limiter.dart';
 import 'ytm_browse_service.dart';
 import 'ytm_client_version_resolver.dart';
 
@@ -115,9 +118,18 @@ class YtmEntityBrowseService {
 
   static const String _browseUrl =
       'https://music.youtube.com/youtubei/v1/browse';
+  static const Duration _cacheTtl = Duration(minutes: 15);
+  static const int _maxCacheEntries = 60;
 
   final YtmClientVersionResolver _versionResolver;
   final http.Client _http;
+  final LinkedHashMap<String, ({Map<String, dynamic> data, DateTime at})>
+      _cache = LinkedHashMap();
+
+  void clearCache() => _cache.clear();
+
+  @disposeMethod
+  void dispose() => _http.close();
 
   Future<YtmArtistDetails?> fetchArtist(String channelId) async {
     final cleanId = channelId.trim();
@@ -394,6 +406,16 @@ class YtmEntityBrowseService {
     required String browseId,
     String? params,
   }) async {
+    final cacheKey = params != null && params.isNotEmpty
+        ? '$browseId|$params'
+        : browseId;
+    final cached = _cache[cacheKey];
+    if (cached != null && DateTime.now().difference(cached.at) < _cacheTtl) {
+      _cache.remove(cacheKey);
+      _cache[cacheKey] = cached;
+      return cached.data;
+    }
+
     try {
       final uri = Uri.parse(
         '$_browseUrl?prettyPrint=false&key=${_versionResolver.apiKey}',
@@ -413,8 +435,8 @@ class YtmEntityBrowseService {
                 'client': {
                   'clientName': 'WEB_REMIX',
                   'clientVersion': _versionResolver.clientVersion,
-                  'hl': 'en',
-                  'gl': 'US',
+                  'hl': YtmLocale.hl(),
+                  'gl': YtmLocale.gl(),
                 },
               },
               'browseId': browseId,
@@ -422,9 +444,24 @@ class YtmEntityBrowseService {
             }),
           )
           .timeout(const Duration(seconds: 14));
+      if (res.statusCode == 429) {
+        final retryAfter = int.tryParse(res.headers['retry-after'] ?? '');
+        YtmRateLimiter.shared.onRateLimited(retryAfter);
+        ErrorLogger.log(
+          'YtmEntityBrowseService _postBrowse($browseId) rate-limited (HTTP 429)',
+          category: 'YtmEntityBrowse',
+        );
+        return null;
+      }
       if (res.statusCode != 200) return null;
       final decoded = jsonDecode(res.body);
-      return decoded is Map<String, dynamic> ? decoded : null;
+      if (decoded is! Map<String, dynamic>) return null;
+      _cache.remove(cacheKey);
+      if (_cache.length >= _maxCacheEntries) {
+        _cache.remove(_cache.keys.first);
+      }
+      _cache[cacheKey] = (data: decoded, at: DateTime.now());
+      return decoded;
     } catch (e, st) {
       ErrorLogger.log(
         'YtmEntityBrowseService _postBrowse($browseId) failed',

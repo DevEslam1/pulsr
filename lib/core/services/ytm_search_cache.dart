@@ -21,22 +21,69 @@ class YtmSearchCache {
   static const Duration ttl = Duration(days: 14);
 
   final AsyncMutex _mutex = AsyncMutex();
+  Map<String, _CacheEntry>? _lru;
 
   static String normalize(String query) => query.trim().toLowerCase();
+
+  Future<Map<String, _CacheEntry>> _ensureLoaded() async {
+    final existing = _lru;
+    if (existing != null) return existing;
+    final map = <String, _CacheEntry>{};
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final entries = _decode(prefs.getString(prefsKey));
+      // Stored newest-first on disk; insert oldest-first so the last key is MRU.
+      for (final entry in entries.reversed) {
+        map[entry.query] = entry;
+      }
+    } catch (e, st) {
+      ErrorLogger.log('Failed to load the YTM search cache',
+          error: e, stackTrace: st, category: 'YtmSearchCache');
+    }
+    _lru = map;
+    return map;
+  }
+
+  Future<void> _persistLocked(Map<String, _CacheEntry> map) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      // Persist newest-first to match the existing on-disk schema.
+      final entries = map.values.toList().reversed;
+      await prefs.setString(
+        prefsKey,
+        jsonEncode([
+          for (final entry in entries)
+            {
+              'q': entry.query,
+              'at': entry.savedAt.toIso8601String(),
+              'results': [for (final track in entry.results) track.toJson()],
+            },
+        ]),
+      );
+    } catch (e, st) {
+      ErrorLogger.log('Failed to write the YTM search cache',
+          error: e, stackTrace: st, category: 'YtmSearchCache');
+    }
+  }
 
   Future<List<YtmTrack>> read(String query, {DateTime? now}) =>
       _mutex.run(() async {
         final key = normalize(query);
         if (key.isEmpty) return const [];
         try {
-          final prefs = await SharedPreferences.getInstance();
-          final entries = _decode(prefs.getString(prefsKey));
+          final map = await _ensureLoaded();
+          final entry = map[key];
+          if (entry == null) return const [];
           final at = now ?? DateTime.now();
-          for (final entry in entries) {
-            if (entry.query != key) continue;
-            if (at.difference(entry.savedAt) > ttl) return const [];
-            return List<YtmTrack>.unmodifiable(entry.results);
+          if (at.difference(entry.savedAt) > ttl) {
+            map.remove(key);
+            await _persistLocked(map);
+            return const [];
           }
+          // Promote to MRU position (end of LinkedHashMap).
+          map.remove(key);
+          map[key] = entry;
+          return List<YtmTrack>.unmodifiable(entry.results);
         } catch (e, st) {
           ErrorLogger.log('Failed to read the YTM search cache',
               error: e, stackTrace: st, category: 'YtmSearchCache');
@@ -53,37 +100,24 @@ class YtmSearchCache {
         final key = normalize(query);
         if (key.isEmpty || results.isEmpty) return;
         try {
-          final prefs = await SharedPreferences.getInstance();
-          final entries = _decode(prefs.getString(prefsKey))
-            ..removeWhere((entry) => entry.query == key);
-          entries.insert(
-            0,
-            _CacheEntry(
-              query: key,
-              savedAt: now ?? DateTime.now(),
-              results: List<YtmTrack>.unmodifiable(
-                results
-                    .where((track) => track.videoId.isNotEmpty)
-                    .take(maxResultsPerEntry),
-              ),
+          final map = await _ensureLoaded();
+          final at = now ?? DateTime.now();
+          // Prune expired entries on write.
+          map.removeWhere((_, entry) => at.difference(entry.savedAt) > ttl);
+          map.remove(key);
+          map[key] = _CacheEntry(
+            query: key,
+            savedAt: at,
+            results: List<YtmTrack>.unmodifiable(
+              results
+                  .where((track) => track.videoId.isNotEmpty)
+                  .take(maxResultsPerEntry),
             ),
           );
-          if (entries.length > maxEntries) {
-            entries.removeRange(maxEntries, entries.length);
+          while (map.length > maxEntries) {
+            map.remove(map.keys.first);
           }
-          await prefs.setString(
-            prefsKey,
-            jsonEncode([
-              for (final entry in entries)
-                {
-                  'q': entry.query,
-                  'at': entry.savedAt.toIso8601String(),
-                  'results': [
-                    for (final track in entry.results) track.toJson()
-                  ],
-                },
-            ]),
-          );
+          await _persistLocked(map);
         } catch (e, st) {
           ErrorLogger.log('Failed to write the YTM search cache',
               error: e, stackTrace: st, category: 'YtmSearchCache');
@@ -91,6 +125,7 @@ class YtmSearchCache {
       });
 
   Future<void> clear() => _mutex.run(() async {
+        _lru = <String, _CacheEntry>{};
         try {
           final prefs = await SharedPreferences.getInstance();
           await prefs.remove(prefsKey);

@@ -7,7 +7,6 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_radii.dart';
 import '../../../../core/constants/app_spacing.dart';
 import '../../../../core/constants/app_typography.dart';
-import '../../../../core/di/injection.dart';
 import '../../../../core/responsive/responsive_values.dart';
 import '../../../../core/theme/aura_theme.dart';
 import '../../../../core/utils/l10n_extensions.dart';
@@ -39,7 +38,7 @@ class TrendingCard extends StatelessWidget {
     final item = context.select<YtmDownloadCubit?, YtDownloadItem?>(
       (c) => c?.state.itemFor(videoId),
     );
-    return item != null || getIt.isRegistered<YtmDownloadCubit>();
+    return item != null || context.read<YtmDownloadCubit?>() != null;
   }
 
   @override

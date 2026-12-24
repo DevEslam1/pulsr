@@ -372,10 +372,17 @@ void main() {
       }));
       await Future.delayed(Duration.zero);
 
-      // Either the first or second landed, but the throttled one did not
-      // produce a third distinct state in the same window.
-      expect(
-          cubit.state.itemFor('throt000001').progress, isNot(equals(baseline)));
+      // Rapid updates inside the 200ms throttle window are suppressed.
+      expect(cubit.state.itemFor('throt000001').progress, equals(baseline));
+
+      // After the 200ms throttle window elapses, a new progress tick lands.
+      await Future.delayed(const Duration(milliseconds: 220));
+      controller.add(DownloadsState(tasks: {
+        'throt000001':
+            taskWith('throt000001', DownloadStatus.downloading, progress: 0.6),
+      }));
+      await Future.delayed(Duration.zero);
+      expect(cubit.state.itemFor('throt000001').progress, equals(0.6));
       await cubit.close();
     });
 

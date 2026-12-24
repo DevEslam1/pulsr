@@ -618,7 +618,7 @@ void main() {
       await pumpEventQueue();
 
       when(() => service.searchWithFallback(any()))
-          .thenThrow(Exception('offline'));
+          .thenThrow(const YtmException('YTM_OFFLINE', 'offline'));
       await cubit.retry();
       await pumpEventQueue();
 

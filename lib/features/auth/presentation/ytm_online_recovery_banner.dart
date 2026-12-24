@@ -112,9 +112,11 @@ class YtmOnlineRecoveryBanner extends StatelessWidget {
             children: [
               if (_isOfflineOnly) ...[
                 FilledButton.icon(
-                  onPressed: () {
-                    context.read<SettingsCubit?>()?.setOfflineOnlyMode(false);
-                    onRetry?.call();
+                  onPressed: () async {
+                    await context
+                        .read<SettingsCubit?>()
+                        ?.setOfflineOnlyMode(false);
+                    if (context.mounted) onRetry?.call();
                   },
                   icon: const Icon(Icons.cloud_done_rounded, size: 16),
                   label: Text(isAr ? 'إيقاف وضع الأوفلاين' : 'Go Online'),
@@ -126,9 +128,11 @@ class YtmOnlineRecoveryBanner extends StatelessWidget {
                 ),
               ] else if (_isWifiOnly) ...[
                 FilledButton.icon(
-                  onPressed: () {
-                    context.read<SettingsCubit?>()?.setWifiOnlyMode(false);
-                    onRetry?.call();
+                  onPressed: () async {
+                    await context
+                        .read<SettingsCubit?>()
+                        ?.setWifiOnlyMode(false);
+                    if (context.mounted) onRetry?.call();
                   },
                   icon: const Icon(Icons.signal_cellular_alt_rounded, size: 16),
                   label: Text(

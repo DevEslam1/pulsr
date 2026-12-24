@@ -191,7 +191,7 @@ void main() {
     expect(cubit.state.sections.single.items, hasLength(2));
     expect(
       cubit.state.sectionFailure('charts'),
-      YtmBrowseFailureReason.unknown,
+      YtmBrowseFailureReason.empty,
     );
   });
 

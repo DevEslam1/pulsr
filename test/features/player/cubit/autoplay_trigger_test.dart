@@ -145,9 +145,15 @@ void main() {
 
       await controller.checkAndTriggerAutoplay();
 
-      // Should recognize as online queue (NOT local queue) and invoke recommendations
-      verify(() => ytmService.getRadioTracks(track.remoteId!,
-          limit: any(named: 'limit'))).called(1);
+      // Live radio stations must not append YTM autoplay tracks; other online
+      // tracks should invoke recommendations.
+      if (track.source == SongSource.radio) {
+        verifyNever(() => ytmService.getRadioTracks(any(),
+            limit: any(named: 'limit')));
+      } else {
+        verify(() => ytmService.getRadioTracks(track.remoteId!,
+            limit: any(named: 'limit'))).called(1);
+      }
     }
   });
 }

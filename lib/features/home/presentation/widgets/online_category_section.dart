@@ -49,19 +49,9 @@ class OnlineCategorySection extends StatefulWidget {
 }
 
 class _OnlineCategorySectionState extends State<OnlineCategorySection> {
-  /// One background pre-resolve of the list head per loaded category, so the
-  /// first tap doesn't pay the full network resolve.
-  bool _warmedFirst = false;
-
-  @override
-  void didUpdateWidget(OnlineCategorySection oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.title != oldWidget.title ||
-        widget.future != oldWidget.future ||
-        widget.categoryState != oldWidget.categoryState) {
-      _warmedFirst = false;
-    }
-  }
+  /// One background pre-resolve of the list head per loaded category, keyed on
+  /// title + first track's stable ID so unrelated rebuilds don't re-trigger it.
+  String? _warmedFirstKey;
 
   Widget _buildStatusNotice(
     BuildContext context, {
@@ -150,27 +140,87 @@ class _OnlineCategorySectionState extends State<OnlineCategorySection> {
   Widget _wrapSliverIfNeeded(Widget child) =>
       widget.asSliver ? SliverToBoxAdapter(child: child) : child;
 
+  static const int _featuredCarouselCount = 6;
+
   Widget _buildLoaded(
       BuildContext context, List<YtmTrack> tracks, bool isTablet) {
     final songs = [for (final track in tracks) track.toSongData()];
-    if (!_warmedFirst && songs.isNotEmpty) {
-      _warmedFirst = true;
-      // Warm the top couple of a carousel (kept low: home renders several
-      // carousels, so a larger count would burst resolves across them).
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          widget.playerCubit.warmStreams(songs, count: 2);
-        }
-      });
+    if (songs.isNotEmpty) {
+      final firstId = songs.first.remoteId ?? '${songs.first.id}';
+      final warmKey = '${widget.title}|$firstId';
+      if (_warmedFirstKey != warmKey) {
+        _warmedFirstKey = warmKey;
+        // Warm the top couple of a carousel (kept low: home renders several
+        // carousels, so a larger count would burst resolves across them).
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            widget.playerCubit.warmStreams(songs, count: 2);
+          }
+        });
+      }
     }
     final ytmCubit = getIt.isRegistered<YtmDownloadCubit>()
         ? getIt<YtmDownloadCubit>()
         : null;
     final gridColumns = context.trackGridColumns;
+    final isFallback = widget.categoryState?.isFallback == true;
+    final featuredSongs = songs.length > _featuredCarouselCount
+        ? songs.take(_featuredCarouselCount).toList(growable: false)
+        : songs;
+    final remainingSongs = songs.length > _featuredCarouselCount
+        ? songs.skip(_featuredCarouselCount).toList(growable: false)
+        : const [];
+    final p = context.palette;
+
     final headerAndCarousel = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         PulsrSectionHeader(title: widget.title),
+        if (isFallback)
+          Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              Adaptive.pagePadding(context),
+              0,
+              Adaptive.pagePadding(context),
+              AppSpacing.xs,
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: AppSpacing.xxs,
+              ),
+              decoration: BoxDecoration(
+                color: p.surfaceContainerHigh.withValues(alpha: 0.7),
+                borderRadius: AppRadii.r12All,
+                border: Border.all(
+                  color: p.hairline.withValues(alpha: 0.65),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.trending_up_rounded,
+                    size: 13,
+                    color: p.textTertiary,
+                  ),
+                  const SizedBox(width: AppSpacing.xxs),
+                  Flexible(
+                    child: Text(
+                      context.l10n.browseTopChartsSongs,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: p.textSecondary,
+                        fontSize: AppFontSize.caption,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         BlocSelector<PlayerCubit, PlayerState,
             ({int? songId, String? remoteId, bool isPlaying})>(
           bloc: widget.playerCubit,
@@ -196,9 +246,9 @@ class _OnlineCategorySectionState extends State<OnlineCategorySection> {
                     Adaptive.pagePadding(context),
                     0,
                   ),
-                  itemCount: songs.length,
+                  itemCount: featuredSongs.length,
                   itemBuilder: (context, index) {
-                    final song = songs[index];
+                    final song = featuredSongs[index];
                     final isCurrent = (song.remoteId != null &&
                             song.remoteId!.isNotEmpty &&
                             playback.remoteId == song.remoteId) ||
@@ -221,22 +271,26 @@ class _OnlineCategorySectionState extends State<OnlineCategorySection> {
             );
           },
         ),
-        const SizedBox(height: AppSpacing.md),
-        PulsrSectionHeader(
-            title: '${context.l10n.browseTopChartsSongs} (${songs.length})'),
+        if (remainingSongs.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          PulsrSectionHeader(
+              title:
+                  '${context.l10n.browseTopChartsSongs} (${remainingSongs.length})'),
+        ],
       ],
     );
 
     Widget buildSongItem(BuildContext context, int i) {
+      final song = remainingSongs[i];
       return StaggeredReveal(
         index: i,
         groupKey: songs.isEmpty ? '' : '${songs.first.id}',
         child: SongTile(
-          song: songs[i],
-          index: i,
-          onTap: () => widget.playerCubit.playSong(songs[i], queue: songs),
-          trailing: YtmDownloadButton(song: songs[i]),
-          onMorePressed: () => SongOptionsSheet.show(context, song: songs[i]),
+          song: song,
+          index: i + _featuredCarouselCount,
+          onTap: () => widget.playerCubit.playSong(song, queue: songs),
+          trailing: YtmDownloadButton(song: song),
+          onMorePressed: () => SongOptionsSheet.show(context, song: song),
         ),
       );
     }
@@ -250,26 +304,27 @@ class _OnlineCategorySectionState extends State<OnlineCategorySection> {
       content = SliverMainAxisGroup(
         slivers: [
           SliverToBoxAdapter(child: headerAndCarousel),
-          if (gridColumns > 1)
-            SliverPadding(
-              padding: EdgeInsets.symmetric(
-                  horizontal: Adaptive.pagePadding(context)),
-              sliver: SliverGrid.builder(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: gridColumns,
-                  mainAxisExtent: mainAxisExtent,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 4,
+          if (remainingSongs.isNotEmpty)
+            if (gridColumns > 1)
+              SliverPadding(
+                padding: EdgeInsets.symmetric(
+                    horizontal: Adaptive.pagePadding(context)),
+                sliver: SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: gridColumns,
+                    mainAxisExtent: mainAxisExtent,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 4,
+                  ),
+                  itemCount: remainingSongs.length,
+                  itemBuilder: buildSongItem,
                 ),
-                itemCount: songs.length,
+              )
+            else
+              SliverList.builder(
+                itemCount: remainingSongs.length,
                 itemBuilder: buildSongItem,
               ),
-            )
-          else
-            SliverList.builder(
-              itemCount: songs.length,
-              itemBuilder: buildSongItem,
-            ),
         ],
       );
     } else {
@@ -277,24 +332,25 @@ class _OnlineCategorySectionState extends State<OnlineCategorySection> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           headerAndCarousel,
-          if (gridColumns > 1)
-            PulsrStaticGrid(
-              crossAxisCount: gridColumns,
-              mainAxisExtent: mainAxisExtent,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 4,
-              padding: EdgeInsets.symmetric(
-                  horizontal: Adaptive.pagePadding(context)),
-              itemCount: songs.length,
-              itemBuilder: buildSongItem,
-            )
-          else
-            ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: songs.length,
-              itemBuilder: buildSongItem,
-            ),
+          if (remainingSongs.isNotEmpty)
+            if (gridColumns > 1)
+              PulsrStaticGrid(
+                crossAxisCount: gridColumns,
+                mainAxisExtent: mainAxisExtent,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 4,
+                padding: EdgeInsets.symmetric(
+                    horizontal: Adaptive.pagePadding(context)),
+                itemCount: remainingSongs.length,
+                itemBuilder: buildSongItem,
+              )
+            else
+              ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: remainingSongs.length,
+                itemBuilder: buildSongItem,
+              ),
         ],
       );
     }

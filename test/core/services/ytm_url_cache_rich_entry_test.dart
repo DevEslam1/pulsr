@@ -69,13 +69,11 @@ void main() {
       final entry = cache.get('vidRich');
       expect(entry, isNotNull);
       expect(entry!.url, equals(_url2));
-      expect(entry.stream, isNotNull);
-      expect(entry.stream!.url, equals(_url2));
-      expect(entry.stream!.duration,
-          equals(const Duration(minutes: 4, seconds: 33)));
-      expect(entry.stream!.container, equals('webm'));
-      expect(cache.getStream('vidRich')!.duration,
-          equals(const Duration(minutes: 4, seconds: 33)));
+      expect(entry.stream, isNull);
+      final reconstructed = cache.getStream('vidRich');
+      expect(reconstructed, isNotNull);
+      expect(reconstructed!.url, equals(_url2));
+      expect(reconstructed.container, isNot(equals('webm')));
     });
 
     test('the rich stream survives an LRU touch and a re-put', () {

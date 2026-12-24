@@ -137,6 +137,9 @@ class _OnlinePlaylistDetailScreenState
     _cachedAt = null;
     _errorMessage = null;
     _isLoading = false;
+    _isDownloading = false;
+    _isSaving = false;
+    _orderSaveVersion++;
     _isOfflineCache = false;
     _selectedVideoIds.clear();
     _isReordering = false;
@@ -157,12 +160,17 @@ class _OnlinePlaylistDetailScreenState
       _cacheSub?.cancel();
       _cacheSub = null;
       _searchController.clear();
+      _searchDebounce?.cancel();
+      _initFromArgs();
       setState(() {
         _searchQuery = '';
-        _initFromArgs();
       });
     }
   }
+
+  Timer? _searchDebounce;
+  List<String> _normalizedTrackIndex = const [];
+  List<YtmTrack> _normalizedForTracks = const [];
 
   bool _disposed = false;
   int _fetchGen = 0;
@@ -170,6 +178,7 @@ class _OnlinePlaylistDetailScreenState
   @override
   void dispose() {
     _disposed = true;
+    _searchDebounce?.cancel();
     _cacheSub?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -310,6 +319,7 @@ class _OnlinePlaylistDetailScreenState
       });
     }
 
+    final rawPlaylistId = widget.args.playlistId;
     try {
       final accountService = getIt.isRegistered<YtmAccountService>()
           ? getIt<YtmAccountService>()
@@ -319,14 +329,14 @@ class _OnlinePlaylistDetailScreenState
       try {
         details = await accountService
             ?.fetchPlaylistDetails(
-              widget.args.playlistId,
+              rawPlaylistId,
               maxTracks: kYtmMaxPlaylistTracks,
             )
-            .timeout(const Duration(seconds: 120));
+            .timeout(const Duration(seconds: 30));
       } on TimeoutException {
         isTimeout = true;
         debugPrint(
-          '[ONLINE_PLAYLIST] fetchPlaylistDetails timed out for ${widget.args.playlistId}',
+          '[ONLINE_PLAYLIST] fetchPlaylistDetails timed out for $rawPlaylistId',
         );
       }
 
@@ -339,14 +349,14 @@ class _OnlinePlaylistDetailScreenState
         try {
           fetchedTracks = await ytmService
               .getPlaylistTracks(
-                widget.args.playlistId,
+                rawPlaylistId,
                 limit: kYtmMaxPlaylistTracks,
               )
-              .timeout(const Duration(seconds: 120));
+              .timeout(const Duration(seconds: 30));
         } on TimeoutException {
           isTimeout = true;
           debugPrint(
-            '[ONLINE_PLAYLIST] getPlaylistTracks timed out for ${widget.args.playlistId}',
+            '[ONLINE_PLAYLIST] getPlaylistTracks timed out for $rawPlaylistId',
           );
           fetchedTracks = const [];
         }
@@ -525,6 +535,8 @@ class _OnlinePlaylistDetailScreenState
   Future<void> _downloadAll() async {
     if (_tracks.isEmpty || _isDownloading) return;
     PulsrHaptics.selectionClick();
+    final playlistId = widget.args.playlistId;
+    final playlistTitle = _title;
     setState(() => _isDownloading = true);
     try {
       final l10n = context.l10n;
@@ -532,10 +544,10 @@ class _OnlinePlaylistDetailScreenState
       try {
         final fullTracks = await getIt<YtmService>()
             .getPlaylistTracks(
-              widget.args.playlistId,
+              playlistId,
               limit: kYtmMaxPlaylistTracks,
             )
-            .timeout(const Duration(seconds: 120));
+            .timeout(const Duration(seconds: 30));
         if (fullTracks.isNotEmpty) tracks = fullTracks;
       } catch (e) {
         debugPrint(
@@ -552,8 +564,8 @@ class _OnlinePlaylistDetailScreenState
       final report = await downloadCubit.downloadAllDetailed(songs);
 
       final summary = report.queued > 0
-          ? l10n.queuedFromTitle(report.queued, _title)
-          : l10n.allDownloaded(_title);
+          ? l10n.queuedFromTitle(report.queued, playlistTitle)
+          : l10n.allDownloaded(playlistTitle);
       final extras = describeBatchOutcomeExtras(
         l10n,
         capped: report.capped,
@@ -576,6 +588,8 @@ class _OnlinePlaylistDetailScreenState
   Future<void> _saveToLocalPlaylists() async {
     if (_tracks.isEmpty || _isSaving) return;
     PulsrHaptics.selectionClick();
+    final playlistId = widget.args.playlistId;
+    final playlistTitle = _title;
     setState(() => _isSaving = true);
     final saveFailedText = context.l10n.saveFailed;
     final loc = context.l10n;
@@ -590,20 +604,20 @@ class _OnlinePlaylistDetailScreenState
         if (accountService != null) {
           final details = await accountService
               .fetchPlaylistDetails(
-                widget.args.playlistId,
+                playlistId,
                 maxTracks: kYtmMaxPlaylistTracks,
               )
-              .timeout(const Duration(seconds: 120));
+              .timeout(const Duration(seconds: 30));
           if (details != null && details.tracks.isNotEmpty) {
             tracksToSave = details.tracks;
           }
         } else {
           final fullTracks = await getIt<YtmService>()
               .getPlaylistTracks(
-                widget.args.playlistId,
+                playlistId,
                 limit: kYtmMaxPlaylistTracks,
               )
-              .timeout(const Duration(seconds: 120));
+              .timeout(const Duration(seconds: 30));
           if (fullTracks.isNotEmpty) tracksToSave = fullTracks;
         }
       } catch (e) {
@@ -626,7 +640,7 @@ class _OnlinePlaylistDetailScreenState
         return;
       }
 
-      final playlistRes = await playlistUseCases.createPlaylist(_title);
+      final playlistRes = await playlistUseCases.createPlaylist(playlistTitle);
       final createdId = playlistRes.fold((l) => null, (r) => r);
 
       if (createdId == null) {
@@ -650,7 +664,7 @@ class _OnlinePlaylistDetailScreenState
       if (mounted) {
         PulsrToast.show(
           context,
-          message: loc.savedToLocal(_title, songIds.length),
+          message: loc.savedToLocal(playlistTitle, songIds.length),
           isSuccess: true,
         );
       }
@@ -769,16 +783,39 @@ class _OnlinePlaylistDetailScreenState
   void _setState(VoidCallback fn) => setState(fn);
 
 
+  void _ensureNormalizedIndex() {
+    if (identical(_normalizedForTracks, _tracks)) return;
+    _normalizedForTracks = _tracks;
+    _normalizedTrackIndex = [
+      for (final t in _tracks)
+        '${SearchAlgorithmUtils.normalize(t.title)} ${SearchAlgorithmUtils.normalize(t.artist)}',
+    ];
+  }
+
+  void _onSearchChanged(String val) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 120), () {
+      if (!_disposed && mounted) {
+        setState(() => _searchQuery = val);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final filtered = _searchQuery.trim().isEmpty
-        ? _tracks
-        : _tracks.where((t) {
-            final q = SearchAlgorithmUtils.normalize(_searchQuery);
-            return SearchAlgorithmUtils.normalize(t.title).contains(q) ||
-                SearchAlgorithmUtils.normalize(t.artist).contains(q);
-          }).toList();
+    final trimmedQuery = _searchQuery.trim();
+    final List<YtmTrack> filtered;
+    if (trimmedQuery.isEmpty) {
+      filtered = _tracks;
+    } else {
+      _ensureNormalizedIndex();
+      final q = SearchAlgorithmUtils.normalize(trimmedQuery);
+      filtered = [
+        for (var i = 0; i < _tracks.length; i++)
+          if (_normalizedTrackIndex[i].contains(q)) _tracks[i],
+      ];
+    }
 
     final totalDurationMs =
         _tracks.fold<int>(0, (sum, t) => sum + t.duration.inMilliseconds);
@@ -830,8 +867,11 @@ class _OnlinePlaylistDetailScreenState
                           Adaptive.pagePadding(context),
                           AppSpacing.xs,
                         ),
-                        onChanged: (val) => setState(() => _searchQuery = val),
-                        onClear: () => setState(() => _searchQuery = ''),
+                        onChanged: _onSearchChanged,
+                        onClear: () {
+                          _searchDebounce?.cancel();
+                          setState(() => _searchQuery = '');
+                        },
                       ),
                     ),
                   if (_isLoading && _tracks.isEmpty)
@@ -871,7 +911,7 @@ class _OnlinePlaylistDetailScreenState
                         final track = filtered[index];
                         final song = track.toSongData();
                         return SongTile(
-                          key: ValueKey('online_${track.videoId}_$index'),
+                          key: ValueKey('online_${track.videoId}'),
                           song: song,
                           index: index,
                           trailing: Row(
@@ -898,9 +938,11 @@ class _OnlinePlaylistDetailScreenState
                           onTap: () {
                             final songs =
                                 filtered.map((t) => t.toSongData()).toList();
-                            context
-                                .read<PlayerCubit>()
-                                .playSong(song, queue: songs);
+                            context.read<PlayerCubit>().playSong(
+                                  song,
+                                  queue: songs,
+                                  queueIndex: index,
+                                );
                           },
                         );
                       },

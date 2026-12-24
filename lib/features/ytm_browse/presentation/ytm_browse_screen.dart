@@ -66,8 +66,56 @@ class YtmBrowseScreen extends StatelessWidget {
   }
 }
 
-class _YtmBrowseView extends StatelessWidget {
+class _YtmBrowseView extends StatefulWidget {
   const _YtmBrowseView();
+
+  @override
+  State<_YtmBrowseView> createState() => _YtmBrowseViewState();
+}
+
+class _YtmBrowseViewState extends State<_YtmBrowseView> {
+  String? _selectedSectionKey;
+  final Map<YtmBrowseSection,
+          ({List<SongsTableData?> itemSongs, List<SongsTableData> queueSongs})>
+      _sectionSongsCache = {};
+
+  static String _sectionKey(YtmBrowseSection section) =>
+      section.id.isNotEmpty ? section.id : section.title;
+
+  ({List<SongsTableData?> itemSongs, List<SongsTableData> queueSongs})
+      _songsForSection(YtmBrowseSection section) {
+    return _sectionSongsCache.putIfAbsent(section, () {
+      final itemSongs = <SongsTableData?>[];
+      final queueSongs = <SongsTableData>[];
+      for (final item in section.items) {
+        if (_isTrackItem(item)) {
+          final song = item.toYtmTrack().toSongData();
+          itemSongs.add(song);
+          queueSongs.add(song);
+        } else {
+          itemSongs.add(null);
+        }
+      }
+      return (
+        itemSongs: List<SongsTableData?>.unmodifiable(itemSongs),
+        queueSongs: List<SongsTableData>.unmodifiable(queueSongs),
+      );
+    });
+  }
+
+  static double _scaledBrowseCarouselHeight(BuildContext context, bool isTablet) {
+    final cardWidth = isTablet ? 180.0 : 142.0;
+    final imgHeight = (cardWidth * 0.92).roundToDouble();
+    final scaler = MediaQuery.textScalerOf(context);
+    final titleHeight = scaler.scale(AppFontSize.bodySmall) * 1.35;
+    final subtitleHeight = scaler.scale(AppFontSize.caption) * 1.35;
+    return imgHeight +
+        AppSpacing.xs * 2 +
+        titleHeight +
+        AppSpacing.s2 +
+        subtitleHeight +
+        AppSpacing.s6;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -257,6 +305,17 @@ class _YtmBrowseView extends StatelessWidget {
       );
     }
 
+    _sectionSongsCache.removeWhere((k, _) => !state.sections.contains(k));
+    final hasSelected = _selectedSectionKey != null &&
+        state.sections.any((s) => _sectionKey(s) == _selectedSectionKey);
+    final activeFilterKey = hasSelected ? _selectedSectionKey : null;
+    final visibleSections = activeFilterKey == null
+        ? state.sections
+        : state.sections
+            .where((s) => _sectionKey(s) == activeFilterKey)
+            .toList(growable: false);
+    final isTablet = Adaptive.isTablet(context);
+
     return Column(
       children: [
         if (state.hasStaleFailure)
@@ -264,6 +323,47 @@ class _YtmBrowseView extends StatelessWidget {
             message: _failureCopy(context, state.failureReason),
             retryLabel: context.l10n.retry,
             onRetry: () => cubit.load(force: true),
+          ),
+        if (state.sections.length > 1)
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s20,
+                vertical: AppSpacing.xxs,
+              ),
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+                  child: ChoiceChip(
+                    key: const ValueKey('browse_filter_all'),
+                    label: Text(context.l10n.all),
+                    selected: activeFilterKey == null,
+                    onSelected: (_) {
+                      PulsrHaptics.selectionClick();
+                      setState(() => _selectedSectionKey = null);
+                    },
+                  ),
+                ),
+                for (final section in state.sections)
+                  Padding(
+                    padding:
+                        const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+                    child: ChoiceChip(
+                      key: ValueKey('browse_filter_${_sectionKey(section)}'),
+                      label: Text(section.title),
+                      selected: activeFilterKey == _sectionKey(section),
+                      onSelected: (_) {
+                        PulsrHaptics.selectionClick();
+                        setState(() => _selectedSectionKey =
+                            _sectionKey(section));
+                      },
+                    ),
+                  ),
+              ],
+            ),
           ),
         Expanded(
           child: PulsrRefreshIndicator(
@@ -280,20 +380,19 @@ class _YtmBrowseView extends StatelessWidget {
                     top: AppSpacing.md,
                     bottom: PulsrLayoutMetrics.scrollBottom(context),
                   ),
-                  itemCount: state.sections.length,
+                  itemCount: visibleSections.length,
                   separatorBuilder: (_, __) =>
                       const SizedBox(height: AppSpacing.lg),
                   itemBuilder: (context, index) {
-                    final section = state.sections[index];
+                    final section = visibleSections[index];
                     final sectionFailure = state.sectionFailure(section.id);
                     final sectionRefreshing =
                         state.isSectionRefreshing(section.id);
-                    // Build the playable queue from song/video items only so
-                    // playlists, albums, and artists are never queued as tracks.
-                    final queueSongs = [
-                      for (final e in section.items)
-                        if (_isTrackItem(e)) e.toYtmTrack().toSongData(),
-                    ];
+                    // Reuse pre-converted SongsTableData per section so
+                    // scrolling/rebuilding never re-converts section.items.
+                    final cachedSongs = _songsForSection(section);
+                    final itemSongs = cachedSongs.itemSongs;
+                    final queueSongs = cachedSongs.queueSongs;
 
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -441,7 +540,7 @@ class _YtmBrowseView extends StatelessWidget {
                           ),
                         const SizedBox(height: AppSpacing.sm),
                         SizedBox(
-                          height: Adaptive.isTablet(context) ? 264 : 214,
+                          height: _scaledBrowseCarouselHeight(context, isTablet),
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             physics: const BouncingScrollPhysics(),
@@ -453,9 +552,7 @@ class _YtmBrowseView extends StatelessWidget {
                                 const SizedBox(width: AppSpacing.s14),
                             itemBuilder: (context, i) {
                               final item = section.items[i];
-                              final song = _isTrackItem(item)
-                                  ? item.toYtmTrack().toSongData()
-                                  : null;
+                              final song = itemSongs[i];
                               return _BrowseTrackCard(
                                 item: item,
                                 song: song,
@@ -623,6 +720,8 @@ class _YtmBrowseView extends StatelessWidget {
         return context.l10n.errYtmVerify;
       case YtmBrowseFailureReason.unavailable:
         return context.l10n.errYtmUnavailable;
+      case YtmBrowseFailureReason.empty:
+        return context.l10n.noSongsFound;
       case YtmBrowseFailureReason.unknown:
       case null:
         return context.l10n.downloadErrorNetwork;
@@ -639,6 +738,7 @@ class _YtmBrowseView extends StatelessWidget {
         return YtmBlockSignal.botChallenge;
       case YtmBrowseFailureReason.unavailable:
         return YtmBlockSignal.videoGone;
+      case YtmBrowseFailureReason.empty:
       case YtmBrowseFailureReason.unknown:
       case null:
         return null;
@@ -790,51 +890,22 @@ class _BrowseTrackCard extends StatelessWidget {
               children: [
                 Stack(
                   children: [
-                    if (safeArtwork != null)
-                      Image.network(
-                        safeArtwork,
-                        width: cardWidth,
-                        height: imgHeight,
-                        fit: BoxFit.cover,
+                    SizedBox(
+                      width: cardWidth,
+                      height: imgHeight,
+                      child: CachedArtwork(
+                        id: trackSong?.id ?? item.id.hashCode,
+                        remoteUrl: safeArtwork,
+                        albumId: trackSong?.albumId,
+                        type: ArtworkType.AUDIO,
+                        size: cardWidth,
+                        borderRadius: 0,
                         cacheWidth: (cardWidth * 2).round(),
                         cacheHeight: (imgHeight * 2).round(),
-                        frameBuilder:
-                            (context, child, frame, wasSynchronouslyLoaded) {
-                          if (wasSynchronouslyLoaded) return child;
-                          return AnimatedOpacity(
-                            opacity: frame == null ? 0.0 : 1.0,
-                            duration: context.motion(PulsrMotion.state),
-                            curve: context.motionCurve(Curves.easeOut),
-                            child: child,
-                          );
-                        },
-                        loadingBuilder: (context, child, progress) =>
-                            progress == null
-                                ? child
-                                : Container(
-                                    width: cardWidth,
-                                    height: imgHeight,
-                                    color: p.surfaceContainer,
-                                    child: Center(
-                                      child: PulsrProgressBar.circular(
-                                        size: 22,
-                                        strokeWidth: 2,
-                                        color: p.accent,
-                                      ),
-                                    ),
-                                  ),
-                        errorBuilder: (_, __, ___) => _ArtworkFallback(
-                          width: cardWidth,
-                          height: imgHeight,
-                          palette: p,
-                        ),
-                      )
-                    else
-                      _ArtworkFallback(
-                        width: cardWidth,
-                        height: imgHeight,
-                        palette: p,
+                        title: item.title,
+                        artist: item.subtitle,
                       ),
+                    ),
                     // Bottom gradient for badge legibility
                     PositionedDirectional(
                       start: 0,
@@ -963,41 +1034,6 @@ class _BrowseTrackCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ArtworkFallback extends StatelessWidget {
-  final double width;
-  final double height;
-  final PulsrPalette palette;
-
-  const _ArtworkFallback({
-    required this.width,
-    required this.height,
-    required this.palette,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            palette.surfaceContainerHigh,
-            palette.surfaceContainer,
-          ],
-        ),
-      ),
-      child: Icon(
-        Icons.music_note_rounded,
-        color: palette.accent.withValues(alpha: 0.65),
-        size: 36,
       ),
     );
   }

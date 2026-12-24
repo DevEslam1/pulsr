@@ -18,6 +18,7 @@ mixin _$YtmSearchState {
   String get query;
   List<YtmTrack> get results;
   bool get isLoading;
+  bool get isLoadingMore;
   bool get hasSearched;
   bool get loadMoreFailed;
   AppError? get error;
@@ -42,6 +43,8 @@ mixin _$YtmSearchState {
                 .equals(other.results, _this.results) &&
             (identical(other.isLoading, _this.isLoading) ||
                 other.isLoading == _this.isLoading) &&
+            (identical(other.isLoadingMore, _this.isLoadingMore) ||
+                other.isLoadingMore == _this.isLoadingMore) &&
             (identical(other.hasSearched, _this.hasSearched) ||
                 other.hasSearched == _this.hasSearched) &&
             (identical(other.loadMoreFailed, _this.loadMoreFailed) ||
@@ -58,6 +61,7 @@ mixin _$YtmSearchState {
         _this.query,
         const DeepCollectionEquality().hash(_this.results),
         _this.isLoading,
+        _this.isLoadingMore,
         _this.hasSearched,
         _this.loadMoreFailed,
         _this.error);
@@ -66,7 +70,7 @@ mixin _$YtmSearchState {
   @override
   String toString() {
     final _this = this as YtmSearchState;
-    return 'YtmSearchState(query: ${_this.query}, results: ${_this.results}, isLoading: ${_this.isLoading}, hasSearched: ${_this.hasSearched}, loadMoreFailed: ${_this.loadMoreFailed}, error: ${_this.error})';
+    return 'YtmSearchState(query: ${_this.query}, results: ${_this.results}, isLoading: ${_this.isLoading}, isLoadingMore: ${_this.isLoadingMore}, hasSearched: ${_this.hasSearched}, loadMoreFailed: ${_this.loadMoreFailed}, error: ${_this.error})';
   }
 }
 
@@ -80,6 +84,7 @@ abstract mixin class $YtmSearchStateCopyWith<$Res> {
       {String query,
       List<YtmTrack> results,
       bool isLoading,
+      bool isLoadingMore,
       bool hasSearched,
       bool loadMoreFailed,
       AppError? error});
@@ -101,6 +106,7 @@ class _$YtmSearchStateCopyWithImpl<$Res>
     Object? query = null,
     Object? results = null,
     Object? isLoading = null,
+    Object? isLoadingMore = null,
     Object? hasSearched = null,
     Object? loadMoreFailed = null,
     Object? error = freezed,
@@ -117,6 +123,10 @@ class _$YtmSearchStateCopyWithImpl<$Res>
       isLoading: null == isLoading
           ? _self.isLoading
           : isLoading // ignore: cast_nullable_to_non_nullable
+              as bool,
+      isLoadingMore: null == isLoadingMore
+          ? _self.isLoadingMore
+          : isLoadingMore // ignore: cast_nullable_to_non_nullable
               as bool,
       hasSearched: null == hasSearched
           ? _self.hasSearched
@@ -227,16 +237,28 @@ extension YtmSearchStatePatterns on YtmSearchState {
 
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>(
-    TResult Function(String query, List<YtmTrack> results, bool isLoading,
-            bool hasSearched, bool loadMoreFailed, AppError? error)?
+    TResult Function(
+            String query,
+            List<YtmTrack> results,
+            bool isLoading,
+            bool isLoadingMore,
+            bool hasSearched,
+            bool loadMoreFailed,
+            AppError? error)?
         $default, {
     required TResult orElse(),
   }) {
     final _that = this;
     switch (_that) {
       case _YtmSearchState() when $default != null:
-        return $default(_that.query, _that.results, _that.isLoading,
-            _that.hasSearched, _that.loadMoreFailed, _that.error);
+        return $default(
+            _that.query,
+            _that.results,
+            _that.isLoading,
+            _that.isLoadingMore,
+            _that.hasSearched,
+            _that.loadMoreFailed,
+            _that.error);
       case _:
         return orElse();
     }
@@ -257,15 +279,27 @@ extension YtmSearchStatePatterns on YtmSearchState {
 
   @optionalTypeArgs
   TResult when<TResult extends Object?>(
-    TResult Function(String query, List<YtmTrack> results, bool isLoading,
-            bool hasSearched, bool loadMoreFailed, AppError? error)
+    TResult Function(
+            String query,
+            List<YtmTrack> results,
+            bool isLoading,
+            bool isLoadingMore,
+            bool hasSearched,
+            bool loadMoreFailed,
+            AppError? error)
         $default,
   ) {
     final _that = this;
     switch (_that) {
       case _YtmSearchState():
-        return $default(_that.query, _that.results, _that.isLoading,
-            _that.hasSearched, _that.loadMoreFailed, _that.error);
+        return $default(
+            _that.query,
+            _that.results,
+            _that.isLoading,
+            _that.isLoadingMore,
+            _that.hasSearched,
+            _that.loadMoreFailed,
+            _that.error);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -285,15 +319,27 @@ extension YtmSearchStatePatterns on YtmSearchState {
 
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>(
-    TResult? Function(String query, List<YtmTrack> results, bool isLoading,
-            bool hasSearched, bool loadMoreFailed, AppError? error)?
+    TResult? Function(
+            String query,
+            List<YtmTrack> results,
+            bool isLoading,
+            bool isLoadingMore,
+            bool hasSearched,
+            bool loadMoreFailed,
+            AppError? error)?
         $default,
   ) {
     final _that = this;
     switch (_that) {
       case _YtmSearchState() when $default != null:
-        return $default(_that.query, _that.results, _that.isLoading,
-            _that.hasSearched, _that.loadMoreFailed, _that.error);
+        return $default(
+            _that.query,
+            _that.results,
+            _that.isLoading,
+            _that.isLoadingMore,
+            _that.hasSearched,
+            _that.loadMoreFailed,
+            _that.error);
       case _:
         return null;
     }
@@ -307,6 +353,7 @@ class _YtmSearchState extends YtmSearchState {
       {this.query = '',
       List<YtmTrack> results = const [],
       this.isLoading = false,
+      this.isLoadingMore = false,
       this.hasSearched = false,
       this.loadMoreFailed = false,
       this.error})
@@ -328,6 +375,9 @@ class _YtmSearchState extends YtmSearchState {
   @override
   @JsonKey()
   final bool isLoading;
+  @override
+  @JsonKey()
+  final bool isLoadingMore;
   @override
   @JsonKey()
   final bool hasSearched;
@@ -354,6 +404,8 @@ class _YtmSearchState extends YtmSearchState {
             const DeepCollectionEquality().equals(other.results, _results) &&
             (identical(other.isLoading, isLoading) ||
                 other.isLoading == isLoading) &&
+            (identical(other.isLoadingMore, isLoadingMore) ||
+                other.isLoadingMore == isLoadingMore) &&
             (identical(other.hasSearched, hasSearched) ||
                 other.hasSearched == hasSearched) &&
             (identical(other.loadMoreFailed, loadMoreFailed) ||
@@ -368,6 +420,7 @@ class _YtmSearchState extends YtmSearchState {
         query,
         const DeepCollectionEquality().hash(_results),
         isLoading,
+        isLoadingMore,
         hasSearched,
         loadMoreFailed,
         error);
@@ -375,7 +428,7 @@ class _YtmSearchState extends YtmSearchState {
 
   @override
   String toString() {
-    return 'YtmSearchState(query: $query, results: $results, isLoading: $isLoading, hasSearched: $hasSearched, loadMoreFailed: $loadMoreFailed, error: $error)';
+    return 'YtmSearchState(query: $query, results: $results, isLoading: $isLoading, isLoadingMore: $isLoadingMore, hasSearched: $hasSearched, loadMoreFailed: $loadMoreFailed, error: $error)';
   }
 }
 
@@ -391,6 +444,7 @@ abstract mixin class _$YtmSearchStateCopyWith<$Res>
       {String query,
       List<YtmTrack> results,
       bool isLoading,
+      bool isLoadingMore,
       bool hasSearched,
       bool loadMoreFailed,
       AppError? error});
@@ -412,6 +466,7 @@ class __$YtmSearchStateCopyWithImpl<$Res>
     Object? query = null,
     Object? results = null,
     Object? isLoading = null,
+    Object? isLoadingMore = null,
     Object? hasSearched = null,
     Object? loadMoreFailed = null,
     Object? error = freezed,
@@ -428,6 +483,10 @@ class __$YtmSearchStateCopyWithImpl<$Res>
       isLoading: null == isLoading
           ? _self.isLoading
           : isLoading // ignore: cast_nullable_to_non_nullable
+              as bool,
+      isLoadingMore: null == isLoadingMore
+          ? _self.isLoadingMore
+          : isLoadingMore // ignore: cast_nullable_to_non_nullable
               as bool,
       hasSearched: null == hasSearched
           ? _self.hasSearched

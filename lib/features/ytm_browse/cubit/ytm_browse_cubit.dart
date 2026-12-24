@@ -85,7 +85,7 @@ class YtmBrowseCubit extends PulsrCubit<YtmBrowseState> {
       final refreshed = await _service.refreshSection(section);
       if (isClosed || generation != _generation) return;
       if (refreshed.items.isEmpty) {
-        _markSectionFailure(id, YtmBrowseFailureReason.unknown);
+        _markSectionFailure(id, YtmBrowseFailureReason.empty);
         return;
       }
       final sections = List<YtmBrowseSection>.unmodifiable([

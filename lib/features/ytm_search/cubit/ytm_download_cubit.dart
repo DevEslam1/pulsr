@@ -168,16 +168,35 @@ class YtmDownloadCubit extends PulsrCubit<YtmDownloadState> {
     });
 
     final mapped = <String, YtDownloadItem>{};
+    var hasStatusTransition = false;
+    var hasUnthrottledChange = false;
     for (final task in downloads.tasks.values) {
       final isCanceling = _cancelingVideoIds.contains(task.videoId);
+      final prev = state.itemFor(task.videoId);
       if (isCanceling ||
           (_canceledVideoIds.contains(task.videoId) &&
-              task.status == DownloadStatus.paused)) {
-        mapped[task.videoId] =
-            const YtDownloadItem(status: YtDownloadStatus.canceled);
+              task.status != DownloadStatus.queued)) {
+        final nextItem = const YtDownloadItem(status: YtDownloadStatus.canceled);
+        mapped[task.videoId] = nextItem;
+        if (prev.status != YtDownloadStatus.canceled) {
+          hasStatusTransition = true;
+        }
       } else {
         _canceledVideoIds.remove(task.videoId);
-        mapped[task.videoId] = _mapTask(task);
+        final nextItem = _mapTask(task);
+        mapped[task.videoId] = nextItem;
+        if (prev.status != nextItem.status) {
+          hasStatusTransition = true;
+        } else if (nextItem.status == YtDownloadStatus.running &&
+            nextItem.progress != null &&
+            nextItem.progress! < 1.0) {
+          final lastEmit = _lastEmitTimeByVideoId[task.videoId];
+          if (lastEmit == null || (now - lastEmit >= 200)) {
+            hasUnthrottledChange = true;
+          }
+        } else if (prev != nextItem) {
+          hasUnthrottledChange = true;
+        }
         if (task.status == DownloadStatus.failed) {
           _repoFailedVideoIds.add(task.videoId);
           _admissionFailedVideoIds.remove(task.videoId);
@@ -206,18 +225,31 @@ class YtmDownloadCubit extends PulsrCubit<YtmDownloadState> {
       mapped.putIfAbsent(
           id, () => const YtDownloadItem(status: YtDownloadStatus.canceled));
     }
+    if (mapped.length != state.items.length) {
+      hasStatusTransition = true;
+    }
     _pruneRetainedTerminalEntries(mapped, downloads.tasks);
 
-    safeEmit(YtmDownloadState(items: mapped));
+    if (hasStatusTransition || hasUnthrottledChange) {
+      for (final entry in mapped.entries) {
+        if (state.items[entry.key] != entry.value) {
+          if (_lastEmitTimeByVideoId.length >= _maxThrottleEntries &&
+              !_lastEmitTimeByVideoId.containsKey(entry.key)) {
+            _lastEmitTimeByVideoId.remove(_lastEmitTimeByVideoId.keys.first);
+          }
+          _lastEmitTimeByVideoId[entry.key] = now;
+        }
+      }
+      safeEmit(YtmDownloadState(items: mapped));
+    }
 
     for (final task in downloads.tasks.values) {
       if (task.status == DownloadStatus.complete &&
           !_reconciledVideoIds.contains(task.videoId) &&
           !(_reconcileLocks[task.videoId] ?? false)) {
         _reconcileLocks[task.videoId] = true;
-        _reconciledVideoIds.add(task.videoId);
         _recentlyCompleted[task.videoId] = now;
-// Completed IDs remain in _reconciledVideoIds while task is in downloads.tasks to prevent re-reconciling.
+        // Only mark reconciled once localSongId is present inside _onDownloadComplete.
         unawaited(_onDownloadComplete(task).whenComplete(() {
           _reconcileLocks.remove(task.videoId);
         }));
@@ -282,6 +314,7 @@ class YtmDownloadCubit extends PulsrCubit<YtmDownloadState> {
           duration: Duration.zero,
         ).songId;
     if (localId != null) {
+      _reconciledVideoIds.add(videoId);
       try {
         await _playerCubit.swapReconciledSong(oldId, localId);
       } catch (e, st) {
@@ -289,6 +322,7 @@ class YtmDownloadCubit extends PulsrCubit<YtmDownloadState> {
         // (negative-ID) entry in the queue with no user-visible explanation.
         ErrorLogger.log('Failed to link downloaded file to queue',
             error: e, stackTrace: st, category: 'YtmDownloadCubit');
+        if (isClosed) return;
         emitEffect(const ShowToastEffect(
             'Downloaded file could not be linked to the queue.'));
       }
@@ -410,7 +444,12 @@ class YtmDownloadCubit extends PulsrCubit<YtmDownloadState> {
     if (!getIt.isRegistered<IMusicRepository>()) return false;
     try {
       final result = await getIt<IMusicRepository>().getSongByRemoteId(videoId);
-      return result.isRight() && result.getOrElse((_) => null) != null;
+      final exists = result.isRight() && result.getOrElse((_) => null) != null;
+      if (exists) {
+        _canceledVideoIds.remove(videoId);
+        _repoFailedVideoIds.remove(videoId);
+      }
+      return exists;
     } catch (e, st) {
       ErrorLogger.log('Download library dedupe lookup failed for $videoId',
           error: e, stackTrace: st, category: 'YtmDownloadCubit');

@@ -87,7 +87,16 @@ class _YtmOAuthLoginSheetState extends State<YtmOAuthLoginSheet> {
         });
         return;
       }
-      await getIt<YtmAccountService>().adoptOAuthSession();
+      try {
+        await getIt<YtmAccountService>().adoptOAuthSession();
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _error = context.l10n.browseOauthStartFailed;
+          _busy = false;
+        });
+        return;
+      }
       if (!mounted) return;
       setState(() {
         _success = true;

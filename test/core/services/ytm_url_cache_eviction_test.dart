@@ -309,10 +309,8 @@ void main() {
 
       final entry = cache.get('vid1')!;
       expect(entry.url, 'https://x/b');
-      expect(entry.stream!.url, 'https://x/b');
-      expect(entry.stream!.userAgent, 'NEW-UA');
-      expect(entry.stream!.duration, const Duration(minutes: 3));
-      expect(entry.stream!.container, 'webm');
+      expect(entry.userAgent, 'NEW-UA');
+      expect(entry.stream, isNull);
     });
 
     test('putStream without an expiry gets the default TTL', () {

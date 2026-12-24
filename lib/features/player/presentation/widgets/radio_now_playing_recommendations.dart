@@ -1,6 +1,4 @@
 // lib/features/player/presentation/widgets/radio_now_playing_recommendations.dart
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_colors.dart';
@@ -9,6 +7,7 @@ import '../../../../core/constants/app_spacing.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/services/ambient_sound_service.dart';
 import '../../../../core/theme/aura_theme.dart';
+import '../../../../core/utils/error_logger.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/utils/pulsr_haptics.dart';
 import '../../../../data/db/app_database.dart';
@@ -42,6 +41,32 @@ class RadioNowPlayingRecommendations extends StatelessWidget {
   /// radio capsules (the Quran/ambient offers assume an endless live broadcast).
   static bool shouldShowFor(SongsTableData? song) =>
       SongSource.isLive(song?.source);
+
+  Future<void> _runToggle(
+    BuildContext context,
+    Future<void> Function() task, {
+    required String action,
+  }) async {
+    try {
+      await task();
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to $action',
+        error: e,
+        stackTrace: st,
+        category: 'RadioNowPlayingRecommendations',
+      );
+      if (!context.mounted) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.somethingWentWrong),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +103,11 @@ class RadioNowPlayingRecommendations extends StatelessWidget {
             palette: p,
             onTap: () {
               PulsrHaptics.selectionClick();
-              unawaited(cubit.setQuranModeEnabled(!isQuranOn));
+              _runToggle(
+                context,
+                () => cubit.setQuranModeEnabled(!isQuranOn),
+                action: 'toggle Quran Mode',
+              );
             },
             onLongPress: () {
               PulsrHaptics.mediumImpact();
@@ -103,7 +132,11 @@ class RadioNowPlayingRecommendations extends StatelessWidget {
                 palette: p,
                 onTap: () {
                   PulsrHaptics.selectionClick();
-                  unawaited(ambientService.setEnabled(!isAmbientOn));
+                  _runToggle(
+                    context,
+                    () => ambientService.setEnabled(!isAmbientOn),
+                    action: 'toggle Ambient Sounds',
+                  );
                 },
                 onLongPress: () {
                   PulsrHaptics.mediumImpact();

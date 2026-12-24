@@ -48,18 +48,13 @@ class _AccountPlaylistCard extends StatelessWidget {
                     ExcludeSemantics(
                       child: Hero(
                         tag: 'online_playlist_${playlist.playlistId}',
-                        child: playlist.artworkUrl != null
-                            ? Image.network(
-                                playlist.artworkUrl!,
-                                fit: BoxFit.cover,
-                                cacheWidth: 360,
-                                cacheHeight: 360,
-                                loadingBuilder: (context, child, progress) =>
-                                    progress == null
-                                        ? child
-                                        : _buildFallbackCover(gradientColors),
-                                errorBuilder: (_, __, ___) =>
-                                    _buildFallbackCover(gradientColors),
+                        child: playlist.artworkUrl != null &&
+                                playlist.artworkUrl!.isNotEmpty
+                            ? CachedArtwork(
+                                id: playlist.playlistId.hashCode,
+                                remoteUrl: playlist.artworkUrl,
+                                size: 360,
+                                borderRadius: 0,
                               )
                             : _buildFallbackCover(gradientColors),
                       ),
@@ -228,7 +223,7 @@ class _LikedMusicOnlineCard extends StatelessWidget {
         (error!.toLowerCase().contains('sign in') ||
             error!.toLowerCase().contains('expired'));
     final retryAction =
-        isAuthError ? () => YtmWebLoginSheet.show(context) : onFetch;
+        isAuthError ? () => YtmLoginMethodPickerSheet.show(context) : onFetch;
 
     String subtitle;
     switch (status) {
@@ -477,13 +472,11 @@ class _OnlinePlaylistCard extends StatelessWidget {
                       child: Hero(
                         tag: 'online_playlist_${entry.id}',
                         child: previewArt != null && previewArt.isNotEmpty
-                            ? Image.network(
-                                previewArt,
-                                fit: BoxFit.cover,
-                                cacheWidth: 360,
-                                cacheHeight: 360,
-                                errorBuilder: (_, __, ___) =>
-                                    _buildGradientCover(),
+                            ? CachedArtwork(
+                                id: entry.id.hashCode,
+                                remoteUrl: previewArt,
+                                size: 360,
+                                borderRadius: 0,
                               )
                             : _buildGradientCover(),
                       ),

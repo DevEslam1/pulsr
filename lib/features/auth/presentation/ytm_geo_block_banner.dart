@@ -3,8 +3,13 @@ part of 'ytm_web_login_sheet.dart';
 /// Ensures that any YouTube Music URL carries explicit gl/hl parameters
 /// derived from the device locale (YtmLocale, EG/en fallback).
 String _withGeoParams(String url) {
-  if (!url.contains('music.youtube.com')) return url;
-  return YtmLocale.withLocaleParams(url);
+  final uri = Uri.tryParse(url);
+  final host = uri?.host.toLowerCase();
+  if (host == 'music.youtube.com' ||
+      (host?.endsWith('.music.youtube.com') ?? false)) {
+    return YtmLocale.withLocaleParams(url);
+  }
+  return url;
 }
 
 bool _shouldScanGeoBlockUrl(String url) {

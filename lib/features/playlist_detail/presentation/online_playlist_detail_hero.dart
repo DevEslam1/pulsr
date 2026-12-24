@@ -44,17 +44,11 @@ extension _OnlinePlaylistDetailHero on _OnlinePlaylistDetailScreenState {
                     tag: widget.args.heroTag ??
                         'online_playlist_${widget.args.playlistId}',
                     child: _artworkUrl != null && _artworkUrl!.isNotEmpty
-                        ? Image.network(
-                            _artworkUrl!,
-                            fit: BoxFit.cover,
-                            cacheWidth: 600,
-                            cacheHeight: 360,
-                            loadingBuilder: (context, child, progress) =>
-                                progress == null
-                                    ? child
-                                    : _buildFallbackHeroGradient(ytGradient),
-                            errorBuilder: (_, __, ___) =>
-                                _buildFallbackHeroGradient(ytGradient),
+                        ? CachedArtwork(
+                            id: _cachePlaylistId.hashCode,
+                            remoteUrl: _artworkUrl,
+                            size: 164,
+                            borderRadius: 0,
                           )
                         : _buildFallbackHeroGradient(ytGradient),
                   ),

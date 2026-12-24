@@ -10,22 +10,23 @@ class _OnlineResults extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final playerCubit = context.read<PlayerCubit>();
+    final isOffline = context.select<SettingsCubit?, bool>(
+      (c) => c?.state.offlineOnlyMode ?? false,
+    );
+
+    if (isOffline) {
+      return Semantics(
+        liveRegion: true,
+        child: PulsrEmptyState(
+          icon: Icons.wifi_off_rounded,
+          title: context.l10n.offlineOnlyMode,
+          subtitle: context.l10n.browseYtmSearchScreenDesc,
+        ),
+      );
+    }
 
     return BlocBuilder<YtmSearchCubit, YtmSearchState>(
       builder: (context, state) {
-        final isOffline = context.select<SettingsCubit?, bool>(
-          (c) => c?.state.offlineOnlyMode ?? false,
-        );
-        if (isOffline) {
-          return Semantics(
-            liveRegion: true,
-            child: PulsrEmptyState(
-              icon: Icons.wifi_off_rounded,
-              title: context.l10n.offlineOnlyMode,
-              subtitle: context.l10n.browseYtmSearchScreenDesc,
-            ),
-          );
-        }
 
         final cubit = context.read<YtmSearchCubit>();
         final pending = cubit.isDebouncing;
@@ -234,9 +235,12 @@ class _OnlineResults extends StatelessWidget {
                 },
                 child: NotificationListener<ScrollNotification>(
                   onNotification: (notification) {
-                    if (notification.metrics.extentAfter < 400 &&
+                    if (notification is ScrollUpdateNotification &&
+                        notification.metrics.axis == Axis.vertical &&
+                        notification.metrics.extentAfter < 400 &&
                         cubit.hasMore &&
                         !state.isLoading &&
+                        !state.isLoadingMore &&
                         !state.loadMoreFailed) {
                       unawaited(cubit.loadMore());
                     }
@@ -255,7 +259,7 @@ class _OnlineResults extends StatelessWidget {
                       top: AppSpacing.xxs,
                     ),
                     itemCount: songs.length +
-                        (state.isLoading || state.loadMoreFailed ? 1 : 0),
+                        (state.isLoadingMore || state.loadMoreFailed ? 1 : 0),
                     itemBuilder: (context, index) {
                       if (index >= songs.length) {
                         if (state.loadMoreFailed) {

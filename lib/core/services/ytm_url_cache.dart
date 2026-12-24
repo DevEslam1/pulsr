@@ -331,6 +331,8 @@ class YtmUrlCache {
   }
 
   Future<void> _persistNow(File file) async {
+    final generation = _mutationGeneration;
+    File? tempFile;
     try {
       final list = <Map<String, dynamic>>[];
       for (final e in _cache.entries) {
@@ -362,17 +364,32 @@ class YtmUrlCache {
           },
         });
       }
-      await file.writeAsString(jsonEncode(list), flush: false);
+      final payload = jsonEncode(list);
+      final uniqueSuffix = '${DateTime.now().microsecondsSinceEpoch}_$generation';
+      tempFile = File('${file.path}.$uniqueSuffix.tmp');
+      await tempFile.writeAsString(payload, flush: true);
+      if (_mutationGeneration != generation) {
+        await tempFile.delete().catchError((_) => tempFile!);
+        return;
+      }
+      await tempFile.rename(file.path);
+      tempFile = null;
+
       final identity = await _currentNetworkIdentity();
-      if (identity != null) {
+      if (identity != null && _mutationGeneration == generation) {
         try {
-          await _identityFile(file).writeAsString(identity, flush: false);
+          await _identityFile(file).writeAsString(identity, flush: true);
         } catch (e, st) {
           ErrorLogger.log('Best-effort YtmUrlCache operation failed',
               error: e, stackTrace: st, category: 'YtmUrlCache');
         }
       }
     } catch (e, st) {
+      if (tempFile != null) {
+        try {
+          if (await tempFile.exists()) await tempFile.delete();
+        } catch (_) {}
+      }
       ErrorLogger.log('Best-effort YtmUrlCache operation failed',
           error: e, stackTrace: st, category: 'YtmUrlCache');
     }
@@ -539,23 +556,6 @@ class YtmUrlCache {
       effectiveStream = stream;
     } else if (sameUrl) {
       effectiveStream = previous.stream;
-    } else if (previous?.stream != null) {
-      final ps = previous!.stream!;
-      effectiveStream = YtmStream(
-        videoId: ps.videoId,
-        url: url,
-        mimeType: ps.mimeType,
-        container: ps.container,
-        bitrateKbps: ps.bitrateKbps,
-        duration: ps.duration,
-        title: ps.title,
-        artist: ps.artist,
-        artworkUrl: ps.artworkUrl,
-        userAgent: effectiveUserAgent,
-        cookies: effectiveCookies,
-        loudnessDb: ps.loudnessDb,
-        expiresAt: ps.expiresAt,
-      );
     }
 
     // A verification describes one URL, so it survives only a re-store of that

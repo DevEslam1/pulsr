@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../errors/ytm_error_classifier.dart';
 import '../network/network_access_guard.dart';
 import '../utils/error_logger.dart';
+import '../utils/ytm_locale.dart';
 import 'ytm_account_service.dart';
 import 'ytm_client_version_resolver.dart';
 import 'ytm_oauth_service.dart';
@@ -242,11 +243,14 @@ class YtmWriteSyncService {
           'rt': playbackSeconds.toString(),
         },
       );
-      final headers = await _buildAuthHeaders();
-      if (headers == null) return;
-      final req = http.Request('GET', pingUri)
-        ..followRedirects = false
-        ..headers.addAll(headers);
+      final req = http.Request('GET', pingUri)..followRedirects = false;
+      final isGoogleVideo = pingUri.host.toLowerCase() == 'googlevideo.com' ||
+          pingUri.host.toLowerCase().endsWith('.googlevideo.com');
+      if (!isGoogleVideo) {
+        final headers = await _buildAuthHeaders();
+        if (headers == null) return;
+        req.headers.addAll(headers);
+      }
       final streamed = await _http.send(req).timeout(const Duration(seconds: 8));
       await streamed.stream.drain<void>();
     } catch (e, st) {
@@ -264,8 +268,8 @@ class YtmWriteSyncService {
       'client': <String, dynamic>{
         'clientName': 'WEB_REMIX',
         'clientVersion': _versionResolver.clientVersion,
-        'hl': 'en',
-        'gl': 'US',
+        'hl': YtmLocale.hl(),
+        'gl': YtmLocale.gl(),
         if (_account.sessionVisitorData != null &&
             _account.sessionVisitorData!.isNotEmpty)
           'visitorData': _account.sessionVisitorData,
@@ -280,13 +284,9 @@ class YtmWriteSyncService {
   static bool _isAllowedTrackingUri(Uri uri) {
     if (uri.scheme != 'https') return false;
     final host = uri.host.toLowerCase();
-    if (host.isEmpty) return false;
-    return host == 'youtube.com' ||
-        host.endsWith('.youtube.com') ||
-        host == 'googlevideo.com' ||
-        host.endsWith('.googlevideo.com') ||
-        host == 'google.com' ||
-        host.endsWith('.google.com');
+    return host == 's.youtube.com' ||
+        host == 'music.youtube.com' ||
+        host == 'www.youtube.com';
   }
 
   Future<Map<String, dynamic>?> _postAuthorized(

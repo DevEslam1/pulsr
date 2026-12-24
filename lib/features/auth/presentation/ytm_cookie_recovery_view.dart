@@ -175,6 +175,8 @@ extension _YtmCookieRecoveryView on _YtmWebLoginSheetState {
                   controller: textController,
                   maxLines: 4,
                   enabled: !busy,
+                  autocorrect: false,
+                  enableSuggestions: false,
                   style: TextStyle(
                       color: p.textPrimary,
                       fontSize: AppFontSize.label,
@@ -237,10 +239,21 @@ extension _YtmCookieRecoveryView on _YtmWebLoginSheetState {
                         busy = true;
                         errorText = null;
                       });
-                      final saved = await accountService.saveSession(cookieStr);
-                      final verdict = saved
-                          ? await accountService.validateSessionDetailed()
-                          : SessionValidationResult.invalid;
+                      bool saved;
+                      SessionValidationResult verdict;
+                      try {
+                        saved = await accountService.saveSession(cookieStr);
+                        verdict = saved
+                            ? await accountService.validateSessionDetailed()
+                            : SessionValidationResult.invalid;
+                      } catch (_) {
+                        if (!ctx.mounted) return;
+                        setDialogState(() {
+                          busy = false;
+                          errorText = l10n.browseCookieVerifyOffline;
+                        });
+                        return;
+                      }
                       if (verdict == SessionValidationResult.valid) {
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (context.mounted) {
@@ -248,7 +261,9 @@ extension _YtmCookieRecoveryView on _YtmWebLoginSheetState {
                             _isLoggedIn = true;
                             _detectedCookies = cookieStr;
                           });
-                          Navigator.of(context).pop(true);
+                          if (Navigator.of(context).canPop()) {
+                            Navigator.of(context).pop(true);
+                          }
                         }
                         return;
                       }

@@ -177,6 +177,10 @@ extension _YtmAccountRequest on YtmAccountService {
     int maxAttempts = 3,
     int baseTimeoutSeconds = 15,
   }) async {
+    if (_innertubeClient == null &&
+        await YtmService.isNetworkAccessBlocked(category: 'YTM_ACCOUNT')) {
+      throw const YtmException('YTM_OFFLINE', 'Offline mode active');
+    }
     final breaker =
         getIt.isRegistered<YtmService>() ? getIt<YtmService>().breaker : null;
     if (breaker != null) {
@@ -262,7 +266,8 @@ extension _YtmAccountRequest on YtmAccountService {
             res.statusCode >= 500 ||
             res.statusCode == 403) {
           if (res.statusCode == 429) {
-            YtmRateLimiter.shared.onRateLimited();
+            final retryAfter = int.tryParse(res.headers['retry-after'] ?? '');
+            YtmRateLimiter.shared.onRateLimited(retryAfter);
             breaker?.recordFailure(YtmBlockSignal.rateLimited);
           } else if (res.statusCode == 403) {
             // A single 403 is often a private/members-only/geo refusal, not an
@@ -310,6 +315,8 @@ extension _YtmAccountRequest on YtmAccountService {
           }
         }
         return res;
+      } on YtmException {
+        rethrow;
       } on TimeoutException {
         if (attempt == maxAttempts - 1) {
           throw const YtmException('YTM_TIMEOUT', 'Request timed out');

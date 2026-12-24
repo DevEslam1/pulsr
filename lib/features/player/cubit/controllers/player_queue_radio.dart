@@ -157,6 +157,7 @@ extension PlayerQueueRadio on PlayerQueueController {
     final s = _getState();
     if (!s.isAutoplayEnabled || _isClosed()) return;
     if (s.queue.isEmpty) return;
+    if (isLiveRadio) return;
 
     // Respect Offline Only Mode and Wi-Fi Only Mode before triggering online autoplay.
     if (await NetworkAccessGuard.isBlocked(category: 'PlayerQueueRadio')) {
@@ -253,10 +254,11 @@ extension PlayerQueueRadio on PlayerQueueController {
 
           // Artist limits: max 4 for seed artist, max 2 for other artists (matching BitChord)
           final trackArtist = track.artist.trim().toLowerCase();
-          final limit = (normalizedSeedArtist.isNotEmpty &&
-                  trackArtist.contains(normalizedSeedArtist))
-              ? 4
-              : 2;
+          final seedTokens = _artistTokens(normalizedSeedArtist);
+          final trackTokens = _artistTokens(trackArtist);
+          final isSeedArtist = seedTokens.isNotEmpty &&
+              trackTokens.any((t) => seedTokens.contains(t));
+          final limit = isSeedArtist ? 4 : 2;
           final currentCount = artistCounts[trackArtist] ?? 0;
           if (currentCount >= limit) continue;
 
@@ -342,10 +344,23 @@ extension PlayerQueueRadio on PlayerQueueController {
     }
   }
 
+  static final RegExp _artistSeparator =
+      RegExp(r'\s*(?:,|&|\bfeat\.?|\bft\.?|\bx)\s*', caseSensitive: false);
+
+  static Set<String> _artistTokens(String raw) {
+    if (raw.isEmpty) return const <String>{};
+    return raw
+        .split(_artistSeparator)
+        .map((t) => t.trim())
+        .where((t) => t.isNotEmpty)
+        .toSet();
+  }
+
   /// Tiered shuffle:
   /// - User-queued tracks stay pinned in order at the front of upcoming
   /// - Context tracks and autoplay tracks are shuffled in their respective partitions
   Future<void> tieredShuffle() => _queueMutex.protect(() async {
+        if (_isClosed()) return;
         final state = _getState();
         if (state.queue.length <= 1) return;
 

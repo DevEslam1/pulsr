@@ -12,11 +12,13 @@ import 'package:injectable/injectable.dart';
 import '../constants/channels.dart';
 import '../constants/embedded_browser_ua.dart';
 import '../di/injection.dart';
+import '../network/network_access_guard.dart';
 import '../network/remote_target_policy.dart';
 import '../utils/ytm_locale.dart';
 import 'ytm_account_service.dart';
 import 'ytm_browse_service.dart';
 import 'ytm_client_version_resolver.dart';
+import 'ytm_oauth_service.dart';
 import 'ytm_url_cache.dart';
 import '../../data/audio/hedged_stream_resolver.dart';
 import '../../domain/models/ytm_track.dart';
@@ -63,7 +65,14 @@ class YtmService {
   /// top-level `http.post` paid a fresh handshake per call (~100-400ms).
   /// (Field, not a ctor param, so injectable codegen stays untouched.)
   http.Client? _httpClientField;
+  bool _debugHttpClientInjected = false;
   http.Client get _httpClient => _httpClientField ??= http.Client();
+
+  /// Shared NetworkAccessGuard gate helper for sibling services (e.g.
+  /// `ytm_account_service_request.dart`, which is a `part of` library that
+  /// does not import `network_access_guard.dart` directly).
+  static Future<bool> isNetworkAccessBlocked({String category = 'YTM'}) =>
+      NetworkAccessGuard.isBlocked(category: category);
 
   /// Swaps in a scripted client so tests can drive the InnerTube search
   /// fallback's timing without touching the network.
@@ -73,6 +82,7 @@ class YtmService {
       _httpClientField?.close();
     }
     _httpClientField = client;
+    _debugHttpClientInjected = true;
   }
 
   int _egressEpoch = 0;
@@ -783,6 +793,12 @@ class YtmService {
       nativeStack = st;
       nativeDone = true;
       hedge?.cancel();
+      if (e is YtmException && (e.isOffline || e.isThrottled)) {
+        if (!winner.isCompleted) {
+          winner.completeError(e, st);
+        }
+        return;
+      }
       startFallback();
     });
 
@@ -794,6 +810,10 @@ class YtmService {
     Map<String, dynamic> payloadFields, {
     int limit = 30,
   }) async {
+    if (!_debugHttpClientInjected &&
+        await NetworkAccessGuard.isBlocked(category: 'YTM')) {
+      throw const YtmException('YTM_OFFLINE', 'Offline mode active');
+    }
     String apiKey = YtmClientVersionResolver.fallbackApiKey;
     String clientVersion = YtmClientVersionResolver.fallbackClientVersion;
     if (getIt.isRegistered<YtmClientVersionResolver>()) {
@@ -834,13 +854,20 @@ class YtmService {
         headers['X-Goog-Visitor-Id'] = visitorData;
       }
       if (account.isLoggedIn) {
-        final cookies = account.cookies;
-        if (cookies != null && cookies.isNotEmpty) {
-          headers['Cookie'] = cookies;
-          final authHeader =
-              YtmAccountService.buildAuthorizationHeader(cookies);
-          if (authHeader != null) {
-            headers['Authorization'] = authHeader;
+        if (account.isOAuthSession) {
+          final token = YtmOAuthService.shared.accessToken;
+          if (token != null && token.isNotEmpty) {
+            headers['Authorization'] = 'Bearer $token';
+          }
+        } else {
+          final cookies = account.cookies;
+          if (cookies != null && cookies.isNotEmpty) {
+            headers['Cookie'] = cookies;
+            final authHeader =
+                YtmAccountService.buildAuthorizationHeader(cookies);
+            if (authHeader != null) {
+              headers['Authorization'] = authHeader;
+            }
           }
         }
       }
@@ -1068,7 +1095,10 @@ class YtmService {
       String? artist,
       Duration? duration,
       bool allowAlternateFallback = true}) {
+    final key =
+        '$videoId:${YtmUrlCache.qualitySlot(quality, preferM4a: preferM4a)}';
     if (forceRefresh) {
+      _inFlightStreamResolves.remove(key);
       return _resolveStreamInner(videoId,
           quality: quality,
           forceRefresh: true,
@@ -1088,8 +1118,6 @@ class YtmService {
           duration: duration,
           allowAlternateFallback: allowAlternateFallback);
     }
-    final key =
-        '$videoId:${YtmUrlCache.qualitySlot(quality, preferM4a: preferM4a)}';
     final existing = _inFlightStreamResolves[key];
     if (existing != null) {
       // Join the in-flight resolve; do not wrap it in a substitute search per
@@ -1209,7 +1237,7 @@ class YtmService {
       if (err.isBotBlocked) return 6;
       if (err.isIpBlocked) return 5;
       if (err.isThrottled) return 4;
-      if (err.isAuth) return 3;
+      if (err.isAuth || err.isAgeRestricted) return 3;
       if (err.isOffline || err.code == 'YTM_TIMEOUT') return 2;
       return 1;
     }
@@ -1291,6 +1319,8 @@ class YtmService {
         accountService.isLoggedIn &&
         (accountService.dataSyncId?.trim().isNotEmpty ?? false);
 
+    final winner = Completer<YtmStream?>();
+
     // 1. Direct authenticated YouTube Music InnerTube Player API if logged in
     Future<YtmStream?> runAccountTier() async {
       try {
@@ -1342,7 +1372,7 @@ class YtmService {
               // putStream, not put: the entry keeps the real container, MIME and
               // bitrate. put() alone let a later cache hit rebuild the stream by
               // guessing them from the URL, which wrote Opus bytes into a .m4a.
-              if (sameEgress()) {
+              if (!winner.isCompleted && sameEgress()) {
                 urlCache?.putStream(directStream, quality: cacheQuality);
                 _noteResolveSuccess(videoId: videoId);
                 recordLoudness(videoId, directStream.loudnessDb);
@@ -1371,7 +1401,8 @@ class YtmService {
         // same result. A transport failure is excluded on purpose: the next tier
         // may well have a route (remote backend), and cooling down on an offline
         // blip is what made a one-second signal drop look like an IP block.
-        if (sameEgress() &&
+        if (!winner.isCompleted &&
+            sameEgress() &&
             !inBotCooldown &&
             e is YtmException &&
             (e.isBotBlocked || e.isThrottled || e.isIpBlocked)) {
@@ -1424,7 +1455,7 @@ class YtmService {
             ErrorLogger.log('Non-critical YTM operation failed',
                 error: e, stackTrace: st, category: 'YTM');
           }
-          if (sameEgress()) {
+          if (!winner.isCompleted && sameEgress()) {
             urlCache?.putStream(stream, quality: cacheQuality);
             _noteResolveSuccess(videoId: videoId);
             recordLoudness(videoId, stream.loudnessDb);
@@ -1440,7 +1471,8 @@ class YtmService {
         nativeError = e;
         // The cooldown short-circuit itself must not extend the window, or a
         // retry loop would hold it open forever (fixed window from first hit).
-        if (sameEgress() &&
+        if (!winner.isCompleted &&
+            sameEgress() &&
             !inBotCooldown &&
             e is YtmException &&
             (e.isBotBlocked || e.isThrottled || e.isIpBlocked)) {
@@ -1450,7 +1482,6 @@ class YtmService {
       return null;
     }
 
-    final winner = Completer<YtmStream?>();
     YtmStream? accountResult;
     YtmStream? nativeResult;
     var accountDone = false;
@@ -1620,6 +1651,11 @@ class YtmService {
           'the account itself is not age-verified; no client can pass it');
     }
 
+    // Re-read cooldown state after awaiting the primary race: either Tier-1 or
+    // Tier-2 may have just triggered a bot/video cooldown.
+    inBotCooldown = isBotCoolingDown;
+    final coolingDownVideoNow = isVideoCoolingDown(videoId);
+
     // 2.9 While an egress block is active, the pure-Dart sweep below pays three
     // 12s client timeouts for the same refusal. Surface the structured block
     // immediately so the UI can explain it and the queue can skip on instead of
@@ -1635,7 +1671,7 @@ class YtmService {
       throw const YtmException('BOT_CHALLENGE',
           'YouTube is blocking this network. Try another connection or a proxy.');
     }
-    if (videoCoolingDown) {
+    if (coolingDownVideoNow) {
       if (allowAlternateFallback && title != null && title.trim().isNotEmpty) {
         final altStream = await resolveAlternateStream(
           title,

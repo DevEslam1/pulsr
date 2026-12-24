@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:injectable/injectable.dart';
 import '../../domain/models/ytm_track.dart';
+import '../di/injection.dart';
 import '../utils/error_logger.dart';
 import '../utils/l10n_holder.dart';
+import 'ytm_browse_disk_cache.dart';
 import 'ytm_service.dart';
 
 class YtmBrowseItem {
@@ -61,22 +63,62 @@ typedef YtmClockFn = DateTime Function();
 class YtmBrowseService {
   final YtmService _ytmService;
   final YtmClockFn _now;
+  final YtmBrowseDiskCache? _diskCache;
   static const Duration _cacheTtl = Duration(hours: 6);
   DateTime? _lastFetchTime;
+  final Map<String, DateTime> _sectionLastFetchTime = {};
   List<YtmBrowseSection>? _cachedSections;
   Completer<List<YtmBrowseSection>>? _pendingFeed;
   int _cacheEpoch = 0;
+  bool _diskHydrated = false;
 
   @factoryMethod
   static YtmBrowseService create(YtmService ytmService) =>
       YtmBrowseService(ytmService);
 
-  YtmBrowseService(this._ytmService, {YtmClockFn? clock})
-      : _now = clock ?? DateTime.now;
+  YtmBrowseService(
+    this._ytmService, {
+    YtmClockFn? clock,
+    YtmBrowseDiskCache? diskCache,
+  })  : _now = clock ?? DateTime.now,
+        _diskCache = diskCache ??
+            (getIt.isRegistered<YtmBrowseDiskCache>()
+                ? getIt<YtmBrowseDiskCache>()
+                : null);
 
   /// When the feed currently held in memory was fetched, or null when nothing
   /// is cached. The screen renders this as a "last updated" stamp.
   DateTime? get lastFetchTime => _lastFetchTime;
+
+  bool _isCacheFresh(DateTime now) {
+    final cached = _cachedSections;
+    if (cached == null || cached.isEmpty) return false;
+    for (final section in cached) {
+      final fetched = _sectionLastFetchTime[section.id] ?? _lastFetchTime;
+      if (fetched == null || now.difference(fetched) >= _cacheTtl) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Future<void> _hydrateFromDiskIfNeeded() async {
+    final diskCache = _diskCache;
+    if (_diskHydrated || _cachedSections != null || diskCache == null) return;
+    _diskHydrated = true;
+    try {
+      final snapshot = await diskCache.load();
+      if (snapshot == null || snapshot.sections.isEmpty) return;
+      if (_cachedSections != null) return;
+      _cachedSections = snapshot.sections;
+      _lastFetchTime = snapshot.fetchedAt;
+      for (final s in snapshot.sections) {
+        _sectionLastFetchTime[s.id] = snapshot.fetchedAt;
+      }
+    } catch (e, st) {
+      ErrorLogger.logSwallowed('YtmBrowseService._hydrateFromDiskIfNeeded', e, st);
+    }
+  }
 
   /// Clears in-memory browse feed cache upon network/region changes.
   ///
@@ -87,6 +129,7 @@ class YtmBrowseService {
     _cacheEpoch++;
     _cachedSections = null;
     _lastFetchTime = null;
+    _sectionLastFetchTime.clear();
     final pending = _pendingFeed;
     _pendingFeed = null;
     if (pending != null && !pending.isCompleted) {
@@ -100,10 +143,11 @@ class YtmBrowseService {
   /// last cached feed is served when one exists; otherwise the error is
   /// rethrown so the screen can distinguish "offline" from "no recommendations".
   Future<List<YtmBrowseSection>> getHomeFeed({bool force = false}) async {
-    if (!force && _cachedSections != null && _lastFetchTime != null) {
-      if (_now().difference(_lastFetchTime!) < _cacheTtl) {
-        return _cachedSections!;
-      }
+    if (!force && _cachedSections == null && _diskCache != null) {
+      await _hydrateFromDiskIfNeeded();
+    }
+    if (!force && _isCacheFresh(_now())) {
+      return _cachedSections!;
     }
     if (_pendingFeed != null) return _pendingFeed!.future;
     final epoch = _cacheEpoch;
@@ -133,9 +177,11 @@ class YtmBrowseService {
         guarded(() => _getNewReleases(strict: true)),
         guarded(() => _getMoodsAndGenres(strict: true)),
       ]);
-      final charts = results[0];
-      final newReleases = results[1];
-      final moods = results[2];
+      final seenIds = <String>{};
+      final seenTitleArtist = <String>{};
+      final charts = _dedupeItems(results[0], seenIds, seenTitleArtist);
+      final newReleases = _dedupeItems(results[1], seenIds, seenTitleArtist);
+      final moods = _dedupeItems(results[2], seenIds, seenTitleArtist);
 
       final rawSections = [
         YtmBrowseSection(
@@ -168,8 +214,15 @@ class YtmBrowseService {
         Error.throwWithStackTrace(error, firstStack ?? StackTrace.current);
       }
       if (epoch == _cacheEpoch && sections.isNotEmpty) {
+        final now = _now();
         _cachedSections = sections;
-        _lastFetchTime = _now();
+        _lastFetchTime = now;
+        for (final s in sections) {
+          _sectionLastFetchTime[s.id] = now;
+        }
+        if (_diskCache != null) {
+          unawaited(_diskCache!.save(sections, now));
+        }
       }
       // Complete the completer captured at fetch start, not the field: if
       // clearCache() (or a later getHomeFeed) swapped _pendingFeed meanwhile,
@@ -224,6 +277,7 @@ class YtmBrowseService {
     );
     final cached = _cachedSections;
     if (epoch == _cacheEpoch && cached != null && items.isNotEmpty) {
+      final now = _now();
       var found = false;
       final updated = <YtmBrowseSection>[
         for (final existing in cached)
@@ -239,7 +293,11 @@ class YtmBrowseService {
         updated.add(refreshed);
       }
       _cachedSections = List<YtmBrowseSection>.unmodifiable(updated);
-      _lastFetchTime = _now();
+      _sectionLastFetchTime[id] = now;
+      _lastFetchTime = now;
+      if (_diskCache != null) {
+        unawaited(_diskCache!.save(_cachedSections!, now));
+      }
     }
     return refreshed;
   }
@@ -257,17 +315,47 @@ class YtmBrowseService {
     }
   }
 
-  static List<YtmBrowseItem> _mapTracks(List<YtmTrack> tracks) => tracks
-      .take(8)
-      .map((t) => YtmBrowseItem(
-            id: t.videoId,
-            title: t.title,
-            subtitle: t.artist,
-            artworkUrl: t.artworkUrl,
-            type: 'song',
-            duration: t.duration,
-          ))
-      .toList();
+  static List<YtmBrowseItem> _dedupeItems(
+    List<YtmBrowseItem> items,
+    Set<String> seenIds,
+    Set<String> seenTitleArtist,
+  ) {
+    final result = <YtmBrowseItem>[];
+    for (final item in items) {
+      if (item.id.isNotEmpty && !seenIds.add(item.id)) continue;
+      final normKey =
+          '${item.title.trim().toLowerCase()}|${item.subtitle.trim().toLowerCase()}';
+      if (normKey != '|' && !seenTitleArtist.add(normKey)) continue;
+      result.add(item);
+    }
+    return result;
+  }
+
+  static bool _shouldShortCircuit(Object error) =>
+      error is YtmException &&
+      (error.isOffline || error.isThrottled || error.isBotBlocked);
+
+  static List<YtmBrowseItem> _mapTracks(List<YtmTrack> tracks) {
+    final seenIds = <String>{};
+    final seenTitleArtist = <String>{};
+    final mapped = <YtmBrowseItem>[];
+    for (final t in tracks) {
+      if (mapped.length >= 8) break;
+      if (t.videoId.isNotEmpty && !seenIds.add(t.videoId)) continue;
+      final normKey =
+          '${t.title.trim().toLowerCase()}|${t.artist.trim().toLowerCase()}';
+      if (normKey != '|' && !seenTitleArtist.add(normKey)) continue;
+      mapped.add(YtmBrowseItem(
+        id: t.videoId,
+        title: t.title,
+        subtitle: t.artist,
+        artworkUrl: t.artworkUrl,
+        type: 'song',
+        duration: t.duration,
+      ));
+    }
+    return mapped;
+  }
 
   /// Fetches Top Charts.
   Future<List<YtmBrowseItem>> getTrendingCharts() => _getTrendingCharts();
@@ -283,6 +371,10 @@ class YtmBrowseService {
     } catch (e, st) {
       lastError = e;
       lastStack = st;
+      if (_shouldShortCircuit(e)) {
+        if (strict) Error.throwWithStackTrace(e, st);
+        return const [];
+      }
     }
 
     try {
@@ -291,6 +383,10 @@ class YtmBrowseService {
     } catch (e, st) {
       lastError = e;
       lastStack = st;
+      if (_shouldShortCircuit(e)) {
+        if (strict) Error.throwWithStackTrace(e, st);
+        return const [];
+      }
     }
 
     try {
@@ -323,6 +419,10 @@ class YtmBrowseService {
     } catch (e, st) {
       lastError = e;
       lastStack = st;
+      if (_shouldShortCircuit(e)) {
+        if (strict) Error.throwWithStackTrace(e, st);
+        return const [];
+      }
     }
 
     try {
@@ -357,6 +457,10 @@ class YtmBrowseService {
     } catch (e, st) {
       lastError = e;
       lastStack = st;
+      if (_shouldShortCircuit(e)) {
+        if (strict) Error.throwWithStackTrace(e, st);
+        return const [];
+      }
     }
 
     try {

@@ -107,7 +107,7 @@ void main() {
     expect(find.byType(SongTile), findsNWidgets(2));
 
     await tester.enterText(find.byType(TextField), 'Second');
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
 
     expect(find.byType(SongTile), findsOneWidget);
     expect(find.text('Second Track'), findsOneWidget);

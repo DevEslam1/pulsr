@@ -13,6 +13,7 @@ import '../../../core/theme/aura_theme.dart';
 import '../../../core/widgets/cached_artwork.dart';
 import '../../../core/widgets/pulsr_back_button.dart';
 import '../../../core/widgets/shimmer_skeleton.dart';
+import '../../../data/db/app_database.dart';
 import '../../auth/presentation/ytm_online_recovery_banner.dart';
 import '../../player/cubit/player_cubit.dart';
 import '../../settings/cubit/settings_cubit.dart';
@@ -40,9 +41,11 @@ class YtmAlbumDetailScreen extends StatefulWidget {
 
 class _YtmAlbumDetailScreenState extends State<YtmAlbumDetailScreen> {
   YtmAlbumDetails? _album;
+  List<SongsTableData> _trackSongData = const [];
   bool _isLoading = true;
   bool _isDownloadingAll = false;
   Object? _error;
+  int _fetchGen = 0;
 
   @override
   void initState() {
@@ -50,7 +53,19 @@ class _YtmAlbumDetailScreenState extends State<YtmAlbumDetailScreen> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant YtmAlbumDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.browseId != widget.browseId) {
+      _album = null;
+      _trackSongData = const [];
+      _isDownloadingAll = false;
+      _load();
+    }
+  }
+
   Future<void> _load() async {
+    final gen = ++_fetchGen;
     final isOffline =
         context.read<SettingsCubit?>()?.state.offlineOnlyMode ?? false;
     if (isOffline) {
@@ -68,7 +83,7 @@ class _YtmAlbumDetailScreenState extends State<YtmAlbumDetailScreen> {
     try {
       final service = getIt<YtmEntityBrowseService>();
       final album = await service.fetchAlbum(widget.browseId);
-      if (!mounted) return;
+      if (!mounted || gen != _fetchGen) return;
       if (album == null) {
         setState(() {
           _isLoading = false;
@@ -76,12 +91,15 @@ class _YtmAlbumDetailScreenState extends State<YtmAlbumDetailScreen> {
         });
         return;
       }
+      final memoized =
+          album.tracks.map((t) => t.toSongData()).toList(growable: false);
       setState(() {
         _album = album;
+        _trackSongData = memoized;
         _isLoading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || gen != _fetchGen) return;
       setState(() {
         _isLoading = false;
         _error = e;
@@ -99,18 +117,35 @@ class _YtmAlbumDetailScreenState extends State<YtmAlbumDetailScreen> {
     }
     setState(() => _isDownloadingAll = true);
     try {
-      final songs = album.tracks.map((t) => t.toSongData()).toList();
-      await getIt<YtmDownloadCubit>().downloadAllDetailed(songs);
+      final songs = _trackSongData.isNotEmpty
+          ? _trackSongData
+          : album.tracks.map((t) => t.toSongData()).toList(growable: false);
+      final report =
+          await getIt<YtmDownloadCubit>().downloadAllDetailed(songs);
       if (!mounted) return;
       final isAr = Localizations.localeOf(context).languageCode == 'ar';
+      final String message;
+      if (report.queued > 0) {
+        message = isAr
+            ? 'تمت إضافة ${report.queued} أغاني لقائمة التحميل'
+            : 'Queued ${report.queued} tracks for download';
+      } else if (report.failed > 0) {
+        message = report.firstError ??
+            (isAr ? 'تعذّر تحميل الألبوم' : 'Could not download album');
+      } else if (report.skippedLocal > 0 && report.alreadyActive == 0) {
+        message =
+            isAr ? 'الألبوم محمّل بالفعل' : 'Album is already downloaded';
+      } else if (report.alreadyActive > 0) {
+        message = isAr
+            ? 'الألبوم قيد التحميل بالفعل'
+            : 'Album is already downloading';
+      } else {
+        message = isAr
+            ? 'لا توجد أغاني جديدة للتحميل'
+            : 'No new tracks to download';
+      }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isAr
-                ? 'تمت إضافة الألبوم لقائمة التحميل'
-                : 'Queued album for download',
-          ),
-        ),
+        SnackBar(content: Text(message)),
       );
     } finally {
       if (mounted) setState(() => _isDownloadingAll = false);
@@ -224,16 +259,12 @@ class _YtmAlbumDetailScreenState extends State<YtmAlbumDetailScreen> {
                               alignment: WrapAlignment.center,
                               children: [
                                 FilledButton.icon(
-                                  onPressed: _album == null ||
-                                          _album!.tracks.isEmpty
+                                  onPressed: _trackSongData.isEmpty
                                       ? null
                                       : () {
-                                          final songs = _album!.tracks
-                                              .map((t) => t.toSongData())
-                                              .toList();
                                           context.read<PlayerCubit>().playSong(
-                                                songs.first,
-                                                queue: songs,
+                                                _trackSongData.first,
+                                                queue: _trackSongData,
                                                 queueIndex: 0,
                                               );
                                         },
@@ -241,13 +272,10 @@ class _YtmAlbumDetailScreenState extends State<YtmAlbumDetailScreen> {
                                   label: Text(isAr ? 'تشغيل الكل' : 'Play All'),
                                 ),
                                 OutlinedButton.icon(
-                                  onPressed: _album == null ||
-                                          _album!.tracks.isEmpty
+                                  onPressed: _trackSongData.isEmpty
                                       ? null
                                       : () {
-                                          final songs = _album!.tracks
-                                              .map((t) => t.toSongData())
-                                              .toList()
+                                          final songs = _trackSongData.toList()
                                             ..shuffle();
                                           context.read<PlayerCubit>().playSong(
                                                 songs.first,
@@ -260,7 +288,9 @@ class _YtmAlbumDetailScreenState extends State<YtmAlbumDetailScreen> {
                                   label: Text(isAr ? 'عشوائي' : 'Shuffle'),
                                 ),
                                 OutlinedButton.icon(
-                                  onPressed: _isDownloadingAll
+                                  onPressed: _isDownloadingAll ||
+                                          _album == null ||
+                                          _album!.tracks.isEmpty
                                       ? null
                                       : _downloadAll,
                                   icon: Icon(
@@ -283,7 +313,7 @@ class _YtmAlbumDetailScreenState extends State<YtmAlbumDetailScreen> {
                       itemCount: _album?.tracks.length ?? 0,
                       itemBuilder: (context, index) {
                         final track = _album!.tracks[index];
-                        final song = track.toSongData();
+                        final song = _trackSongData[index];
                         return ListTile(
                           leading: SizedBox(
                             width: 28,
@@ -314,12 +344,9 @@ class _YtmAlbumDetailScreenState extends State<YtmAlbumDetailScreen> {
                           ),
                           trailing: YtmDownloadButton(song: song, iconSize: 20),
                           onTap: () {
-                            final queue = _album!.tracks
-                                .map((t) => t.toSongData())
-                                .toList();
                             context.read<PlayerCubit>().playSong(
-                                  queue[index],
-                                  queue: queue,
+                                  _trackSongData[index],
+                                  queue: _trackSongData,
                                   queueIndex: index,
                                 );
                           },

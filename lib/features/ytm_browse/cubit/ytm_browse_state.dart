@@ -19,6 +19,7 @@ enum YtmBrowseFailureReason {
   geoBlocked,
   botBlocked,
   unavailable,
+  empty,
   unknown,
 }
 

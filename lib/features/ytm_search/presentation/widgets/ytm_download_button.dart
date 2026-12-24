@@ -104,10 +104,11 @@ class YtmDownloadButton extends StatelessWidget {
       selector: (state) => state.itemFor(videoId),
       builder: (context, item) {
         final isAlreadyLocal = song.source == SongSource.local &&
+            !song.isMissing &&
             (song.remoteId != null && song.remoteId!.isNotEmpty);
 
         final Widget child;
-        if (isAlreadyLocal || item.status == YtDownloadStatus.done) {
+        if (isAlreadyLocal) {
           child = SizedBox(
             key: const ValueKey('ytm_dl_done'),
             width: AppSpacing.s40,
@@ -130,6 +131,28 @@ class YtmDownloadButton extends StatelessWidget {
           );
         } else {
           switch (item.status) {
+            case YtDownloadStatus.done:
+              child = SizedBox(
+                key: const ValueKey('ytm_dl_done'),
+                width: AppSpacing.s40,
+                height: 40,
+                child: Center(
+                  child: Container(
+                    width: iconSize + 10,
+                    height: iconSize + 10,
+                    decoration: BoxDecoration(
+                      color: tintColor.withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.download_done_rounded,
+                      size: iconSize,
+                      color: tintColor,
+                    ),
+                  ),
+                ),
+              );
+              break;
             case YtDownloadStatus.queued:
             case YtDownloadStatus.running:
               final isRunning = item.status == YtDownloadStatus.running;
@@ -214,18 +237,6 @@ class YtmDownloadButton extends StatelessWidget {
                     PulsrHaptics.selectionClick();
                     cubit.download(song);
                   },
-                ),
-              );
-              break;
-            case YtDownloadStatus.done:
-              child = SizedBox(
-                key: const ValueKey('ytm_dl_done'),
-                width: AppSpacing.s40,
-                height: 40,
-                child: Icon(
-                  Icons.download_done_rounded,
-                  size: iconSize,
-                  color: tintColor,
                 ),
               );
               break;

@@ -316,7 +316,7 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
   // runtime so the UA string matches the engine's Client Hints exactly.
   String get mobileUserAgent => _resolvedUserAgent;
 
-  static final String _ytmBrowseGuardJs = '''
+  static String _buildYtmBrowseGuardJs() => '''
 (function () {
   'use strict';
   try {
@@ -469,21 +469,24 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
   /// the embedded WebView even after the UA string has been spoofed.
   /// Also injects browse guard & viewport scripts to ensure the full YouTube
   /// Music web player renders instead of Google Play redirects.
-  static final UnmodifiableListView<UserScript> _antiFingerPrintScripts =
+  static UnmodifiableListView<UserScript> _buildAntiFingerPrintScripts() =>
       UnmodifiableListView<UserScript>([
-    UserScript(
-      source: EmbeddedBrowserUa.antiFingerprint,
-      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-    ),
-    UserScript(
-      source: _ytmBrowseGuardJs,
-      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-    ),
-    UserScript(
-      source: _ytmViewportEnforceJs,
-      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
-    ),
-  ]);
+        UserScript(
+          source: EmbeddedBrowserUa.antiFingerprint,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+        ),
+        UserScript(
+          source: _buildYtmBrowseGuardJs(),
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+        ),
+        UserScript(
+          source: _ytmViewportEnforceJs,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+        ),
+      ]);
+
+  static UnmodifiableListView<UserScript> _antiFingerPrintScripts =
+      _buildAntiFingerPrintScripts();
 
   /// Phrases that are, on their own, proof of Google's embedded-browser block.
   static const List<String> _blockPhrases = [
@@ -622,6 +625,7 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
           ? _uaFor(_uaIdentityOverride!)
           : _resolvedUserAgent;
 
+      _antiFingerPrintScripts = _buildAntiFingerPrintScripts();
       _settings = YtmWebLoginSheet.buildDefaultSettings(userAgent: initialUa);
 
       _hintTimer = Timer(const Duration(seconds: 30), () {
@@ -993,9 +997,13 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
       if (combinedCookies.isNotEmpty &&
           YtmAccountService.looksLikeSignedInCookies(combinedCookies)) {
         if (!_isLoggedIn) {
+          final saved = await accountService.saveSession(combinedCookies);
+          if (!saved) return false;
           _isLoggedIn = true;
           _detectedCookies = combinedCookies;
-          await accountService.saveSession(combinedCookies);
+          _pollState = _AuthPollState.done;
+          _authPollTimer?.cancel();
+          _authPollTimer = null;
           if (mounted && !_disposed) {
             setState(() {});
             // Navigate to music.youtube.com to complete the OAuth redirect
@@ -1033,9 +1041,13 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
         cookies.isNotEmpty &&
         YtmAccountService.looksLikeSignedInCookies(cookies)) {
       if (!_isLoggedIn) {
+        final saved = await accountService.saveSession(cookies);
+        if (!saved) return false;
         _isLoggedIn = true;
         _detectedCookies = cookies;
-        await accountService.saveSession(cookies);
+        _pollState = _AuthPollState.done;
+        _authPollTimer?.cancel();
+        _authPollTimer = null;
         if (mounted && !_disposed) {
           setState(() {});
           if (!widget.isBrowseMode) {
@@ -1063,9 +1075,13 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
         if (cookieStr.isNotEmpty &&
             YtmAccountService.looksLikeSignedInCookies(cookieStr)) {
           if (!_isLoggedIn) {
+            final saved = await accountService.saveSession(cookieStr);
+            if (!saved) return false;
             _isLoggedIn = true;
             _detectedCookies = cookieStr;
-            await accountService.saveSession(cookieStr);
+            _pollState = _AuthPollState.done;
+            _authPollTimer?.cancel();
+            _authPollTimer = null;
             if (mounted && !_disposed) {
               setState(() {});
               if (!widget.isBrowseMode) {

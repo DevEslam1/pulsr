@@ -228,7 +228,7 @@ void main() {
       expect(
           YtmErrorClassifier.isUrlBurned(
               const YtmException('YTM_429', 'HTTP 429 Retry-After: 30')),
-          isTrue);
+          isFalse);
       expect(
           YtmErrorClassifier.isUrlBurned(Exception('HTTP 410 Gone')), isTrue);
       expect(
@@ -276,7 +276,7 @@ void main() {
               Exception('Sign in to confirm you’re not a bot')),
           isTrue);
       expect(YtmErrorClassifier.isUrlBurned(Exception('Too many requests')),
-          isTrue);
+          isFalse);
     });
   });
 

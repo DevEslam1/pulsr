@@ -234,7 +234,7 @@ void main() {
     await pump(tester, title: 'Mix', initialTracks: _tracks);
 
     await tester.enterText(find.byType(TextField), 'zzzznomatch');
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
 
     expect(find.textContaining('No songs match'), findsOneWidget);
   });

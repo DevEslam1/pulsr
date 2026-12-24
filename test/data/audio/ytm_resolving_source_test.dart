@@ -18,6 +18,7 @@ import 'package:pulsr/core/services/ytm_cache_manager.dart';
 import 'package:pulsr/core/services/ytm_url_cache.dart';
 import 'package:pulsr/core/telemetry/clock.dart';
 import 'package:pulsr/data/audio/ytm_resolving_source.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// path_provider has no implementation in a host test, and YtmCacheManager needs
 /// the application-support directory to place the byte cache. Answering the
@@ -30,6 +31,7 @@ void main() {
   late Directory tempRoot;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     tempRoot = Directory.systemTemp.createTempSync('ytm_src_test');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_pathProviderChannel, (call) async {
@@ -501,13 +503,17 @@ void main() {
 
   group('YtmResolvingSource.isUrlBurned', () {
     test('a refusal from googlevideo burns the URL', () {
-      for (final status in const [401, 403, 404, 407, 410, 416, 429]) {
+      for (final status in const [401, 403, 404, 407, 410, 416]) {
         expect(
             YtmResolvingSource.isUrlBurned(
                 Exception('HTTP Status Error: $status')),
             isTrue,
             reason: '$status means this URL will never serve bytes again');
       }
+      expect(
+          YtmResolvingSource.isUrlBurned(Exception('HTTP Status Error: 429')),
+          isFalse,
+          reason: '429 is rate-limiting, not a burned URL');
     });
 
     test('a dropped connection does not', () {
@@ -551,7 +557,7 @@ void main() {
               Exception('Sign in to confirm you are not a bot')),
           isTrue);
       expect(YtmResolvingSource.isUrlBurned(Exception('Too many requests')),
-          isTrue);
+          isFalse);
     });
   });
 

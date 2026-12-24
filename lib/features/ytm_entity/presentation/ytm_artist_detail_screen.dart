@@ -14,6 +14,7 @@ import '../../../core/theme/aura_theme.dart';
 import '../../../core/widgets/cached_artwork.dart';
 import '../../../core/widgets/pulsr_back_button.dart';
 import '../../../core/widgets/shimmer_skeleton.dart';
+import '../../../data/db/app_database.dart';
 import '../../auth/presentation/ytm_online_recovery_banner.dart';
 import '../../player/cubit/player_cubit.dart';
 import '../../settings/cubit/settings_cubit.dart';
@@ -40,10 +41,12 @@ class YtmArtistDetailScreen extends StatefulWidget {
 
 class _YtmArtistDetailScreenState extends State<YtmArtistDetailScreen> {
   YtmArtistDetails? _artist;
+  List<SongsTableData> _topSongData = const [];
   bool _isLoading = true;
   bool _isSubscribed = false;
   bool _isSubscribing = false;
   Object? _error;
+  int _fetchGen = 0;
 
   @override
   void initState() {
@@ -51,7 +54,20 @@ class _YtmArtistDetailScreenState extends State<YtmArtistDetailScreen> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant YtmArtistDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.channelId != widget.channelId) {
+      _artist = null;
+      _topSongData = const [];
+      _isSubscribed = false;
+      _isSubscribing = false;
+      _load();
+    }
+  }
+
   Future<void> _load() async {
+    final gen = ++_fetchGen;
     final isOffline =
         context.read<SettingsCubit?>()?.state.offlineOnlyMode ?? false;
     if (isOffline) {
@@ -69,7 +85,7 @@ class _YtmArtistDetailScreenState extends State<YtmArtistDetailScreen> {
     try {
       final service = getIt<YtmEntityBrowseService>();
       final details = await service.fetchArtist(widget.channelId);
-      if (!mounted) return;
+      if (!mounted || gen != _fetchGen) return;
       if (details == null) {
         setState(() {
           _isLoading = false;
@@ -77,13 +93,16 @@ class _YtmArtistDetailScreenState extends State<YtmArtistDetailScreen> {
         });
         return;
       }
+      final memoized =
+          details.topSongs.map((t) => t.toSongData()).toList(growable: false);
       setState(() {
         _artist = details;
+        _topSongData = memoized;
         _isSubscribed = details.isSubscribed;
         _isLoading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || gen != _fetchGen) return;
       setState(() {
         _isLoading = false;
         _error = e;
@@ -99,19 +118,39 @@ class _YtmArtistDetailScreenState extends State<YtmArtistDetailScreen> {
       return;
     }
     final next = !_isSubscribed;
+    final channelId = widget.channelId;
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
     setState(() {
       _isSubscribing = true;
       _isSubscribed = next;
     });
-    final ok = await sync.setArtistSubscription(
-      widget.channelId,
-      subscribe: next,
-    );
-    if (!mounted) return;
-    setState(() {
-      _isSubscribing = false;
-      if (!ok) _isSubscribed = !next;
-    });
+    var ok = false;
+    try {
+      ok = await sync.setArtistSubscription(
+        channelId,
+        subscribe: next,
+      );
+    } catch (_) {
+      ok = false;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubscribing = false;
+          if (!ok) _isSubscribed = !next;
+        });
+        if (!ok) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isAr
+                    ? 'تعذّر تحديث الاشتراك. حاول مرة أخرى.'
+                    : 'Could not update subscription. Please try again.',
+              ),
+            ),
+          );
+        }
+      }
+    }
   }
 
   @override
@@ -210,28 +249,22 @@ class _YtmArtistDetailScreenState extends State<YtmArtistDetailScreen> {
                       spacing: AppSpacing.xs,
                       runSpacing: AppSpacing.xs,
                       children: [
-                        if (_artist!.topSongs.isNotEmpty)
+                        if (_topSongData.isNotEmpty)
                           FilledButton.icon(
                             onPressed: () {
-                              final songs = _artist!.topSongs
-                                  .map((t) => t.toSongData())
-                                  .toList();
                               context.read<PlayerCubit>().playSong(
-                                    songs.first,
-                                    queue: songs,
+                                    _topSongData.first,
+                                    queue: _topSongData,
                                     queueIndex: 0,
                                   );
                             },
                             icon: const Icon(Icons.play_arrow_rounded),
                             label: Text(isAr ? 'تشغيل' : 'Play'),
                           ),
-                        if (_artist!.topSongs.isNotEmpty)
+                        if (_topSongData.isNotEmpty)
                           OutlinedButton.icon(
                             onPressed: () {
-                              final songs = _artist!.topSongs
-                                  .map((t) => t.toSongData())
-                                  .toList()
-                                ..shuffle();
+                              final songs = _topSongData.toList()..shuffle();
                               context.read<PlayerCubit>().playSong(
                                     songs.first,
                                     queue: songs,
@@ -267,7 +300,7 @@ class _YtmArtistDetailScreenState extends State<YtmArtistDetailScreen> {
                 itemCount: _artist!.topSongs.length,
                 itemBuilder: (context, index) {
                   final track = _artist!.topSongs[index];
-                  final song = track.toSongData();
+                  final song = _topSongData[index];
                   return ListTile(
                     leading: ClipRRect(
                       borderRadius: AppRadii.r8All,
@@ -299,12 +332,9 @@ class _YtmArtistDetailScreenState extends State<YtmArtistDetailScreen> {
                     ),
                     trailing: YtmDownloadButton(song: song, iconSize: 20),
                     onTap: () {
-                      final queue = _artist!.topSongs
-                          .map((t) => t.toSongData())
-                          .toList();
                       context.read<PlayerCubit>().playSong(
-                            queue[index],
-                            queue: queue,
+                            _topSongData[index],
+                            queue: _topSongData,
                             queueIndex: index,
                           );
                     },

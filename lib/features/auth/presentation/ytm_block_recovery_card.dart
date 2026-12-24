@@ -402,7 +402,9 @@ extension _YtmBlockRecoveryCard on _YtmWebLoginSheetState {
             FilledButton.icon(
               onPressed: () async {
                 final ok = await YtmOAuthLoginSheet.show(context);
-                if (ok == true && mounted) Navigator.of(context).pop(true);
+                if (ok == true && mounted && Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop(true);
+                }
               },
               icon: const Icon(Icons.tv_rounded, size: 18),
               label: Text(context.l10n.googleTvSignIn,

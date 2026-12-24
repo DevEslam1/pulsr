@@ -24,7 +24,7 @@ extension _YtmAccountPlaylists on YtmAccountService {
           });
 
           final response = await _postWithRetry(
-            Uri.parse('$YtmAccountService._innertubeBrowseUrl&key=$_apiKey'),
+            Uri.parse('${YtmAccountService._innertubeBrowseUrl}&key=$_apiKey'),
             headers: headers,
             body: body,
           );
@@ -61,7 +61,7 @@ extension _YtmAccountPlaylists on YtmAccountService {
                   'continuation': initToken,
                 });
                 final contRes = await _postWithRetry(
-                  Uri.parse('$YtmAccountService._innertubeBrowseUrl&key=$_apiKey'),
+                  Uri.parse('${YtmAccountService._innertubeBrowseUrl}&key=$_apiKey'),
                   headers: headers,
                   body: contBody,
                 );
@@ -113,7 +113,7 @@ extension _YtmAccountPlaylists on YtmAccountService {
                   });
 
                   final contResponse = await _postWithRetry(
-                    Uri.parse('$YtmAccountService._innertubeBrowseUrl&key=$_apiKey'),
+                    Uri.parse('${YtmAccountService._innertubeBrowseUrl}&key=$_apiKey'),
                     headers: headers,
                     body: contBody,
                   );
@@ -229,7 +229,7 @@ extension _YtmAccountPlaylists on YtmAccountService {
                   'browseId': cId,
                 });
                 final res = await _postWithRetry(
-                  Uri.parse('$YtmAccountService._innertubeBrowseUrl&key=$_apiKey'),
+                  Uri.parse('${YtmAccountService._innertubeBrowseUrl}&key=$_apiKey'),
                   headers: headers,
                   body: body,
                 );
