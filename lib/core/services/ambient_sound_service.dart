@@ -164,6 +164,7 @@ class AmbientSoundService extends ChangeNotifier {
   bool _allowDuringQuran = false;
   bool _alwaysOnRadio = false;
   bool _isRadioPlaying = false;
+  bool _activatedOnRadio = false;
 
   /// True when the sounds should currently be audible: at least one effect is active
   /// and the main player is playing. Ambient sounds always work during Quran Mode.
@@ -183,17 +184,28 @@ class AmbientSoundService extends ChangeNotifier {
   bool get isSuppressedByQuran => false;
 
   /// Called when the player track changes. Handles auto-enable / auto-disable
-  /// when [alwaysOnRadio] is active.
+  /// when [alwaysOnRadio] is active, and ensures ambient mode activated during
+  /// radio playback never carries over onto local tracks.
   void onCurrentSongChanged(SongsTableData? song) {
     if (song == null) return;
     final isRadio = song.source == SongSource.radio;
+    final isLocal = song.source == SongSource.local;
     _isRadioPlaying = isRadio;
+    if (!isRadio && _activatedOnRadio) {
+      _activatedOnRadio = false;
+      if (isEnabled) {
+        unawaited(setEnabled(false));
+      }
+      return;
+    }
     if (_alwaysOnRadio) {
       if (isRadio && !isEnabled) {
+        _activatedOnRadio = true;
         unawaited(setEnabled(true));
       } else if (!isRadio &&
-          !(_allowDuringQuran && _quranModeActive) &&
+          (isLocal || !(_allowDuringQuran && _quranModeActive)) &&
           isEnabled) {
+        _activatedOnRadio = false;
         unawaited(setEnabled(false));
       }
     }
@@ -510,6 +522,7 @@ class AmbientSoundService extends ChangeNotifier {
       _savedUserEffects.remove(effect);
       if (_activeEffects.isEmpty) {
         _lastActiveEffects = {effect};
+        _activatedOnRadio = false;
       } else {
         _lastActiveEffects = Set.from(_activeEffects);
       }
@@ -525,6 +538,7 @@ class AmbientSoundService extends ChangeNotifier {
       _activeEffects.add(effect);
       _savedUserEffects.add(effect);
       _lastActiveEffects = Set.from(_activeEffects);
+      _activatedOnRadio = _isRadioPlaying;
       notifyListeners();
       await _startEffectPlayer(effect);
     }
@@ -568,6 +582,7 @@ class AmbientSoundService extends ChangeNotifier {
       }
       final toStop = List.of(_activeEffects);
       _activeEffects.clear();
+      _activatedOnRadio = false;
       notifyListeners();
       for (final e in toStop) {
         await _stopEffectPlayer(e);
@@ -587,6 +602,7 @@ class AmbientSoundService extends ChangeNotifier {
       }
       _savedUserEffects.clear();
       _savedUserEffects.addAll(_activeEffects);
+      _activatedOnRadio = _isRadioPlaying;
       notifyListeners();
       _persist();
     }

@@ -18,7 +18,7 @@ enum SmartAudioMode {
   auto;
 
   static SmartAudioMode fromName(String? name) => SmartAudioMode.values
-      .firstWhere((m) => m.name == name, orElse: () => SmartAudioMode.auto);
+      .firstWhere((m) => m.name == name, orElse: () => SmartAudioMode.manual);
 }
 
 /// What the DSP/output chain should do for the resolved route.

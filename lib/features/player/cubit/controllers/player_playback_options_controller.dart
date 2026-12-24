@@ -75,6 +75,7 @@ class PlayerPlaybackOptionsController {
   /// user has never toggled the mode, so automatic activation may still run.
   bool? _quranUserOverride;
   bool _quranUserOverrideLoaded = false;
+  bool _quranActivatedOnRadio = false;
 
   /// Earbud reverb compensation currently baked into the live Quran reverb
   /// (1.0 when none). Persisted ambience is stored un-scaled so the

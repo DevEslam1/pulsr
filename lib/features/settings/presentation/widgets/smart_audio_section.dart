@@ -37,7 +37,7 @@ class _SmartAudioSectionState extends State<SmartAudioSection> {
           ? getIt<SmartAudioService>()
           : SmartAudioService();
 
-  SmartAudioMode _mode = SmartAudioMode.auto;
+  SmartAudioMode _mode = SmartAudioMode.manual;
   bool _autoDacSelectBitPerfect = true;
   String? _deviceName;
   String? _matchedProfileName;

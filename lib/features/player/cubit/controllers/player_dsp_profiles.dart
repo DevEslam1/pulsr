@@ -675,8 +675,15 @@ extension PlayerDspProfilesExtension on PlayerDspController {
         return;
       }
 
+      final smart = _smartAudioService;
+      final smartEnabled = smart != null && await smart.isEnabled();
+      if (_isClosed()) return;
       final caps = _earbudService.detect(currentOutputInfo());
-      final wantComp = caps.isLossyBluetooth && !caps.codec.isUltraHighQuality;
+      // Never auto-enable EQ or alter gains behind the user's back unless
+      // Smart Audio mode was explicitly enabled.
+      final wantComp = smartEnabled &&
+          caps.isLossyBluetooth &&
+          !caps.codec.isUltraHighQuality;
 
       await _applyMusicEqCompensation(caps, wantComp);
       if (_isClosed()) return;

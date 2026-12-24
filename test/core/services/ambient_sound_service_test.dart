@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pulsr/data/db/app_database.dart';
 import 'package:pulsr/core/services/ambient_sound_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -349,6 +350,66 @@ void main() {
       // Clean up
       await service.setAllowDuringQuran(false);
       service.setQuranModeActive(false);
+      await service.setEnabled(false);
+    });
+
+    test(
+        'ambient enabled on radio turns off automatically when switching to local track',
+        () async {
+      final service = AmbientSoundService();
+      await service.init();
+      await service.setAlwaysOnRadio(false);
+      await service.setAllowDuringQuran(false);
+      service.setQuranModeActive(false);
+      await service.setEnabled(false);
+
+      final radioSong = SongsTableData(
+        id: -10,
+        title: 'Radio Stream',
+        artist: 'Radio',
+        album: '',
+        durationMs: 0,
+        path: 'https://stream.example.com/live',
+        source: SongSource.radio,
+        isFavorite: false,
+        isMissing: false,
+        playCount: 0,
+        lastPositionMs: 0,
+        isDownloaded: false,
+      );
+      final localSong = SongsTableData(
+        id: 10,
+        title: 'Local Track',
+        artist: 'Artist',
+        album: 'Album',
+        durationMs: 180000,
+        path: '/music/local.mp3',
+        source: SongSource.local,
+        isFavorite: false,
+        isMissing: false,
+        playCount: 0,
+        lastPositionMs: 0,
+        isDownloaded: false,
+      );
+
+      // Start playing radio and enable ambient mode.
+      service.onCurrentSongChanged(radioSong);
+      await service.toggleEffect(AmbientSoundEffect.rain);
+      expect(service.isEnabled, isTrue);
+
+      // Switch to local track -> radio-activated ambient must turn off.
+      service.onCurrentSongChanged(localSong);
+      await Future<void>.delayed(Duration.zero);
+      expect(service.isEnabled, isFalse);
+
+      // Enabling ambient explicitly on local track stays enabled on local.
+      await service.toggleEffect(AmbientSoundEffect.rain);
+      expect(service.isEnabled, isTrue);
+      service.onCurrentSongChanged(localSong);
+      await Future<void>.delayed(Duration.zero);
+      expect(service.isEnabled, isTrue);
+
+      // Clean up
       await service.setEnabled(false);
     });
   });

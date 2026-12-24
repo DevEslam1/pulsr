@@ -60,7 +60,7 @@ class SmartAudioService {
     } catch (e, st) {
       ErrorLogger.log('Failed to read smart audio mode',
           error: e, stackTrace: st, category: 'SmartAudioService');
-      return SmartAudioMode.auto;
+      return SmartAudioMode.manual;
     }
   }
 

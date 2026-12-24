@@ -12,13 +12,23 @@ void main() {
   });
 
   group('SmartAudioService', () {
-    test('defaults to Auto mode', () async {
+    test('defaults to Manual mode so EQ/DSP stays untouched until opted in',
+        () async {
       final service = SmartAudioService();
-      expect(await service.getMode(), SmartAudioMode.auto);
-      expect(await service.isEnabled(), isTrue);
+      expect(await service.getMode(), SmartAudioMode.manual);
+      expect(await service.isEnabled(), isFalse);
+    });
+
+    test('persists Auto mode across instances when explicitly enabled',
+        () async {
+      await SmartAudioService().setMode(SmartAudioMode.auto);
+      final reloaded = SmartAudioService();
+      expect(await reloaded.getMode(), SmartAudioMode.auto);
+      expect(await reloaded.isEnabled(), isTrue);
     });
 
     test('persists Manual mode across instances', () async {
+      await SmartAudioService().setMode(SmartAudioMode.auto);
       await SmartAudioService().setMode(SmartAudioMode.manual);
       final reloaded = SmartAudioService();
       expect(await reloaded.getMode(), SmartAudioMode.manual);
@@ -40,9 +50,10 @@ void main() {
       expect(link.score, 1.0);
     });
 
-    test('unknown mode name falls back to Auto', () {
-      expect(SmartAudioMode.fromName('nonsense'), SmartAudioMode.auto);
-      expect(SmartAudioMode.fromName(null), SmartAudioMode.auto);
+    test('unknown mode name falls back to Manual', () {
+      expect(SmartAudioMode.fromName('nonsense'), SmartAudioMode.manual);
+      expect(SmartAudioMode.fromName(null), SmartAudioMode.manual);
+      expect(SmartAudioMode.fromName('auto'), SmartAudioMode.auto);
       expect(SmartAudioMode.fromName('manual'), SmartAudioMode.manual);
     });
   });

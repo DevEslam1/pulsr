@@ -393,6 +393,76 @@ void main() {
     });
 
     test(
+        'manually enabling Quran Mode on radio disables on exit to local and restores local EQ',
+        () async {
+      final rockPreset =
+          EqPreset.defaultPresets.firstWhere((p) => p.name == 'Rock');
+      SharedPreferences.setMockInitialValues({
+        PrefsKeys.eqPresetName: 'Rock',
+        PrefsKeys.eqEnabled: true,
+      });
+      final service = QuranModeService();
+      final handler = _QuranAudioHandler();
+
+      final radioStation = SongsTableData(
+        id: -2,
+        title: 'Live Radio Stream',
+        artist: 'Radio',
+        album: '',
+        durationMs: 0,
+        path: 'https://stream.radiojar.com/station',
+        source: SongSource.radio,
+        isFavorite: false,
+        isMissing: false,
+        playCount: 0,
+        lastPositionMs: 0,
+        isDownloaded: false,
+      );
+
+      var state = PlayerState(
+        playback: PlaybackSlice(currentSong: radioStation),
+        dsp: DspSlice(
+          eqPreset: rockPreset,
+          isEqEnabled: true,
+        ),
+      );
+      final controller = _controller(
+        handler: handler,
+        getState: () => state,
+        emit: (s) => state = s,
+        service: service,
+      );
+
+      // User manually enables Quran Mode while on Radio.
+      await controller.setQuranModeEnabled(true);
+      expect(state.isQuranModeEnabled, isTrue);
+
+      // User leaves Radio and plays a local song.
+      final localSong = SongsTableData(
+        id: 101,
+        title: 'Local Track',
+        artist: 'Local Artist',
+        album: 'Local Album',
+        durationMs: 180000,
+        path: '/music/local.mp3',
+        source: SongSource.local,
+        isFavorite: false,
+        isMissing: false,
+        playCount: 0,
+        lastPositionMs: 0,
+        isDownloaded: false,
+      );
+      state = state.copyWith(
+        playback: state.playback.copyWith(currentSong: localSong),
+      );
+      await controller.onCurrentSongChanged(localSong);
+
+      expect(state.isQuranModeEnabled, isFalse);
+      expect(state.isEqEnabled, isTrue);
+      expect(state.eqPreset.name, 'Rock');
+    });
+
+    test(
         'switching from Quran radio to local/online music restores user music EQ preset and DSP settings',
         () async {
       final rockPreset =

@@ -306,14 +306,15 @@ extension PlayerPlaybackOptionsQuran on PlayerPlaybackOptionsController {
   }
 
   Future<void> setQuranModeEnabled(bool enabled,
-      {bool isAutoTriggered = false}) async {
+      {bool isAutoTriggered = false,
+      bool bypassUserOverride = false}) async {
     // Automatic activation is a metadata heuristic (`isQuranTrack` matches
     // "quran", "surah", reciter names, ...). It may switch the mode on and off
     // for a user who never touched the toggle, but it must never override a
     // decision the user made by hand: otherwise a manually enabled mode is
     // switched off (and persisted as off) by the next unrelated track, and a
     // manually disabled mode comes back on its own.
-    if (isAutoTriggered) {
+    if (isAutoTriggered && !bypassUserOverride) {
       final override = await _loadQuranUserOverride();
       if (override != null && override != enabled) return;
     }
@@ -328,11 +329,13 @@ extension PlayerPlaybackOptionsQuran on PlayerPlaybackOptionsController {
     _targetQuranModeEnabled = enabled;
     final gen = ++_quranToggleGen;
 
+    final isCurrentSongRadio = s.currentSong?.source == SongSource.radio;
     try {
-      if (!isAutoTriggered) {
+      if (!isAutoTriggered && !(enabled && isCurrentSongRadio)) {
         await _rememberQuranUserOverride(enabled);
       }
       if (enabled) {
+        _quranActivatedOnRadio = isCurrentSongRadio;
         // A stored snapshot is only trustworthy while the engine still holds
         // the Quran curve (a disable is mid-flight). Once the music settings
         // are back, anything the user changed since must be captured afresh,
@@ -405,6 +408,7 @@ extension PlayerPlaybackOptionsQuran on PlayerPlaybackOptionsController {
           }
         }
       } else {
+        _quranActivatedOnRadio = false;
         await _leaveQuranMode(gen);
       }
     } finally {
@@ -986,12 +990,30 @@ extension PlayerPlaybackOptionsQuran on PlayerPlaybackOptionsController {
   /// the wait.
   Future<void> handleTrackChangeQuranMode(SongsTableData song,
       {bool immediate = false}) async {
+    final isRadio = song.source == SongSource.radio;
+    final isLocal = song.source == SongSource.local;
+
+    // If Quran Mode was activated during Radio playback, leaving Radio for a
+    // local/non-radio track must immediately disable Quran Mode and restore
+    // the user's pre-radio EQ/DSP snapshot.
+    if (!isRadio && _quranActivatedOnRadio && _getState().isQuranModeEnabled) {
+      await setQuranModeEnabled(
+        false,
+        isAutoTriggered: true,
+        bypassUserOverride: true,
+      );
+      return;
+    }
+
     final alwaysOnRadio = await _quranManager.isAlwaysOnRadio();
     if (alwaysOnRadio) {
-      final isQuranRadio =
-          song.source == SongSource.radio && isQuranTrack(song);
+      final isQuranRadio = isRadio && isQuranTrack(song);
       if (isQuranRadio != _getState().isQuranModeEnabled) {
-        await setQuranModeEnabled(isQuranRadio, isAutoTriggered: true);
+        await setQuranModeEnabled(
+          isQuranRadio,
+          isAutoTriggered: true,
+          bypassUserOverride: !isQuranRadio && isLocal,
+        );
       }
       return;
     }

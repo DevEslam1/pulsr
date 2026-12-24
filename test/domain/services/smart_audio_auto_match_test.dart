@@ -75,6 +75,7 @@ void main() {
 
   test('Auto mode applies the AutoEQ profile matched for the headphone',
       () async {
+    await SmartAudioService().setMode(SmartAudioMode.auto);
     // Sanity: the bundled profiles must be loadable for this feature to work.
     final repo = HeadphoneProfilesRepository();
     await repo.loadProfiles();
@@ -91,6 +92,7 @@ void main() {
   });
 
   test('Auto mode remembers the match for the device key', () async {
+    await SmartAudioService().setMode(SmartAudioMode.auto);
     final cubit = await buildCubit();
     addTearDown(cubit.close);
 
@@ -100,6 +102,16 @@ void main() {
     final key = DeviceProfileService.deviceKeyFromInfo(btDevice('WH-1000XM5'));
     final link = await SmartAudioService().linkForDeviceKey(key);
     expect(link?.profileId, 'autoeq_oratory1990_over_ear_sony_wh_1000xm5');
+  });
+
+  test('Default mode (Manual) does not auto-apply any profile', () async {
+    final cubit = await buildCubit();
+    addTearDown(cubit.close);
+
+    fakeHiRes.emitDevice(btDevice('WH-1000XM5'));
+    await pumpEventQueue();
+
+    expect(cubit.state.selectedHeadphoneProfile, isNull);
   });
 
   test('Manual mode does not auto-apply any profile', () async {

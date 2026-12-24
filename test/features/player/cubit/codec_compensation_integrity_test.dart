@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:pulsr/core/services/smart_audio_service.dart';
 import 'package:pulsr/domain/models/audio_output_info.dart';
+import 'package:pulsr/domain/services/smart_audio_plan.dart';
 import 'package:pulsr/domain/models/eq_preset.dart';
 import 'package:pulsr/features/player/cubit/controllers/player_dsp_controller.dart';
 import 'package:pulsr/features/player/cubit/player_state.dart';
@@ -49,9 +51,12 @@ void main() {
     var state = const PlayerState();
     late PlayerDspController controller;
 
+    final smart = SmartAudioService();
+    await smart.setMode(SmartAudioMode.auto);
     controller = PlayerDspController(
       audioHandler: handler,
       settingsCubit: settingsCubit,
+      smartAudioService: smart,
       getState: () => state,
       emit: (s) => state = s,
       syncAudioEffects: () {},
@@ -102,9 +107,12 @@ void main() {
     );
     late PlayerDspController controller;
 
+    final smart = SmartAudioService();
+    await smart.setMode(SmartAudioMode.auto);
     controller = PlayerDspController(
       audioHandler: handler,
       settingsCubit: settingsCubit,
+      smartAudioService: smart,
       getState: () => state,
       emit: (s) => state = s,
       syncAudioEffects: () {},
@@ -133,5 +141,47 @@ void main() {
 
     // 4. EQ must STILL be enabled because user explicitly expressed intent
     expect(state.isEqEnabled, isTrue);
+  });
+
+  test(
+      '0.5 codec compensation never auto-enables EQ or alters gains when Smart Audio is off',
+      () async {
+    final handler = RecordingAudioHandler();
+    final settingsCubit = _MockSettingsCubit();
+
+    const lossyBtDevice = AudioOutputInfo(
+      deviceName: 'SBC/AAC Headphones',
+      activeDeviceType: 'bluetooth',
+      isBluetooth: true,
+      btCodecName: 'aac',
+      btCodecConnected: true,
+      isUsbDac: false,
+      sampleRate: 44100,
+      bitDepth: 16,
+      isBitPerfectActive: false,
+    );
+
+    when(() => settingsCubit.state).thenReturn(
+      const SettingsState(currentOutputDevice: lossyBtDevice),
+    );
+    when(() => settingsCubit.stream).thenAnswer((_) => const Stream.empty());
+
+    var state = const PlayerState(
+      dsp: DspSlice(isEqEnabled: false),
+    );
+    final controller = PlayerDspController(
+      audioHandler: handler,
+      settingsCubit: settingsCubit,
+      smartAudioService: SmartAudioService(),
+      getState: () => state,
+      emit: (s) => state = s,
+      syncAudioEffects: () {},
+      isClosed: () => false,
+    );
+
+    await controller.applyCodecAwareMusicCompensation();
+
+    expect(state.isEqEnabled, isFalse);
+    expect(state.eqPreset.gains, equals(EqPreset.defaultPresets.first.gains));
   });
 }
