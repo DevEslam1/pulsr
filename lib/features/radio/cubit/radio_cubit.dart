@@ -335,6 +335,7 @@ class RadioCubit extends Cubit<RadioState> {
   }
 
   void syncSortFromStore() {
+    if (isClosed) return;
     final sortBy = RadioStationStore.radioSortBy.value;
     final asc = RadioStationStore.radioSortAsc.value;
     if (sortBy == state.sortBy && asc == state.sortAscending) return;

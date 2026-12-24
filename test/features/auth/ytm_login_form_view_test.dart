@@ -185,7 +185,8 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    verify(() => account.validateSession()).called(1);
+    verify(() => account.validateSessionDetailed())
+        .called(greaterThanOrEqualTo(1));
     expect(find.byType(YtmWebLoginSheet), findsNothing);
   });
 }

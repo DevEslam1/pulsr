@@ -214,6 +214,16 @@ extension _DownloadsScreenWidgets on _DownloadsScreenState {
   Future<void> _retrySelectedFailed(
       BuildContext context, List<DownloadTask> selectedTasks) async {
     if (_retryingBatch) return;
+    final offlineOnly =
+        context.read<SettingsCubit?>()?.state.offlineOnlyMode ?? false;
+    if (offlineOnly) {
+      PulsrToast.show(
+        context,
+        message: context.l10n.offlineOnlyMode,
+        icon: Icons.wifi_off_rounded,
+      );
+      return;
+    }
     final failedIds = selectedTasks
         .where((t) => t.status == DownloadStatus.failed)
         .map((t) => t.videoId)

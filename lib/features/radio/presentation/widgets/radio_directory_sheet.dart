@@ -8,6 +8,7 @@ import '../../../../core/services/radio_browser_service.dart';
 import '../../../../core/services/radio_station_store.dart';
 import '../../../../core/theme/aura_theme.dart';
 import '../../../../core/utils/l10n_extensions.dart';
+import '../../../../core/widgets/cached_artwork.dart';
 import '../../../../core/widgets/pulsr_bottom_sheet.dart';
 import '../../../../core/widgets/pulsr_empty_state.dart';
 import '../../../../core/widgets/pulsr_progress.dart';
@@ -141,7 +142,12 @@ class _RadioDirectorySheetState extends State<RadioDirectorySheet> {
       return;
     }
     setState(() => _checkingIds.add(station.id));
-    final reachable = await _service.isReachable(station.url);
+    bool reachable;
+    try {
+      reachable = await _service.isReachable(station.url);
+    } catch (_) {
+      reachable = false;
+    }
     if (!mounted) return;
     setState(() => _checkingIds.remove(station.id));
     if (!reachable) {
@@ -210,13 +216,14 @@ class _RadioDirectorySheetState extends State<RadioDirectorySheet> {
                 clipBehavior: Clip.antiAlias,
                 child: station.artworkUrl != null &&
                         RadioStation.isHttpUrl(station.artworkUrl!)
-                    ? Image.network(
-                        station.artworkUrl!,
-                        fit: BoxFit.cover,
+                    ? CachedArtwork(
+                        id: 0,
+                        remoteUrl: station.artworkUrl,
+                        size: 44,
+                        borderRadius: AppRadii.r12,
                         cacheWidth: cacheDim,
                         cacheHeight: cacheDim,
-                        errorBuilder: (_, __, ___) =>
-                            Icon(Icons.radio_rounded, color: p.textTertiary),
+                        fallbackIcon: Icons.radio_rounded,
                       )
                     : Icon(Icons.radio_rounded, color: p.textTertiary),
               ),

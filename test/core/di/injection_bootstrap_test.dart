@@ -81,6 +81,9 @@ void main() {
       // Pre-registering a type the generated graph owns forces `getIt.init()`
       // to throw before any heavy singleton is created. The finally block must
       // still release the splash gate.
+      if (getIt.isRegistered<HttpClient>()) {
+        await getIt.unregister<HttpClient>();
+      }
       getIt.registerSingleton<HttpClient>(HttpClient());
 
       await expectLater(configureDependencies(), throwsA(isA<Object>()));

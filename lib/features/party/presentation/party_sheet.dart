@@ -9,7 +9,9 @@ import '../../../core/constants/app_typography.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/errors/error_message_resolver.dart';
 import '../../../core/theme/aura_theme.dart';
+import '../../../core/utils/error_logger.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/cached_artwork.dart';
 import '../../../core/widgets/pulsr_adaptive_sheet.dart';
 import '../../../core/widgets/pulsr_badge.dart';
 import '../../../core/widgets/pulsr_button.dart';
@@ -151,7 +153,23 @@ class _PartySheetState extends State<PartySheet> {
   }
 
   Future<void> _handleLeave() async {
-    await _partyService.leaveParty();
+    try {
+      await _partyService.leaveParty();
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to leave party',
+        error: e,
+        stackTrace: st,
+        category: 'Party',
+      );
+      if (mounted) {
+        setState(() {
+          _errorMessage = resolveUiErrorMessage(
+              context, e.toString().replaceAll('Exception: ', ''));
+        });
+      }
+      return;
+    }
     if (mounted) {
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
@@ -174,6 +192,7 @@ class _PartySheetState extends State<PartySheet> {
     PulsrHaptics.lightImpact();
     final loc = context.l10n;
     final base = await _partyService.getServerUrl();
+    if (!mounted) return;
     final link = '$base/invite/$code';
     await SharePlus.instance.share(ShareParams(
       text: loc.partyShareText(link),
@@ -706,19 +725,27 @@ class _PartySheetState extends State<PartySheet> {
           final isMe =
               member.memberId == _partyService.currentMember.value?.memberId;
           return MergeSemantics(
+            key: ValueKey<String>('party_member_${member.memberId}'),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 children: [
                   ExcludeSemantics(
-                    child: CircleAvatar(
-                      radius: 18,
-                      backgroundColor: p.surfaceContainerHigh,
-                      backgroundImage: member.avatarUrl != null
-                          ? NetworkImage(member.avatarUrl!)
-                          : null,
-                      child: member.avatarUrl == null
-                          ? Text(
+                    child: member.avatarUrl != null &&
+                            member.avatarUrl!.isNotEmpty
+                        ? ClipOval(
+                            child: CachedArtwork(
+                              id: 0,
+                              remoteUrl: member.avatarUrl,
+                              size: 36,
+                              borderRadius: 18,
+                              fallbackIcon: Icons.person_rounded,
+                            ),
+                          )
+                        : CircleAvatar(
+                            radius: 18,
+                            backgroundColor: p.surfaceContainerHigh,
+                            child: Text(
                               member.displayName.isNotEmpty
                                   ? member.displayName[0].toUpperCase()
                                   : '?',
@@ -726,9 +753,8 @@ class _PartySheetState extends State<PartySheet> {
                                 color: p.textPrimary,
                                 fontWeight: FontWeight.w800,
                               ),
-                            )
-                          : null,
-                    ),
+                            ),
+                          ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -925,6 +951,9 @@ class _PartySheetState extends State<PartySheet> {
             final track = upcoming[i];
             final fullIndex = startIdx + i;
             return Padding(
+              key: ValueKey<String>(
+                'party_queue_row_${fullIndex}_${track.videoId}',
+              ),
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
                 children: [

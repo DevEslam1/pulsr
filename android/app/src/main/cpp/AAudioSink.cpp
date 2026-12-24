@@ -787,6 +787,7 @@ void AAudioSink::Flush() {
 }
 
 void AAudioSink::SetVolume(float volume) {
+    if (!std::isfinite(volume)) return;
     const float clamped =
         volume < 0.0f ? 0.0f : (volume > 1.0f ? 1.0f : volume);
     // Bit-perfect output and an explicitly declared DoP carrier are unity-only.

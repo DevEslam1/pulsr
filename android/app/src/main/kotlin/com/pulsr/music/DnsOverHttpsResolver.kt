@@ -29,6 +29,7 @@ object DnsOverHttpsResolver {
     private const val HAPPY_EYEBALLS_DELAY_MS = 250L
     private const val SECOND_FAMILY_LINGER_MS = 120L
     private const val QUERY_TIMEOUT_MS = 1500
+    private const val MAX_RESPONSE_BYTES = 64 * 1024
     private val IPV4_LITERAL_REGEX =
         Regex("""^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$""")
     private val IPV6_HEX_CHAR_REGEX = Regex("""^[0-9a-fA-F:]+$""")
@@ -310,16 +311,29 @@ object DnsOverHttpsResolver {
             conn.setRequestProperty("Accept", "application/dns-json")
             conn.connectTimeout = timeoutMs
             conn.readTimeout = timeoutMs
+            conn.instanceFollowRedirects = false
             conn.requestMethod = "GET"
 
             val out = mutableListOf<Pair<InetAddress, Long>>()
             if (conn.responseCode == 200) {
-                val json = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = conn.inputStream.use { stream ->
+                    val buffer = ByteArray(4096)
+                    val baos = java.io.ByteArrayOutputStream()
+                    var total = 0
+                    while (true) {
+                        val read = stream.read(buffer)
+                        if (read == -1) break
+                        total += read
+                        if (total > MAX_RESPONSE_BYTES) return emptyList()
+                        baos.write(buffer, 0, read)
+                    }
+                    baos.toString(Charsets.UTF_8.name())
+                }
                 val root = JSONObject(json)
                 if (root.optInt("Status", -1) == 0) {
                     val answers = root.optJSONArray("Answer") ?: return emptyList()
                     for (i in 0 until answers.length()) {
-                        val ans = answers.getJSONObject(i)
+                        val ans = answers.optJSONObject(i) ?: continue
                         val type = ans.optInt("type")
                         val ttl = ans.optLong("TTL", 0L)
                         if (ttl <= 0L) continue
@@ -331,6 +345,8 @@ object DnsOverHttpsResolver {
                         }
                     }
                 }
+            } else {
+                conn.errorStream?.close()
             }
             out
         } catch (_: Exception) {

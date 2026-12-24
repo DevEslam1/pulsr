@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulsr/core/errors/app_error.dart';
 import 'package:pulsr/features/dlna/dlna_renderer_service.dart';
@@ -277,23 +278,27 @@ void main() {
 
     final shared = DlnaRendererService.shared;
     var popped = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => ElevatedButton(
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => ElevatedButton(
             onPressed: () async {
-              await Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => const DlnaScreen(),
-                ),
-              );
+              await context.push<void>('/dlna');
               popped = true;
             },
             child: const Text('Open'),
           ),
         ),
-      ),
+        GoRoute(
+          path: '/dlna',
+          builder: (context, state) => const DlnaScreen(),
+        ),
+      ],
     );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
 
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();

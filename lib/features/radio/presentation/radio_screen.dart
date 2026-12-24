@@ -663,10 +663,10 @@ class _RadioScreenState extends State<RadioScreen> {
                             _openSortFilterSheet();
                             break;
                           case 'curated':
-                            _importCurated();
+                            await _importCurated();
                             break;
                           case 'import':
-                            _showImportDialog();
+                            await _showImportDialog();
                             break;
                           case 'restore_cards':
                             await RadioStationStore.setHeroCardsVisible(true);

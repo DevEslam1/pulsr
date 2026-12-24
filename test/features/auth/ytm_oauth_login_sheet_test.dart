@@ -18,8 +18,11 @@
 //     and the framework asserts; an asynchronous non-OAuthException cannot be
 //     induced without a client injection seam the service does not expose.
 //   * `_copy`, the code body and the success tile: all require a real code.
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pulsr/core/services/ytm_oauth_service.dart';
 import 'package:pulsr/core/theme/aura_theme.dart';
 import 'package:pulsr/features/auth/presentation/ytm_oauth_login_sheet.dart';
 import 'package:pulsr/l10n/generated/app_localizations.dart';
@@ -36,16 +39,27 @@ Widget host(Widget child) => MaterialApp(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUp(() {
+    YtmOAuthService.shared.debugHttpClient = MockClient(
+      (_) async => http.Response('{"error":"invalid_client"}', 400),
+    );
+  });
+
+  tearDown(() {
+    YtmOAuthService.shared.dispose();
+  });
+
   testWidgets('a failed device-code request renders the error body',
       (tester) async {
     await tester.pumpWidget(host(const YtmOAuthLoginSheet()));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(YtmOAuthLoginSheet), findsOneWidget);
     // Header always renders.
     expect(find.text('Sign in with Google TV'), findsOneWidget);
     expect(find.text('No captcha - approve on another device'), findsOneWidget);
-    // OAuthException branch (status 400 from the test HTTP stub).
+    // OAuthException branch (status 400 from MockClient).
     expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
     expect(find.textContaining('Google returned an error'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
@@ -54,10 +68,12 @@ void main() {
 
   testWidgets('the retry button re-runs the failed start', (tester) async {
     await tester.pumpWidget(host(const YtmOAuthLoginSheet()));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     await tester.tap(find.text('Try again'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     // Still in the error body after a second failed attempt.
     expect(find.text('Try again'), findsOneWidget);
@@ -71,10 +87,11 @@ void main() {
         child: const Text('open-oauth'),
       ),
     )));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     await tester.tap(find.text('open-oauth'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(YtmOAuthLoginSheet), findsOneWidget);
     expect(find.text('Sign in with Google TV'), findsOneWidget);

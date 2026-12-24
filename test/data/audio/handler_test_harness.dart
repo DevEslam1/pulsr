@@ -337,12 +337,20 @@ Future<PulsrAudioHandler> buildTestHandler({
 }
 
 /// A local song fixture with sensible defaults.
+String _ensureDefaultFixtureTrackPath() {
+  final file = File('${Directory.systemTemp.path}/pulsr_test_fixture_track.mp3');
+  if (!file.existsSync()) {
+    file.writeAsBytesSync(const <int>[0]);
+  }
+  return file.path;
+}
+
 SongsTableData localSong(
   int id, {
   String? title,
   String? artist,
   String? album,
-  String path = '/music/track.mp3',
+  String? path,
   String? genre,
   int durationMs = 200000,
   bool isFavorite = false,
@@ -355,7 +363,7 @@ SongsTableData localSong(
     artist: artist ?? 'Artist $id',
     album: album ?? 'Album $id',
     durationMs: durationMs,
-    path: path,
+    path: path ?? _ensureDefaultFixtureTrackPath(),
     source: SongSource.local,
     remoteId: null,
     genre: genre,
@@ -448,6 +456,8 @@ void stubDefaultRepository(MockMusicRepository repo) {
   when(() => repo.updateQueuePosition(any()))
       .thenAnswer((_) async => const Right(null));
   when(() => repo.saveQueue(any(), any(), any()))
+      .thenAnswer((_) async => const Right(null));
+  when(() => repo.markSongsMissing(any()))
       .thenAnswer((_) async => const Right(null));
   when(() => repo.recordPlayHistory(any(), completed: any(named: 'completed')))
       .thenAnswer((_) async => const Right(null));

@@ -131,69 +131,81 @@ object DownloadChunkStateStore {
         }
     }
 
-    private fun flushVideoLocked(context: Context, videoId: String, now: Long) {
+    private fun matchesVideoKey(key: String, videoId: String): Boolean {
         val prefix = "$KEY_PREFIX_CHUNK${videoId}_"
-        val entries = pending.filterKeys { it.startsWith(prefix) }
+        if (!key.startsWith(prefix) || key.length <= prefix.length) return false
+        for (i in prefix.length until key.length) {
+            if (key[i] !in '0'..'9') return false
+        }
+        return true
+    }
+
+    private fun flushVideoLocked(context: Context, videoId: String, now: Long) {
+        val entries = pending.filterKeys { matchesVideoKey(it, videoId) }
         lastFlushAtByVideo[videoId] = now
         if (entries.isEmpty()) return
         val editor = getPrefs(context).edit()
         for ((key, state) in entries) {
             editor.putString(key, state.toJson())
-            pending.remove(key)
         }
         editor.apply()
+        for (key in entries.keys) {
+            pending.remove(key)
+        }
     }
 
     fun getChunkProgress(context: Context, videoId: String, chunkIndex: Int): ChunkState? {
         val key = keyFor(videoId, chunkIndex)
-        synchronized(lock) {
+        val raw = synchronized(lock) {
             pending[key]?.let { return it }
-        }
-        val raw = getPrefs(context).getString(key, null) ?: return null
+            getPrefs(context).getString(key, null)
+        } ?: return null
         return ChunkState.fromJson(raw)
     }
 
     fun getAllChunksForVideo(context: Context, videoId: String): List<ChunkState> {
         val prefs = getPrefs(context)
-        val prefix = "$KEY_PREFIX_CHUNK${videoId}_"
         val merged = LinkedHashMap<Int, ChunkState>()
         synchronized(lock) {
             for ((key, value) in prefs.all) {
-                if (key.startsWith(prefix) && value is String) {
+                if (matchesVideoKey(key, videoId) && value is String) {
                     ChunkState.fromJson(value)?.let { merged[it.chunkIndex] = it }
                 }
             }
             for ((key, state) in pending) {
-                if (key.startsWith(prefix)) merged[state.chunkIndex] = state
+                if (matchesVideoKey(key, videoId)) merged[state.chunkIndex] = state
             }
         }
         return merged.values.sortedBy { it.chunkIndex }
     }
 
     fun clearChunksForVideo(context: Context, videoId: String) {
-        val prefix = "$KEY_PREFIX_CHUNK${videoId}_"
+        val appContext = context.applicationContext
         synchronized(lock) {
-            pending.keys.removeAll { it.startsWith(prefix) }
+            pending.keys.removeAll { matchesVideoKey(it, videoId) }
             lastFlushAtByVideo.remove(videoId)
             scheduledVideos.remove(videoId)
-        }
-        val prefs = getPrefs(context)
-        val editor = prefs.edit()
-        for (key in prefs.all.keys) {
-            if (key.startsWith(prefix)) {
-                editor.remove(key)
+            val prefs = getPrefs(appContext)
+            val editor = prefs.edit()
+            var changed = false
+            for (key in prefs.all.keys) {
+                if (matchesVideoKey(key, videoId)) {
+                    editor.remove(key)
+                    changed = true
+                }
             }
+            if (changed) editor.apply()
         }
-        editor.apply()
     }
 
     fun clearAll(context: Context) {
+        val appContext = context.applicationContext
         synchronized(lock) {
             pending.clear()
             lastFlushAtByVideo.clear()
             scheduledVideos.clear()
+            getPrefs(appContext).edit().clear().apply()
         }
-        getPrefs(context).edit().clear().apply()
     }
 
     /** Drops entries that have not been touched for [maxAgeMs] (default 30 days). */

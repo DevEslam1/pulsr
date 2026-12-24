@@ -266,13 +266,13 @@ class DownloadTile extends StatelessWidget {
                     onSelected: (action) async {
                       switch (action) {
                         case 'pause':
-                          cubit.pauseDownload(task.videoId);
+                          await cubit.pauseDownload(task.videoId);
                           break;
                         case 'resume':
-                          cubit.resumeDownload(task.videoId);
+                          await cubit.resumeDownload(task.videoId);
                           break;
                         case 'retry':
-                          cubit.retryDownload(task.videoId);
+                          await cubit.retryDownload(task.videoId);
                           break;
                         case 'delete':
                           final toastContext =

@@ -4,6 +4,8 @@
 // fallbacks, queue-engine restore/gapless edge cases, transport gapless
 // navigation and headset mappings, plus the main handler's volume/DVC/
 // custom-action branches. Uses the shared deterministic harness.
+import 'dart:io';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
@@ -289,7 +291,13 @@ void main() {
     test('playFromUri matches a file path and builds a transient row',
         () async {
       handler = await ready();
-      final file = Uri.file('/music/local/track.mp3');
+      final tempFile =
+          File('${Directory.systemTemp.path}/pulsr_play_from_uri_test.mp3');
+      tempFile.writeAsBytesSync(const <int>[0]);
+      addTearDown(() {
+        if (tempFile.existsSync()) tempFile.deleteSync();
+      });
+      final file = Uri.file(tempFile.path);
       final local = localSong(1, path: file.toFilePath());
       when(() => repo.getAllSongs(
             sortBy: any(named: 'sortBy'),

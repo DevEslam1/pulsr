@@ -6933,44 +6933,63 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             volumeBoostRetryRunnable = null
         }
         volumeBoostRetryCount = 0
-        try {
-            virtualizer?.enabled = false
-            virtualizer?.release()
-        } catch (e: Exception) {
-            Log.w(TAG, "Virtualizer cleanup error: ${e.message}")
+        virtualizer?.let { fx ->
+            try {
+                fx.enabled = false
+            } catch (e: Exception) {
+                Log.w(TAG, "Virtualizer disable error: ${e.message}")
+            } finally {
+                try { fx.release() } catch (e: Exception) { Log.w(TAG, "Virtualizer cleanup error: ${e.message}") }
+            }
         }
         virtualizer = null
 
-        try {
-            loudnessEnhancer?.enabled = false
-            loudnessEnhancer?.release()
-        } catch (e: Exception) {
-            Log.w(TAG, "LoudnessEnhancer cleanup error: ${e.message}")
+        loudnessEnhancer?.let { fx ->
+            try {
+                fx.enabled = false
+            } catch (e: Exception) {
+                Log.w(TAG, "LoudnessEnhancer disable error: ${e.message}")
+            } finally {
+                try { fx.release() } catch (e: Exception) { Log.w(TAG, "LoudnessEnhancer cleanup error: ${e.message}") }
+            }
         }
         loudnessEnhancer = null
 
-        try {
-            bassBoost?.enabled = false
-            bassBoost?.release()
-        } catch (e: Exception) {
-            Log.w(TAG, "BassBoost cleanup error: ${e.message}")
+        bassBoost?.let { fx ->
+            try {
+                fx.enabled = false
+            } catch (e: Exception) {
+                Log.w(TAG, "BassBoost disable error: ${e.message}")
+            } finally {
+                try { fx.release() } catch (e: Exception) { Log.w(TAG, "BassBoost cleanup error: ${e.message}") }
+            }
         }
         bassBoost = null
 
-        try {
-            dynamicsProcessing?.enabled = false
-            dynamicsProcessing?.release()
-            Log.i(TAG, "DynamicsProcessing released successfully")
-        } catch (e: Exception) {
-            Log.w(TAG, "DynamicsProcessing cleanup error: ${e.message}. Effect may still be attached to session!", e)
+        dynamicsProcessing?.let { fx ->
+            try {
+                fx.enabled = false
+            } catch (e: Exception) {
+                Log.w(TAG, "DynamicsProcessing disable error: ${e.message}")
+            } finally {
+                try {
+                    fx.release()
+                    Log.i(TAG, "DynamicsProcessing released successfully")
+                } catch (e: Exception) {
+                    Log.w(TAG, "DynamicsProcessing cleanup error: ${e.message}. Effect may still be attached to session!", e)
+                }
+            }
         }
         dynamicsProcessing = null
 
-        try {
-            legacyEqualizer?.enabled = false
-            legacyEqualizer?.release()
-        } catch (e: Exception) {
-            Log.w(TAG, "Equalizer fallback cleanup error: ${e.message}")
+        legacyEqualizer?.let { fx ->
+            try {
+                fx.enabled = false
+            } catch (e: Exception) {
+                Log.w(TAG, "Equalizer fallback disable error: ${e.message}")
+            } finally {
+                try { fx.release() } catch (e: Exception) { Log.w(TAG, "Equalizer fallback cleanup error: ${e.message}") }
+            }
         }
         legacyEqualizer = null
 

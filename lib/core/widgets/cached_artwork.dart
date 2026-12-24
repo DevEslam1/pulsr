@@ -644,7 +644,6 @@ class _CachedArtworkState extends State<CachedArtwork> {
             constraints.hasTightWidth ? constraints.maxWidth : effectiveSize;
         final double targetHeight =
             constraints.hasTightHeight ? constraints.maxHeight : effectiveSize;
-        final double extent = math.max(targetWidth, targetHeight);
         final double placeholderSize = math.min(targetWidth, targetHeight);
 
         final placeholder = ArtworkPlaceholder(
@@ -658,9 +657,12 @@ class _CachedArtworkState extends State<CachedArtwork> {
 
         final isHq = _isHighRes;
         final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
-        final decodeDim = isHq
-            ? (extent * dpr).clamp(300, 1440).round()
-            : (extent * dpr).clamp(80, 800).round();
+        final int decodeWidth = isHq
+            ? (targetWidth * dpr).clamp(300, 1440).round()
+            : (targetWidth * dpr).clamp(80, 800).round();
+        final int decodeHeight = isHq
+            ? (targetHeight * dpr).clamp(300, 1440).round()
+            : (targetHeight * dpr).clamp(80, 800).round();
 
         final content = AnimatedSwitcher(
           duration: context.motionMs(200),
@@ -680,8 +682,8 @@ class _CachedArtworkState extends State<CachedArtwork> {
                   key: ValueKey(_cacheKey),
                   width: targetWidth,
                   height: targetHeight,
-                  cacheWidth: widget.cacheWidth ?? decodeDim,
-                  cacheHeight: widget.cacheHeight ?? decodeDim,
+                  cacheWidth: widget.cacheWidth ?? decodeWidth,
+                  cacheHeight: widget.cacheHeight ?? decodeHeight,
                   fit: BoxFit.cover,
                   alignment: widget.alignment,
                   filterQuality:

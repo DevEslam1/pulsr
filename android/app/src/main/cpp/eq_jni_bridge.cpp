@@ -2335,10 +2335,13 @@ Java_com_ryanheise_just_1audio_NativeDspAudioProcessor_nativeResampleTap(
     try {
         if (!env || !inBuffer || !outBuffer || engineHandle == 0) return -1;
         if (inFrames <= 0 || channels <= 0 || channels > 8 || maxOutFrames <= 0) return -1;
+        if (!std::isfinite(srcRate) || !std::isfinite(dstRate) || srcRate <= 0.0 || dstRate <= 0.0) return -1;
         void* inAddr = env->GetDirectBufferAddress(inBuffer);
         if (ClearPendingJniException(env) || !inAddr) return -1;
         void* outAddr = env->GetDirectBufferAddress(outBuffer);
         if (ClearPendingJniException(env) || !outAddr) return -1;
+        if ((reinterpret_cast<uintptr_t>(inAddr) % alignof(float)) != 0 ||
+            (reinterpret_cast<uintptr_t>(outAddr) % alignof(float)) != 0) return -1;
         const jlong inCapacity = env->GetDirectBufferCapacity(inBuffer);
         if (ClearPendingJniException(env) || inCapacity < 0) return -1;
         const jlong outCapacity = env->GetDirectBufferCapacity(outBuffer);

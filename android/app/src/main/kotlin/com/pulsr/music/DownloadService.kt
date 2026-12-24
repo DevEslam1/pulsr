@@ -240,10 +240,15 @@ class DownloadService : Service() {
                 // C-9: the old code swallowed both failures, so a download could
                 // run (or die) with no foreground coverage and no indication.
                 notifyDegraded(appContext, "start", e)
-                try {
-                    appContext.startService(intent)
-                } catch (e2: Exception) {
-                    notifyDegraded(appContext, "service", e2)
+                val blockedByBackgroundPolicy =
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        e is android.app.ForegroundServiceStartNotAllowedException
+                if (!blockedByBackgroundPolicy) {
+                    try {
+                        appContext.startService(intent)
+                    } catch (e2: Exception) {
+                        notifyDegraded(appContext, "service", e2)
+                    }
                 }
             }
         }
@@ -366,16 +371,17 @@ class DownloadService : Service() {
     private var activeDownloads = java.util.concurrent.ConcurrentHashMap<String, Int>() // videoId -> progress 0..100
     private var downloadTitles = java.util.concurrent.ConcurrentHashMap<String, String>() // videoId -> title
 
-    private class SpeedState(var lastBytes: Long, var lastAt: Long, var bytesPerSecond: Double)
+    private data class SpeedState(val lastBytes: Long, val lastAt: Long, val bytesPerSecond: Double)
     private val speedStates = java.util.concurrent.ConcurrentHashMap<String, SpeedState>()
     private val pausedDownloads: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet<String>() // videoId
     private val indeterminateDownloads: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet<String>() // videoId with unknown total length
-    private var foregroundStarted = false
-    private var degraded = false
+    @Volatile private var foregroundStarted = false
+    @Volatile private var degraded = false
+    private var lastStartId: Int = 0
 
     private val idleHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val idleStopRunnable = Runnable {
-        if (activeDownloads.isEmpty()) stopForegroundAndSelf()
+        if (activeDownloads.isEmpty()) stopForegroundAndSelf(lastStartId)
     }
 
     /** Defers teardown briefly so the next queued job can claim the service. */
@@ -429,16 +435,17 @@ class DownloadService : Service() {
                 speedStates[vid] = SpeedState(downloadedBytes, now, 0.0)
             } else {
                 val deltaBytes = downloadedBytes - state.lastBytes
-                if (deltaBytes >= 0L) {
+                val newBps = if (deltaBytes >= 0L) {
                     val instant = deltaBytes * 1000.0 / (now - state.lastAt).toDouble()
-                    state.bytesPerSecond = if (state.bytesPerSecond <= 0.0) {
+                    if (state.bytesPerSecond <= 0.0) {
                         instant
                     } else {
                         0.30 * instant + 0.70 * state.bytesPerSecond
                     }
+                } else {
+                    state.bytesPerSecond
                 }
-                state.lastBytes = downloadedBytes
-                state.lastAt = now
+                speedStates[vid] = SpeedState(downloadedBytes, now, newBps)
             }
         }
         if (progress >= 100) {
@@ -505,6 +512,7 @@ class DownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         when (intent?.action) {
             ACTION_START -> {
                 degraded = false
@@ -679,7 +687,7 @@ class DownloadService : Service() {
     ) {
         val n = notificationFor(title, progress, targetVideoId, paused, showTransport, indeterminate)
         try {
-            if (!foregroundStarted) {
+            if (!foregroundStarted && !degraded) {
                 // FOREGROUND_SERVICE_TYPE_DATA_SYNC exists only on API 34+. Passing
                 // it on API 29-33 throws IllegalArgumentException -> crash.
                 if (Build.VERSION.SDK_INT >= 34) {
@@ -733,17 +741,18 @@ class DownloadService : Service() {
         } catch (e: Exception) {
             Log.d(TAG, "stopForeground failed during cleanup", e)
         }
-        stopSelf()
+        foregroundStarted = false
+        if (lastStartId > 0) stopSelf(lastStartId) else stopSelf()
     }
 
-    private fun stopForegroundAndSelf() {
+    private fun stopForegroundAndSelf(startId: Int = 0) {
         cancelIdleStop()
         try {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } catch (e: Exception) {
             Log.d(TAG, "stopForeground failed", e)
         }
-        stopSelf()
+        if (startId > 0) stopSelf(startId) else stopSelf()
         foregroundStarted = false
         activeDownloads.clear()
         downloadTitles.clear()

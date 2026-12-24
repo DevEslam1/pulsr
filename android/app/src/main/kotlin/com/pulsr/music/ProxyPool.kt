@@ -71,13 +71,13 @@ object ProxyPool {
         val port: Int,
         val username: String = "",
         val password: String = "",
-        var latencyMs: Long = -1L,
-        var consecutiveFailures: Int = 0,
-        var deadUntilTimestamp: Long = 0L,
+        @Volatile var latencyMs: Long = -1L,
+        @Volatile var consecutiveFailures: Int = 0,
+        @Volatile var deadUntilTimestamp: Long = 0L,
         var isEnabled: Boolean = true,
         val quality: Quality = Quality.UNKNOWN,
-        var lastFailureType: FailureType = FailureType.UNKNOWN,
-        var ewmaSuccessRate: Double = 1.0
+        @Volatile var lastFailureType: FailureType = FailureType.UNKNOWN,
+        @Volatile var ewmaSuccessRate: Double = 1.0
     ) {
         @Transient val nodeLock: Any = Any()
 
@@ -102,17 +102,25 @@ object ProxyPool {
     private var activeProxyId: String? = null
     private var autoRotateEnabled = true
     private val executorLock = Any()
+    private fun newFixedExecutor(): ExecutorService =
+        Executors.newFixedThreadPool(8) { r ->
+            Thread(r, "PulsrProxyPool").apply { isDaemon = true }
+        }
+    private fun newProbeExecutor(): ExecutorService =
+        Executors.newCachedThreadPool { r ->
+            Thread(r, "PulsrProxyProbe").apply { isDaemon = true }
+        }
     @Volatile
-    private var executor: ExecutorService = Executors.newFixedThreadPool(8)
+    private var executor: ExecutorService = newFixedExecutor()
     @Volatile
-    private var probeExecutor: ExecutorService = Executors.newCachedThreadPool()
+    private var probeExecutor: ExecutorService = newProbeExecutor()
 
     private fun ensureExecutor(): ExecutorService {
         val current = executor
         if (!current.isShutdown) return current
         synchronized(executorLock) {
             if (executor.isShutdown) {
-                executor = Executors.newFixedThreadPool(8)
+                executor = newFixedExecutor()
             }
             return executor
         }
@@ -123,7 +131,7 @@ object ProxyPool {
         if (!current.isShutdown) return current
         synchronized(executorLock) {
             if (probeExecutor.isShutdown) {
-                probeExecutor = Executors.newCachedThreadPool()
+                probeExecutor = newProbeExecutor()
             }
             return probeExecutor
         }
@@ -237,13 +245,27 @@ object ProxyPool {
 
     /** Stable rotation order: quality, EWMA success desc, latency asc (-1 last), id. */
     internal fun stableOrderedAlive(): List<ProxyNode> =
-        proxies.filter { it.isAlive }
+        proxies.mapNotNull { node ->
+            synchronized(node.nodeLock) {
+                if (!node.isAlive) null
+                else RankedNode(node, node.quality.ordinal, node.ewmaSuccessRate, node.latencyMs, node.id)
+            }
+        }
             .sortedWith(
-                compareBy<ProxyNode> { it.quality.ordinal }
+                compareBy<RankedNode> { it.qualityOrdinal }
                     .thenByDescending { it.ewmaSuccessRate }
                     .thenBy { if (it.latencyMs < 0L) Long.MAX_VALUE else it.latencyMs }
                     .thenBy { it.id }
             )
+            .map { it.node }
+
+    private data class RankedNode(
+        val node: ProxyNode,
+        val qualityOrdinal: Int,
+        val ewmaSuccessRate: Double,
+        val latencyMs: Long,
+        val id: String,
+    )
 
     fun getActiveProxy(targetUrl: String? = null): Proxy? {
         var selected: ProxyNode? = null
@@ -426,6 +448,7 @@ object ProxyPool {
         timeoutMs: Int = 4000,
         callback: (ProxyNode?) -> Unit
     ) {
+        val safeTimeoutMs = timeoutMs.coerceIn(500, 60_000)
         if (candidates.isEmpty()) {
             callback(null)
             return
@@ -433,7 +456,7 @@ object ProxyPool {
         if (candidates.size == 1) {
             try {
                 ensureProbeExecutor().execute {
-                    val success = testSingleProxy(candidates[0], probeUrl, timeoutMs)
+                    val success = testSingleProxy(candidates[0], probeUrl, safeTimeoutMs)
                     callback(if (success) candidates[0] else null)
                 }
             } catch (_: RejectedExecutionException) {
@@ -461,7 +484,7 @@ object ProxyPool {
                             }
                             return@execute
                         }
-                        val success = testSingleProxy(node, probeUrl, timeoutMs)
+                        val success = testSingleProxy(node, probeUrl, safeTimeoutMs)
                         if (success && decided.compareAndSet(false, true)) {
                             winnerRef.compareAndSet(null, node)
                             latch.countDown()
@@ -485,7 +508,7 @@ object ProxyPool {
             }
 
             try {
-                latch.await(timeoutMs.toLong() + 500L, java.util.concurrent.TimeUnit.MILLISECONDS)
+                latch.await(safeTimeoutMs.toLong() + 500L, java.util.concurrent.TimeUnit.MILLISECONDS)
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
             }
@@ -513,13 +536,14 @@ object ProxyPool {
     }
 
     private fun testSingleProxy(node: ProxyNode, probeUrl: String, timeoutMs: Int): Boolean {
+        val safeTimeoutMs = timeoutMs.coerceIn(500, 60_000)
         var conn: HttpURLConnection? = null
         val start = System.currentTimeMillis()
         return try {
             val url = URL(probeUrl)
             conn = url.openConnection(node.toJavaProxy()) as HttpURLConnection
-            conn.connectTimeout = timeoutMs
-            conn.readTimeout = timeoutMs
+            conn.connectTimeout = safeTimeoutMs
+            conn.readTimeout = safeTimeoutMs
             conn.instanceFollowRedirects = true
             conn.requestMethod = "GET"
             applyAuthHeader(conn, node)
@@ -555,6 +579,7 @@ object ProxyPool {
         timeoutMs: Int = 8000,
         callback: (List<Map<String, Any?>>) -> Unit
     ) {
+        val safeTimeoutMs = timeoutMs.coerceIn(500, 60_000)
         val snapshot = proxies.toList()
         if (snapshot.isEmpty()) {
             callback(emptyList())
@@ -574,8 +599,8 @@ object ProxyPool {
                             try {
                                 val url = URL(probeUrl)
                                 conn = url.openConnection(node.toJavaProxy()) as HttpURLConnection
-                                conn.connectTimeout = timeoutMs
-                                conn.readTimeout = timeoutMs
+                                conn.connectTimeout = safeTimeoutMs
+                                conn.readTimeout = safeTimeoutMs
                                 conn.instanceFollowRedirects = true
                                 conn.requestMethod = "GET"
                                 applyAuthHeader(conn, node)
@@ -639,7 +664,7 @@ object ProxyPool {
                 }
 
                 try {
-                    latch.await(timeoutMs * 2L, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    latch.await(safeTimeoutMs * 2L, java.util.concurrent.TimeUnit.MILLISECONDS)
                 } catch (_: InterruptedException) {
                     Thread.currentThread().interrupt()
                 }

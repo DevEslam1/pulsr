@@ -112,19 +112,23 @@ class SmbPlugin internal constructor() : MethodChannel.MethodCallHandler {
             return
         }
         val method = call.method
-        executor.execute {
-            try {
-                when (method) {
-                    "probe" -> postSuccess(result, probe(args))
-                    "list" -> postSuccess(result, list(args))
-                    "stat" -> postSuccess(result, stat(args))
-                    "openReadChunk" -> postSuccess(result, openReadChunk(args))
-                    "close" -> postSuccess(result, closeSession(args))
-                    else -> mainHandler.post { result.notImplemented() }
+        try {
+            executor.execute {
+                try {
+                    when (method) {
+                        "probe" -> postSuccess(result, probe(args))
+                        "list" -> postSuccess(result, list(args))
+                        "stat" -> postSuccess(result, stat(args))
+                        "openReadChunk" -> postSuccess(result, openReadChunk(args))
+                        "close" -> postSuccess(result, closeSession(args))
+                        else -> mainHandler.post { result.notImplemented() }
+                    }
+                } catch (error: Throwable) {
+                    postError(result, method, error)
                 }
-            } catch (error: Throwable) {
-                postError(result, method, error)
             }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            result.error("UNAVAILABLE", "The SMB plugin is shutting down.", null)
         }
     }
 
@@ -262,9 +266,13 @@ class SmbPlugin internal constructor() : MethodChannel.MethodCallHandler {
         val host = args["host"] as? String
         if (host.isNullOrBlank()) throw IllegalArgumentException("host is required")
         val port = (args["port"] as? Number)?.toInt() ?: DEFAULT_PORT
+        if (port !in 1..65535) throw IllegalArgumentException("port must be between 1 and 65535")
         val shareName = args["share"] as? String
         if (shareName.isNullOrBlank()) {
             throw IllegalArgumentException("share is required (set root to /<share>)")
+        }
+        if (shareName.contains('/') || shareName.contains('\\') || shareName.contains("..") || shareName.indexOf('\u0000') >= 0) {
+            throw IllegalArgumentException("Invalid share name.")
         }
         val username = (args["username"] as? String).orEmpty()
         val password = (args["password"] as? String).orEmpty()
@@ -440,6 +448,9 @@ class SmbPlugin internal constructor() : MethodChannel.MethodCallHandler {
 
     private fun guardAgainstTraversal(path: String) {
         if (path.isEmpty()) return
+        if (path.indexOf('\u0000') >= 0) {
+            throw IllegalArgumentException("Invalid character in path.")
+        }
         val segments = path.split('/')
         if (segments.any { it == ".." }) {
             throw IllegalArgumentException("Path traversal is not allowed.")

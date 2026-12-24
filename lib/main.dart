@@ -243,21 +243,10 @@ Future<void> main() async {
     return;
   }
 
-  // Resolve the installed version before any screen (Settings/About, updater)
-  // reads AppConfig.appVersion. Best-effort: the 2.0.0 fallback is only used
-  // when the platform channel is unavailable.
-  await AppConfig.loadInstalledVersion()
-      .timeout(const Duration(seconds: 2), onTimeout: () {});
-
-  // Initialize in-memory SettingsCache synchronously enough for the first
-  // frame. Artwork and UI-sound init are not needed to paint the shell, so they
-  // run behind the first frame instead of adding path_provider/prefs awaits to
-  // the cold-start critical path.
-  try {
-    await SettingsCache().init();
-  } catch (e, st) {
-    ErrorLogger.log('Failed to initialize SettingsCache', error: e, stackTrace: st, category: 'AppInit');
-  }
+  // Run independent pre-first-frame initializers concurrently so cold start
+  // pays the slowest single init rather than the sum of all of them.
+  // Artwork and UI-sound init are not needed to paint the shell, so they run
+  // behind the first frame instead of adding awaits to the critical path.
   unawaited(ArtworkCacheManager().init().catchError((e, st) {
     ErrorLogger.log('ArtworkCacheManager init failed',
         error: e, stackTrace: st, category: 'Startup');
@@ -265,43 +254,66 @@ Future<void> main() async {
   unawaited(SoundFeedbackService.init());
   unawaited(ThemePersonalityController.load());
 
-  // Rehydrate the GPU budget before first frame (persisted by SettingsCubit).
-  try {
-    final prefs = await SharedPreferences.getInstance();
-    try {
-      await EqLegacyMigration.run(prefs);
-    } catch (e, st) {
-      ErrorLogger.log('EQ legacy migration failed',
-          error: e, stackTrace: st, category: 'Startup');
-    }
-    GpuBudget.setEnabled(prefs.getBool('setting_reduce_motion') ?? false);
-    AppBlur.setDisabled(prefs.getBool(PrefsKeys.disableBlur) ?? false);
-    unawaited(GpuBudget.detectHardwareTier());
-    GpuBudget.installAdaptiveJankMonitor();
-    PulsrHaptics.setEnabled(prefs.getBool(PrefsKeys.hapticsEnabled) ?? true);
-  } catch (e, st) {
-    ErrorLogger.log('Failed to apply startup hardware/haptics prefs', error: e, stackTrace: st, category: 'AppInit');
-  }
+  await Future.wait<void>([
+    // Resolve the installed version before any screen (Settings/About, updater)
+    // reads AppConfig.appVersion. Best-effort: the 2.0.0 fallback is only used
+    // when the platform channel is unavailable.
+    AppConfig.loadInstalledVersion()
+        .timeout(const Duration(seconds: 2), onTimeout: () {}),
+    // Initialize in-memory SettingsCache synchronously enough for the first
+    // frame.
+    () async {
+      try {
+        await SettingsCache().init();
+      } catch (e, st) {
+        ErrorLogger.log('Failed to initialize SettingsCache',
+            error: e, stackTrace: st, category: 'AppInit');
+      }
+    }(),
+    // Rehydrate the GPU budget before first frame (persisted by SettingsCubit).
+    () async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        try {
+          await EqLegacyMigration.run(prefs);
+        } catch (e, st) {
+          ErrorLogger.log('EQ legacy migration failed',
+              error: e, stackTrace: st, category: 'Startup');
+        }
+        GpuBudget.setEnabled(prefs.getBool('setting_reduce_motion') ?? false);
+        AppBlur.setDisabled(prefs.getBool(PrefsKeys.disableBlur) ?? false);
+        unawaited(GpuBudget.detectHardwareTier());
+        GpuBudget.installAdaptiveJankMonitor();
+        PulsrHaptics.setEnabled(prefs.getBool(PrefsKeys.hapticsEnabled) ?? true);
+      } catch (e, st) {
+        ErrorLogger.log('Failed to apply startup hardware/haptics prefs',
+            error: e, stackTrace: st, category: 'AppInit');
+      }
+    }(),
+    // Firebase powers Auth + (optionally) cloud sync. Pure builds must perform
+    // zero network work, so skip init there; elsewhere init best-effort so a
+    // missing google-services file never blocks startup.
+    if (!AppConfig.isPure)
+      () async {
+        try {
+          await Firebase.initializeApp(
+            options: DefaultFirebaseOptions.currentPlatform,
+          ).timeout(const Duration(seconds: 3));
+        } catch (e, st) {
+          ErrorLogger.log(
+              'Firebase.initializeApp failed — Auth runs offline-only',
+              error: e,
+              stackTrace: st,
+              category: 'Startup');
+        }
+      }(),
+  ]);
   // Warm native audio capability cache (best-effort, never blocks).
   unawaited(PlatformCapabilities.ensureLoaded()
       .timeout(const Duration(seconds: 5))
       .catchError((_) {}));
   // Pre-warm GPU visualizer shader in background (never blocks cold start).
   unawaited(AudioVisualizer.prewarmShader());
-
-  // Firebase powers Auth + (optionally) cloud sync. Pure builds must perform
-  // zero network work, so skip init there; elsewhere init best-effort so a
-  // missing google-services file never blocks startup.
-  if (!AppConfig.isPure) {
-    try {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      ).timeout(const Duration(seconds: 3));
-    } catch (e, st) {
-      ErrorLogger.log('Firebase.initializeApp failed — Auth runs offline-only',
-          error: e, stackTrace: st, category: 'Startup');
-    }
-  }
 
   // System Chrome configuration for true edge-to-edge UI
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -354,7 +366,7 @@ Future<void> main() async {
       final onlineAllowed = StartupGates.onlineAllowed(prefs);
       final cloudSyncAllowed = StartupGates.cloudSyncAllowed(prefs);
       try {
-        Future.wait([
+        unawaited(Future.wait([
           // Pure builds have no INTERNET permission: skip every online
           // initializer so Pulsr Pure performs zero network work at startup.
           if (onlineAllowed)
@@ -406,7 +418,7 @@ Future<void> main() async {
               ErrorLogger.log('YtmUrlCache restore failed or timed out',
                   error: e, stackTrace: st, category: 'Startup');
             }),
-        ]);
+        ]));
         // Optional remote override for the native client matrix. The channel could
         // always apply one, but nothing in the app ever pushed JSON to it, so a client
         // version or capability change needed a release. Opt-in: empty unless the build
@@ -1070,6 +1082,12 @@ class _PulsrAppState extends State<PulsrApp> with WidgetsBindingObserver {
       ArtworkLruCache().trimForMemoryPressure();
     } catch (e, st) {
       ErrorLogger.log('Failed to trim artwork LRU cache on memory pressure',
+          error: e, stackTrace: st, category: 'PulsrApp');
+    }
+    try {
+      PaintingBinding.instance.imageCache.clear();
+    } catch (e, st) {
+      ErrorLogger.log('Failed to clear Flutter image cache on memory pressure',
           error: e, stackTrace: st, category: 'PulsrApp');
     }
   }

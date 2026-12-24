@@ -88,7 +88,9 @@ class DownloadsCubit extends PulsrCubit<DownloadsState> {
     await _deleteMutex.protect(() async {
       _deletedAtMsByVideoId.clear();
     });
+    if (isClosed) return;
     await _pruneDeletedTombstones();
+    if (isClosed) return;
     safeEmit(state.copyWith(isLoading: true));
     try {
       // Subscribe and start timer before reconcile so a reconcile failure
@@ -101,7 +103,9 @@ class DownloadsCubit extends PulsrCubit<DownloadsState> {
       // FIX-I02: Reconcile on boot from cubit init rather than repository constructor
       await (_downloadRepository?.reconcileOnBoot() ??
           _observeDownloadsUseCase.reconcileOnBoot());
+      if (isClosed) return;
       await loadInitialTasks();
+      if (isClosed) return;
       await refreshStorageStats();
     } catch (e, st) {
       // _init runs from the constructor: an unexpected throw (a use case
@@ -125,6 +129,7 @@ class DownloadsCubit extends PulsrCubit<DownloadsState> {
   Future<void> loadInitialTasks() async {
     try {
       final tasks = await _observeDownloadsUseCase.getAll();
+      if (isClosed) return;
       final taskMap = await _deleteMutex.protect(() async {
         final now = _nowMs;
         _deletedAtMsByVideoId.removeWhere(
@@ -445,6 +450,7 @@ class DownloadsCubit extends PulsrCubit<DownloadsState> {
           _lastEmitTimeByVideoId.remove(videoId);
           _deletedAtMsByVideoId[videoId] = _nowMs;
         });
+        if (isClosed) return;
         final remaining = Map<String, DownloadTask>.from(state.tasks)
           ..remove(videoId);
         safeEmit(state.copyWith(

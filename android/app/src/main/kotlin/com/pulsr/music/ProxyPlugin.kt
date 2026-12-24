@@ -25,8 +25,7 @@ class ProxyPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     @Volatile
     private var executor: ExecutorService = newExecutor()
     private val executorLock = Any()
-    @Volatile
-    private var engineAttached = false
+    private val engineAttached = AtomicBoolean(false)
 
     private val proxyPathListener: (String) -> Unit = { label ->
         mainHandler.post {
@@ -57,7 +56,7 @@ class ProxyPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             val plugin = ProxyPlugin()
             plugin.context = context
             plugin.ensureExecutor()
-            plugin.engineAttached = true
+            plugin.engineAttached.set(true)
             activeEngines.incrementAndGet()
             DnsOverHttpsResolver.initialize(context)
             val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NAME)
@@ -84,8 +83,7 @@ class ProxyPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
         ensureExecutor()
-        if (!engineAttached) {
-            engineAttached = true
+        if (engineAttached.compareAndSet(false, true)) {
             activeEngines.incrementAndGet()
         }
         DnsOverHttpsResolver.initialize(binding.applicationContext)
@@ -106,17 +104,17 @@ class ProxyPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         context = null
         ProxyPool.removeOnPathChangeListener(proxyPathListener)
         NetworkPathMonitor.removeListener(networkPathListener)
-        val currentExecutor = executor
+        val currentExecutor = synchronized(executorLock) { executor }
         try {
             currentExecutor.shutdownNow()
             currentExecutor.awaitTermination(100, java.util.concurrent.TimeUnit.MILLISECONDS)
         } catch (e: Exception) {
             Log.d("ProxyPlugin", "executor shutdown/awaitTermination interrupted", e)
         }
-        if (engineAttached) {
-            engineAttached = false
+        if (engineAttached.compareAndSet(true, false)) {
             val remaining = activeEngines.updateAndGet { count -> if (count > 0) count - 1 else 0 }
             if (remaining == 0) {
+                NetworkPathMonitor.stop()
                 ProxyManager.dispose()
                 ProxyPool.shutdown()
                 DnsOverHttpsResolver.close()
@@ -154,7 +152,7 @@ class ProxyPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 val nodes = rawList.mapNotNull { map ->
                     val host = (map["host"] as? String)?.trim() ?: return@mapNotNull null
                     val port = (map["port"] as? Number)?.toInt() ?: return@mapNotNull null
-                    if (host.isEmpty() || port <= 0) return@mapNotNull null
+                    if (host.isEmpty() || port !in 1..65535) return@mapNotNull null
                     val typeStr = (map["type"] as? String)?.lowercase() ?: "http"
                     val pType = if (typeStr == "socks5" || typeStr == "socks") Proxy.Type.SOCKS else Proxy.Type.HTTP
                     val username = (map["username"] as? String)?.trim() ?: ""
@@ -200,7 +198,7 @@ class ProxyPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     ensureExecutor().execute {
                         try {
                             val res = ProxyManager.testConnection(testUrl, timeoutMs)
-                            if (engineAttached && !Thread.currentThread().isInterrupted &&
+                            if (engineAttached.get() && !Thread.currentThread().isInterrupted &&
                                 replied.compareAndSet(false, true)
                             ) {
                                 mainHandler.post {
@@ -233,8 +231,16 @@ class ProxyPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 val probeUrl = call.argument<String>("probeUrl") ?: "https://www.google.com/generate_204"
                 val timeoutMs = call.argument<Int>("timeoutMs") ?: 8000
                 ProxyPool.testAllProxies(probeUrl, timeoutMs) { results ->
-                    mainHandler.post {
-                        result.success(results)
+                    if (engineAttached.get()) {
+                        mainHandler.post {
+                            if (engineAttached.get()) {
+                                try {
+                                    result.success(results)
+                                } catch (e: Exception) {
+                                    Log.d("ProxyPlugin", "testAllProxies result.success failed", e)
+                                }
+                            }
+                        }
                     }
                 }
             }

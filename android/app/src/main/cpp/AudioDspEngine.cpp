@@ -1336,7 +1336,8 @@ void AudioDspEngine::processSafetyStage(float* buffer, int frames, int channels,
     for (int i = 0; i < totalSamples; ++i) {
         const float s = buffer[i];
         if (std::isfinite(s)) {
-            sumSq += static_cast<double>(s * s);
+            const double ds = static_cast<double>(s);
+            sumSq += ds * ds;
         }
     }
     const double meanSq = sumSq / static_cast<double>(totalSamples);
@@ -1349,14 +1350,17 @@ void AudioDspEngine::processSafetyStage(float* buffer, int frames, int channels,
     // 100% weekly dose = 40 hours continuous at -14 dBFS (mean square power ~ 0.0398107)
     // deltaDose = (meanSq / 0.0398107) * (frames / (40.0 * 3600.0 * currentSr))
     // 0.0398107 * 144000.0 = 5732.74
-    const double deltaDose = (meanSqDelivered * static_cast<double>(frames)) / (5732.74 * currentSr);
+    const double rawDeltaDose = (meanSqDelivered * static_cast<double>(frames)) / (5732.74 * currentSr);
+    const double deltaDose = (std::isfinite(rawDeltaDose) && rawDeltaDose >= 0.0) ? rawDeltaDose : 0.0;
 
     // Rolling 7-day exponential decay per block (tau = 7 days = 604,800 s)
     const double decayFactor = std::max(0.0, 1.0 - (static_cast<double>(frames) / (604800.0 * currentSr)));
     double curDose = weeklyDose_.load(std::memory_order_relaxed);
     double newDose = 0.0;
     do {
-        newDose = (curDose * decayFactor) + deltaDose;
+        const double baseDose = (std::isfinite(curDose) && curDose >= 0.0) ? curDose : 0.0;
+        const double candidate = (baseDose * decayFactor) + deltaDose;
+        newDose = std::isfinite(candidate) ? candidate : baseDose;
     } while (!weeklyDose_.compare_exchange_weak(curDose, newDose,
                                                 std::memory_order_relaxed,
                                                 std::memory_order_relaxed));

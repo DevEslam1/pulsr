@@ -141,12 +141,16 @@ object NetworkPathMonitor {
 
     fun isMetered(context: Context): Boolean = current(context).metered
 
-    @Synchronized
     private fun refreshAndNotify() {
-        val ctx = appContext ?: return
-        val snapshot = current(ctx)
-        if (snapshot.sessionKey == lastSessionKey) return
-        lastSessionKey = snapshot.sessionKey
+        val snapshot: Snapshot
+        synchronized(lock) {
+            if (callback == null) return
+            val ctx = appContext ?: return
+            val currentSnapshot = current(ctx)
+            if (currentSnapshot.sessionKey == lastSessionKey) return
+            lastSessionKey = currentSnapshot.sessionKey
+            snapshot = currentSnapshot
+        }
         for (listener in listeners) {
             try {
                 listener(snapshot)

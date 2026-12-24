@@ -162,7 +162,7 @@ void main() {
 
         await startupEntered.future;
         final load = handler!.loadQueue(
-          [localSong(1, path: '/music/track.wav')],
+          [localSong(1)],
           autoPlay: cancelDuringStartup,
         );
         final completed = expectLater(load, completes);

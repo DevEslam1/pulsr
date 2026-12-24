@@ -88,6 +88,16 @@ object ProxyManager {
     @Volatile
     private var directFallbackLogged: Boolean = false
 
+    private data class AuthSnapshot(
+        val host: String,
+        val port: Int,
+        val username: String,
+        val password: String,
+    )
+
+    @Volatile
+    private var authSnapshot: AuthSnapshot? = null
+
     private var proxyAuthenticator: Authenticator? = null
     private val authLock = Any()
 
@@ -108,6 +118,11 @@ object ProxyManager {
         this.port = if (port != null && port in 1..65535) port else 8080
         this.username = (username ?: "").trim()
         this.password = password ?: ""
+        this.authSnapshot = if (this.username.isNotEmpty() && this.host.isNotEmpty()) {
+            AuthSnapshot(this.host, this.port, this.username, this.password)
+        } else {
+            null
+        }
         this.failClosed = failClosed
         this.blocked = false
         this.directFallbackLogged = false
@@ -180,12 +195,13 @@ object ProxyManager {
                     if (fromPool != null) {
                         return PasswordAuthentication(fromPool.first, fromPool.second.toCharArray())
                     }
-                    if (this@ProxyManager.username.isNotEmpty() &&
-                        requestingHost.equals(this@ProxyManager.host, ignoreCase = true) &&
-                        (requestingPort == this@ProxyManager.port || requestingPort == -1)) {
+                    val snapshot = this@ProxyManager.authSnapshot
+                    if (snapshot != null &&
+                        requestingHost.equals(snapshot.host, ignoreCase = true) &&
+                        (requestingPort == snapshot.port || requestingPort == -1)) {
                         return PasswordAuthentication(
-                            this@ProxyManager.username,
-                            this@ProxyManager.password.toCharArray()
+                            snapshot.username,
+                            snapshot.password.toCharArray()
                         )
                     }
                     return null
@@ -218,6 +234,7 @@ object ProxyManager {
         port = 0
         username = ""
         password = ""
+        authSnapshot = null
         failClosed = false
         blocked = false
         settingsApplied = false
@@ -354,8 +371,9 @@ object ProxyManager {
                 )
             }
             conn = (if (proxy != null) url.openConnection(proxy) else url.openConnection()) as HttpURLConnection
-            conn.connectTimeout = timeoutMs
-            conn.readTimeout = timeoutMs
+            val safeTimeoutMs = timeoutMs.coerceIn(1000, 60_000)
+            conn.connectTimeout = safeTimeoutMs
+            conn.readTimeout = safeTimeoutMs
             conn.instanceFollowRedirects = true
             conn.requestMethod = "GET"
             conn.setRequestProperty("User-Agent", "PulsrMusic/1.0.0 (Android; +https://pulsr.app)")

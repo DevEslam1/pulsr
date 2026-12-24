@@ -77,7 +77,7 @@ Future<void> _handleQueueMenuAction(BuildContext context, String value) async {
         );
         break;
       }
-      final exclude = playerState.queue.map((s) => s.id).toSet();
+      final exclude = cubit.state.queue.map((s) => s.id).toSet();
       final dj = getIt<PlaylistSuggestionsService>()
           .buildAutoDjQueue(seed, all, limit: 10, excludeIds: exclude);
       if (!context.mounted) break;
