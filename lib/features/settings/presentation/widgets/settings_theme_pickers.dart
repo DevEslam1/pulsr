@@ -4,7 +4,9 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/aura_theme.dart';
+import '../../../../core/utils/error_logger.dart';
 import '../../../../core/utils/l10n_extensions.dart';
+import '../../../../core/widgets/pulsr_toast.dart';
 import '../../../../data/visualizer/milkdrop_preset_store.dart';
 import '../../../../data/visualizer/visualizer_preset_store.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -320,6 +322,8 @@ class _ThemePickerSheetContent extends StatefulWidget {
 class _ThemePickerSheetContentState extends State<_ThemePickerSheetContent> {
   late PageController _pageController;
   late PlayerThemeMode _selectedMode;
+  final Map<(PlayerThemeMode, Size), ({Object key, Widget? widget})>
+      _previewCache = {};
 
   @override
   void initState() {
@@ -335,6 +339,7 @@ class _ThemePickerSheetContentState extends State<_ThemePickerSheetContent> {
 
   @override
   void dispose() {
+    _previewCache.clear();
     _pageController.dispose();
     super.dispose();
   }
@@ -351,13 +356,24 @@ class _ThemePickerSheetContentState extends State<_ThemePickerSheetContent> {
     try {
       final playerCubit = context.read<PlayerCubit>();
       final p = context.palette;
+      final window = MediaQuery.sizeOf(context);
+      final cacheKey = (
+        widget.primaryColor,
+        p.bg,
+        window,
+        playerCubit.state,
+      );
+      final slotKey = (mode, slot);
+      final cached = _previewCache[slotKey];
+      if (cached != null && cached.key == cacheKey) {
+        return cached.widget;
+      }
       final props = PlayerThemeProps(
         state: playerCubit.state,
         cubit: playerCubit,
         activeColor: widget.primaryColor,
         bgColor: p.bg,
       );
-      final window = MediaQuery.sizeOf(context);
       final canvas = Size(
         math.max(window.width, 360.0),
         window.height.clamp(760.0, 960.0),
@@ -366,13 +382,17 @@ class _ThemePickerSheetContentState extends State<_ThemePickerSheetContent> {
         slot.width / canvas.width,
         slot.height / canvas.height,
       );
-      return ThemeRegistry.preview(
-        mode,
-        props,
-        scale: scale,
-        canvasSize: canvas,
-        isPreview: true,
+      final preview = RepaintBoundary(
+        child: ThemeRegistry.preview(
+          mode,
+          props,
+          scale: scale,
+          canvasSize: canvas,
+          isPreview: true,
+        ),
       );
+      _previewCache[slotKey] = (key: cacheKey, widget: preview);
+      return preview;
     } catch (_) {
       return null;
     }
@@ -1396,19 +1416,37 @@ void showVisualizerStylePickerSheet(
                             color: p.textSecondary),
                       ),
                       onTap: () async {
-                        final preset =
-                            await MilkdropPresetStore().importFromFile();
-                        if (ctx.mounted) {
-                          Navigator.pop(ctx);
-                        }
-                        cubit.setVisualizerStyle(VisualizerStyle.milkdrop);
-                        if (preset != null && context.mounted) {
-                          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                            SnackBar(
-                              content: Text(context.l10n
-                                  .importedPresetTpl('Milkdrop', preset.name)),
-                            ),
-                          );
+                        try {
+                          final preset =
+                              await MilkdropPresetStore().importFromFile();
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx);
+                          }
+                          if (preset == null) return;
+                          cubit.setVisualizerStyle(VisualizerStyle.milkdrop);
+                          if (context.mounted) {
+                            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                              SnackBar(
+                                content: Text(context.l10n.importedPresetTpl(
+                                    'Milkdrop', preset.name)),
+                              ),
+                            );
+                          }
+                        } catch (e, st) {
+                          ErrorLogger.log('Failed to import Milkdrop preset',
+                              error: e,
+                              stackTrace: st,
+                              category: 'SettingsThemePickers');
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx);
+                          }
+                          if (context.mounted) {
+                            PulsrToast.show(
+                              context,
+                              message: e.toString(),
+                              isError: true,
+                            );
+                          }
                         }
                       },
                     ),
@@ -1437,19 +1475,38 @@ void showVisualizerStylePickerSheet(
                             color: p.textSecondary),
                       ),
                       onTap: () async {
-                        final preset =
-                            await VisualizerPresetStore().importFromFile();
-                        if (ctx.mounted) {
-                          Navigator.pop(ctx);
-                        }
-                        cubit.setVisualizerStyle(VisualizerStyle.custom);
-                        if (preset != null && context.mounted) {
-                          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                            SnackBar(
-                              content: Text(context.l10n
-                                  .importedPresetTpl('JSON', preset.name)),
-                            ),
-                          );
+                        try {
+                          final preset =
+                              await VisualizerPresetStore().importFromFile();
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx);
+                          }
+                          if (preset == null) return;
+                          cubit.setVisualizerStyle(VisualizerStyle.custom);
+                          if (context.mounted) {
+                            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                              SnackBar(
+                                content: Text(context.l10n
+                                    .importedPresetTpl('JSON', preset.name)),
+                              ),
+                            );
+                          }
+                        } catch (e, st) {
+                          ErrorLogger.log(
+                              'Failed to import JSON visualizer preset',
+                              error: e,
+                              stackTrace: st,
+                              category: 'SettingsThemePickers');
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx);
+                          }
+                          if (context.mounted) {
+                            PulsrToast.show(
+                              context,
+                              message: e.toString(),
+                              isError: true,
+                            );
+                          }
                         }
                       },
                     ),

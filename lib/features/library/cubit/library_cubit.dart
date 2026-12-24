@@ -392,6 +392,7 @@ class LibraryCubit extends PulsrCubit<LibraryState> {
         category: 'LibraryCubit',
       );
     }
+    if (isClosed) return songs;
 
     final ratings = <int, int>{};
     for (final s in songs) {
@@ -791,8 +792,9 @@ class LibraryCubit extends PulsrCubit<LibraryState> {
       ];
       final nextFavs = List<SongsTableData>.from(state.favorites);
       if (targetFavorite) {
+        final existingFavIds = nextFavs.map((f) => f.id).toSet();
         for (final s in songs) {
-          if (!nextFavs.any((f) => f.id == s.id)) {
+          if (existingFavIds.add(s.id)) {
             nextFavs.add(s.copyWith(isFavorite: true));
           }
         }

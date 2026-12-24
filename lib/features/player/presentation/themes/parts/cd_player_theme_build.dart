@@ -721,9 +721,11 @@ class _CdDiscmanLcdStrip extends StatelessWidget {
     final trackNum = (state.currentIndex >= 0 ? state.currentIndex + 1 : 1)
         .toString()
         .padLeft(2, '0');
-    final settingsState =
-        context.select<SettingsCubit, SettingsState>((c) => c.state);
-    final telemetry = formatPlayerAudioTelemetry(song, settingsState);
+    context.select<SettingsCubit, Object?>(
+      (c) => c.state.currentOutputDevice,
+    );
+    final telemetry =
+        formatPlayerAudioTelemetry(song, context.read<SettingsCubit>().state);
     final lcdRadius = resolveCustomRadius(context, AppRadii.r10).clamp(
       AppRadii.r4,
       AppRadii.r16,

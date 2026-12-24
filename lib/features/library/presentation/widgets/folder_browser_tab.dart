@@ -49,6 +49,65 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
   _FolderSort _sort = _FolderSort.name;
   bool _ascending = true;
 
+  List<FolderItem>? _foldersRef;
+  _FolderSort? _sortedSortRef;
+  bool? _sortedAscRef;
+  List<FolderItem> _sortedFoldersCache = const [];
+
+  List<SongsTableData>? _songsRef;
+  Map<String, SongsTableData> _representativeByDirCache = const {};
+
+  List<FolderItem> _getSortedFolders(
+    List<FolderItem> folders,
+    _FolderSort activeSort,
+    bool activeAscending,
+  ) {
+    if (identical(_foldersRef, folders) &&
+        _sortedSortRef == activeSort &&
+        _sortedAscRef == activeAscending) {
+      return _sortedFoldersCache;
+    }
+    _foldersRef = folders;
+    _sortedSortRef = activeSort;
+    _sortedAscRef = activeAscending;
+    if (activeSort == _FolderSort.name) {
+      final keyed = [
+        for (final f in folders) (folder: f, lowerName: f.name.toLowerCase()),
+      ];
+      keyed.sort((a, b) => activeAscending
+          ? a.lowerName.compareTo(b.lowerName)
+          : b.lowerName.compareTo(a.lowerName));
+      _sortedFoldersCache = [for (final k in keyed) k.folder];
+    } else {
+      final sorted = List<FolderItem>.from(folders);
+      sorted.sort((a, b) => activeAscending
+          ? a.songCount.compareTo(b.songCount)
+          : b.songCount.compareTo(a.songCount));
+      _sortedFoldersCache = sorted;
+    }
+    return _sortedFoldersCache;
+  }
+
+  Map<String, SongsTableData> _getRepresentativeByDir(
+    List<SongsTableData> songs,
+  ) {
+    if (identical(_songsRef, songs)) {
+      return _representativeByDirCache;
+    }
+    _songsRef = songs;
+    final map = <String, SongsTableData>{};
+    for (final s in songs) {
+      final normalized =
+          p_path.posix.normalize(s.path.replaceAll('\\', '/')).toLowerCase();
+      map.putIfAbsent(
+        p_path.posix.dirname(normalized),
+        () => s,
+      );
+    }
+    _representativeByDirCache = map;
+    return map;
+  }
+
   _FolderSort get _effectiveSort => widget.sortBy != null
       ? (widget.sortBy == 'songCount' ? _FolderSort.count : _FolderSort.name)
       : _sort;
@@ -71,6 +130,11 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
     final p = context.palette;
 
     return BlocBuilder<LibraryCubit, LibraryState>(
+      buildWhen: (prev, curr) =>
+          !identical(prev.folders, curr.folders) ||
+          prev.viewMode != curr.viewMode ||
+          (curr.folders.isEmpty && prev.isLoading != curr.isLoading) ||
+          !identical(prev.songs, curr.songs),
       builder: (context, state) {
         final folders = state.folders;
         final cubit = context.read<LibraryCubit>();
@@ -126,30 +190,14 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
           );
         }
 
-        final sortedFolders = List<FolderItem>.from(folders);
-        final activeSort = _effectiveSort;
-        final activeAscending = _effectiveAscending;
-        if (activeSort == _FolderSort.name) {
-          sortedFolders.sort((a, b) => activeAscending
-              ? a.name.toLowerCase().compareTo(b.name.toLowerCase())
-              : b.name.toLowerCase().compareTo(a.name.toLowerCase()));
-        } else {
-          sortedFolders.sort((a, b) => activeAscending
-              ? a.songCount.compareTo(b.songCount)
-              : b.songCount.compareTo(a.songCount));
-        }
+        final sortedFolders = _getSortedFolders(
+          folders,
+          _effectiveSort,
+          _effectiveAscending,
+        );
 
         // Precompute parent-directory -> representative song map for O(1) artwork lookups
-        final representativeByDir = <String, SongsTableData>{};
-        for (final s in state.songs) {
-          final normalized = p_path.posix
-              .normalize(s.path.replaceAll('\\', '/'))
-              .toLowerCase();
-          representativeByDir.putIfAbsent(
-            p_path.posix.dirname(normalized),
-            () => s,
-          );
-        }
+        final representativeByDir = _getRepresentativeByDir(state.songs);
 
         return Center(
           child: ConstrainedBox(
@@ -403,6 +451,7 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
     final displayPath = _formatDisplayPath(folder.path);
 
     return Container(
+      key: ValueKey('folder_list_${folder.path}'),
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: Material(
         color: p.surfaceContainer,
@@ -600,6 +649,7 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
     final repArtwork = _resolveArtworkInfo(folder, representativeByDir);
 
     return Material(
+      key: ValueKey('folder_grid_${folder.path}'),
       color: p.surfaceContainer,
       borderRadius: AppRadii.r18All,
       clipBehavior: Clip.antiAlias,

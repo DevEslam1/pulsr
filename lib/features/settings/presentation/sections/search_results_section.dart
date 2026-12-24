@@ -13,12 +13,34 @@ mixin SettingsSearchResults
   set _selectedCategoryId(String value);
 
   List<_SearchItem>? _memoizedFilteredEntries;
+  List<String>? _memoizedFilteredHaystacks;
   bool? _memoizedFilteredIsPro;
   List<_SearchItem>? _memoizedFilteredSourceRef;
 
   List<_SearchItem>? _memoizedSearchResults;
   String? _memoizedSearchResultsQuery;
   List<_SearchItem>? _memoizedSearchResultsSourceRef;
+  List<({bool isHeader, String clusterId, int count, _SearchItem? item})>?
+      _memoizedGroupedRows;
+
+  List<_SearchItem>? _memoizedProMatches;
+  String? _memoizedProMatchesQuery;
+  List<_SearchItem>? _memoizedProMatchesSourceRef;
+
+  static String _searchHaystackFor(_SearchItem e) {
+    final buf = StringBuffer()
+      ..write(e.title.toLowerCase())
+      ..write('\u0000')
+      ..write(e.subtitle.toLowerCase())
+      ..write('\u0000')
+      ..write(e.category.toLowerCase());
+    for (final k in e.keywords) {
+      buf
+        ..write('\u0000')
+        ..write(k.toLowerCase());
+    }
+    return buf.toString();
+  }
 
   @visibleForTesting
   List<dynamic>? get memoizedSearchResults => _memoizedSearchResults;
@@ -35,15 +57,26 @@ mixin SettingsSearchResults
     // hidden while in Normal mode so advanced features don't leak via search).
     final allEntries = _getSearchableEntries(context, state, cubit);
     final List<_SearchItem> entries;
+    final List<String> haystacks;
     if (_memoizedFilteredEntries != null &&
+        _memoizedFilteredHaystacks != null &&
         _memoizedFilteredIsPro == state.isProfessional &&
         identical(_memoizedFilteredSourceRef, allEntries)) {
       entries = _memoizedFilteredEntries!;
+      haystacks = _memoizedFilteredHaystacks!;
     } else {
       _memoizedFilteredSourceRef = allEntries;
       _memoizedFilteredIsPro = state.isProfessional;
-      entries = _memoizedFilteredEntries =
-          allEntries.where((e) => state.isProfessional || !e.pro).toList();
+      final filtered = <_SearchItem>[];
+      final index = <String>[];
+      for (final e in allEntries) {
+        if (state.isProfessional || !e.pro) {
+          filtered.add(e);
+          index.add(_searchHaystackFor(e));
+        }
+      }
+      entries = _memoizedFilteredEntries = filtered;
+      haystacks = _memoizedFilteredHaystacks = index;
     }
 
     final List<_SearchItem> results;
@@ -54,24 +87,31 @@ mixin SettingsSearchResults
     } else {
       _memoizedSearchResultsQuery = query;
       _memoizedSearchResultsSourceRef = entries;
-      results = _memoizedSearchResults = entries.where((e) {
-        return e.title.toLowerCase().contains(query) ||
-            e.subtitle.toLowerCase().contains(query) ||
-            e.category.toLowerCase().contains(query) ||
-            e.keywords.any((k) => k.toLowerCase().contains(query));
-      }).toList();
+      _memoizedGroupedRows = null;
+      final matched = <_SearchItem>[];
+      for (var i = 0; i < entries.length; i++) {
+        if (haystacks[i].contains(query)) {
+          matched.add(entries[i]);
+        }
+      }
+      results = _memoizedSearchResults = matched;
     }
 
     if (results.isEmpty) {
-      final proMatches = !state.isProfessional
-          ? allEntries.where((e) {
-              if (!e.pro) return false;
-              return e.title.toLowerCase().contains(query) ||
-                  e.subtitle.toLowerCase().contains(query) ||
-                  e.category.toLowerCase().contains(query) ||
-                  e.keywords.any((k) => k.toLowerCase().contains(query));
-            }).toList()
-          : const <_SearchItem>[];
+      final List<_SearchItem> proMatches;
+      if (state.isProfessional) {
+        proMatches = const <_SearchItem>[];
+      } else if (_memoizedProMatches != null &&
+          _memoizedProMatchesQuery == query &&
+          identical(_memoizedProMatchesSourceRef, allEntries)) {
+        proMatches = _memoizedProMatches!;
+      } else {
+        _memoizedProMatchesQuery = query;
+        _memoizedProMatchesSourceRef = allEntries;
+        proMatches = _memoizedProMatches = allEntries
+            .where((e) => e.pro && _searchHaystackFor(e).contains(query))
+            .toList();
+      }
 
       if (proMatches.isNotEmpty) {
         return Center(
@@ -210,34 +250,46 @@ mixin SettingsSearchResults
 
     // Group results into the <=7 canonical settings clusters so every match
     // sits under a predictable topical banner and supports AppRouter deep-links.
-    const clusterOrder = <String>[
-      'playback',
-      'audio_dsp',
-      'library',
-      'online_downloads',
-      'appearance',
-      'integrations',
-      'data_backup',
-    ];
-    final grouped = <String, List<_SearchItem>>{
-      for (final id in clusterOrder) id: <_SearchItem>[],
-    };
-    for (final item in results) {
-      final cid =
-          item.clusterId.isNotEmpty ? item.clusterId : _defaultClusterFor(item);
-      (grouped[cid] ??= <_SearchItem>[]).add(item);
-    }
-
-    final rows =
-        <({bool isHeader, String clusterId, int count, _SearchItem? item})>[];
-    for (final cid in clusterOrder) {
-      final bucket = grouped[cid];
-      if (bucket == null || bucket.isEmpty) continue;
-      rows.add(
-          (isHeader: true, clusterId: cid, count: bucket.length, item: null));
-      for (final item in bucket) {
-        rows.add((isHeader: false, clusterId: cid, count: 0, item: item));
+    final List<({bool isHeader, String clusterId, int count, _SearchItem? item})>
+        rows;
+    if (_memoizedGroupedRows != null) {
+      rows = _memoizedGroupedRows!;
+    } else {
+      const clusterOrder = <String>[
+        'playback',
+        'audio_dsp',
+        'library',
+        'online_downloads',
+        'appearance',
+        'integrations',
+        'data_backup',
+      ];
+      final grouped = <String, List<_SearchItem>>{
+        for (final id in clusterOrder) id: <_SearchItem>[],
+      };
+      for (final item in results) {
+        final cid = item.clusterId.isNotEmpty
+            ? item.clusterId
+            : _defaultClusterFor(item);
+        (grouped[cid] ??= <_SearchItem>[]).add(item);
       }
+
+      final builtRows = <({
+        bool isHeader,
+        String clusterId,
+        int count,
+        _SearchItem? item
+      })>[];
+      for (final cid in clusterOrder) {
+        final bucket = grouped[cid];
+        if (bucket == null || bucket.isEmpty) continue;
+        builtRows.add(
+            (isHeader: true, clusterId: cid, count: bucket.length, item: null));
+        for (final item in bucket) {
+          builtRows.add((isHeader: false, clusterId: cid, count: 0, item: item));
+        }
+      }
+      rows = _memoizedGroupedRows = builtRows;
     }
 
     return ListView.builder(

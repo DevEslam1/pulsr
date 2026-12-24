@@ -171,20 +171,20 @@ extension _CassettePlayerThemeBuild on _CassettePlayerThemeState {
     final (
       :visualizerStyle,
       :sliderStyle,
-      :settingsState,
+      outputDevice: _,
     ) = context.select<
         SettingsCubit,
         ({
           VisualizerStyle visualizerStyle,
           PlayerSliderStyle sliderStyle,
-          SettingsState settingsState,
+          Object? outputDevice,
         })>((c) => (
           visualizerStyle: c.state.visualizerStyle,
           sliderStyle: c.state.playerSliderStyle,
-          settingsState: c.state,
+          outputDevice: c.state.currentOutputDevice,
         ));
-
-    final telemetry = formatPlayerAudioTelemetry(song, settingsState);
+    final telemetry =
+        formatPlayerAudioTelemetry(song, context.read<SettingsCubit>().state);
 
     // The deck is one painted object, so it publishes one semantics node
     // instead of decorative sticker print.

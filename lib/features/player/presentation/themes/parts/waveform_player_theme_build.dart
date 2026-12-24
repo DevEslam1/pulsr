@@ -559,9 +559,20 @@ class _StudioTelemetryStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final song = props.state.currentSong;
-    final settings =
-        context.select<SettingsCubit, SettingsState>((c) => c.state);
-    final telemetry = formatPlayerAudioTelemetry(song, settings);
+    final (
+      outputDevice: _,
+      :streamingQuality,
+    ) = context.select<
+        SettingsCubit,
+        ({
+          Object? outputDevice,
+          YtmAudioQuality streamingQuality,
+        })>((c) => (
+          outputDevice: c.state.currentOutputDevice,
+          streamingQuality: c.state.streamingQuality,
+        ));
+    final telemetry =
+        formatPlayerAudioTelemetry(song, context.read<SettingsCubit>().state);
 
     final String primaryReadout;
     if (telemetry.fullLine.isNotEmpty) {
@@ -571,7 +582,7 @@ class _StudioTelemetryStrip extends StatelessWidget {
     } else if (song != null) {
       final info = AudioQualityInfo.fromSong(
         song,
-        streamingQuality: settings.streamingQuality,
+        streamingQuality: streamingQuality,
       );
       primaryReadout = info.shortBadgeLabel.toUpperCase();
     } else {

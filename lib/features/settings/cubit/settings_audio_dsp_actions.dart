@@ -186,6 +186,7 @@ mixin SettingsAudioDspActions
   }
 
   Future<void> setBluetoothLatencyOffsetMs(int offsetMs) async {
+    final seq = ++_btLatencyOffsetSeq;
     markDirty('bluetoothLatencyOffsetMs');
     final clamped = offsetMs.clamp(0, 500);
     safeEmit(state.copyWith(bluetoothLatencyOffsetMs: clamped));
@@ -196,6 +197,7 @@ mixin SettingsAudioDspActions
           _lastBtLatencyDeviceKey!, clamped);
     } else {
       final prefs = await SharedPreferences.getInstance();
+      if (isClosed || seq != _btLatencyOffsetSeq) return;
       await prefs.setInt(PrefsKeys.bluetoothLatencyOffsetMs, clamped);
     }
   }
@@ -500,11 +502,14 @@ mixin SettingsAudioDspActions
   }
 
   Future<void> setDuckingLevel(double level) async {
+    final seq = ++_duckingLevelSeq;
     markDirty('duckingLevel');
     final clamped = level.clamp(0.05, 1.0);
     safeEmit(state.copyWith(duckingLevel: clamped));
     final prefs = await SharedPreferences.getInstance();
+    if (isClosed || seq != _duckingLevelSeq) return;
     await prefs.setDouble(PrefsKeys.duckingLevel, clamped);
+    if (isClosed || seq != _duckingLevelSeq) return;
     try {
       if (getIt.isRegistered<PulsrAudioHandler>()) {
         await getIt<PulsrAudioHandler>().setDuckingLevel(clamped);
@@ -532,22 +537,22 @@ mixin SettingsAudioDspActions
           error: e, stackTrace: st, category: 'Settings');
       applied = false;
     }
+    if (isClosed) return;
     if (parsed != MultiOutputMode.systemDefault && !applied) {
       // Android cannot route media to two outputs simultaneously. Revert the
       // selection instead of persisting an option that never takes effect.
       // FIX-M06: Emit systemDefault before prefs write to ensure UI updates immediately even if disk write hangs
-      if (!isClosed) {
-        safeEmit(state.copyWith(
-          multiOutputMode: MultiOutputMode.systemDefault.name,
-          error: uiError(
-              'This device cannot play to two outputs at once. Output stays on System default.'),
-        ));
-      }
+      safeEmit(state.copyWith(
+        multiOutputMode: MultiOutputMode.systemDefault.name,
+        error: uiError(
+            'This device cannot play to two outputs at once. Output stays on System default.'),
+      ));
       await prefs.setString(
           PrefsKeys.multiOutputMode, MultiOutputMode.systemDefault.name);
       return;
     }
     await prefs.setString(PrefsKeys.multiOutputMode, parsed.name);
+    if (isClosed) return;
     safeEmit(state.copyWith(multiOutputMode: parsed.name, error: null));
   }
 
@@ -568,6 +573,7 @@ mixin SettingsAudioDspActions
 
   @override
   Future<void> setSilenceSkipSensitivity(int v) async {
+    final seq = ++_silenceSkipSeq;
     markDirty('silenceSkipSensitivity');
     final clamped = v.clamp(0, 100);
     if (clamped > 0) {
@@ -583,7 +589,9 @@ mixin SettingsAudioDspActions
     }
     safeEmit(state.copyWith(silenceSkipSensitivity: clamped));
     final prefs = await SharedPreferences.getInstance();
+    if (isClosed || seq != _silenceSkipSeq) return;
     await prefs.setInt(PrefsKeys.silenceSkipSensitivity, clamped);
+    if (isClosed || seq != _silenceSkipSeq) return;
     // B17: apply live so the slider actually drives the native silence skipper
     // instead of only persisting a value.
     try {

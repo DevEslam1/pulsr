@@ -36,6 +36,8 @@ import '../../../core/widgets/song_tile.dart';
 import '../../../core/widgets/source_scope_switcher.dart';
 import '../../../core/widgets/staggered_reveal.dart';
 import '../../../data/db/app_database.dart';
+import '../../../domain/models/genre_item.dart';
+import '../../../domain/models/year_item.dart';
 import '../../auth/cubit/auth_cubit.dart';
 import '../../auth/presentation/ytm_web_login_sheet.dart';
 import '../../player/cubit/player_cubit.dart';
@@ -197,6 +199,18 @@ class _LibraryScreenState extends State<LibraryScreen>
   bool _genreHierarchy = false;
   @override
   bool _folderTree = false;
+
+  List<SongsTableData>? _losslessSongsRef;
+  int _cachedLosslessCount = 0;
+
+  double? _tabScrollAvailWidth;
+  double? _tabScrollTextScale;
+  TextDirection? _tabScrollDirection;
+  Locale? _tabScrollLocale;
+  String? _tabScrollTabsSig;
+  int? _tabScrollDownloadedCount;
+  int? _tabScrollFavoritesCount;
+  bool _cachedNeedsScrollableTabs = false;
 
   final Map<String, LibraryTabSortSpec> _tabSorts = Map.of(
     LibraryTabSort.defaults,
@@ -724,7 +738,11 @@ class _LibraryScreenState extends State<LibraryScreen>
         final isSortedCustom = activeSort != defaultSort;
         final sortLabel =
             LibraryTabSort.labelForKey(context, activeSort.sortBy);
-        final losslessCount = state.songs.where(isLosslessSong).length;
+        if (!identical(_losslessSongsRef, state.songs)) {
+          _losslessSongsRef = state.songs;
+          _cachedLosslessCount = state.songs.where(isLosslessSong).length;
+        }
+        final losslessCount = _cachedLosslessCount;
         final p = context.palette;
         final screenWidth = MediaQuery.sizeOf(context).width;
         final pagePad = Adaptive.pagePadding(context);
@@ -1194,10 +1212,25 @@ class _LibraryScreenState extends State<LibraryScreen>
     double availableWidth,
   ) {
     if (_activeTabs.length <= 1) return false;
+    final scaler = MediaQuery.textScalerOf(context);
+    final textScale = scaler.scale(1.0);
+    final direction = Directionality.of(context);
+    final locale = Localizations.maybeLocaleOf(context);
+    final tabsSig = _activeTabs.map((t) => t.name).join(',');
+    final downloadedCount = state.downloadedSongs.length;
+    final favoritesCount = state.favorites.length;
+    if (_tabScrollAvailWidth == availableWidth &&
+        _tabScrollTextScale == textScale &&
+        _tabScrollDirection == direction &&
+        _tabScrollLocale == locale &&
+        _tabScrollTabsSig == tabsSig &&
+        _tabScrollDownloadedCount == downloadedCount &&
+        _tabScrollFavoritesCount == favoritesCount) {
+      return _cachedNeedsScrollableTabs;
+    }
+
     final usableWidth = (availableWidth - 2.0).clamp(0.0, double.infinity);
     final slotWidth = usableWidth / _activeTabs.length;
-    final scaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
     const labelStyle = TextStyle(
       fontSize: AppFontSize.label,
       fontWeight: FontWeight.w700,
@@ -1207,6 +1240,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       fontWeight: FontWeight.w800,
     );
 
+    var needsScroll = false;
     for (final tab in _activeTabs) {
       final labelPainter = TextPainter(
         text: TextSpan(text: tab.title(context), style: labelStyle),
@@ -1218,8 +1252,8 @@ class _LibraryScreenState extends State<LibraryScreen>
       labelPainter.dispose();
 
       final count = switch (tab) {
-        LibraryTabItem.downloaded => state.downloadedSongs.length,
-        LibraryTabItem.favorites => state.favorites.length,
+        LibraryTabItem.downloaded => downloadedCount,
+        LibraryTabItem.favorites => favoritesCount,
         _ => 0,
       };
       if (count > 0) {
@@ -1232,9 +1266,20 @@ class _LibraryScreenState extends State<LibraryScreen>
         itemWidth += badgePainter.width + AppSpacing.s6 * 3;
         badgePainter.dispose();
       }
-      if (itemWidth > slotWidth) return true;
+      if (itemWidth > slotWidth) {
+        needsScroll = true;
+        break;
+      }
     }
-    return false;
+    _tabScrollAvailWidth = availableWidth;
+    _tabScrollTextScale = textScale;
+    _tabScrollDirection = direction;
+    _tabScrollLocale = locale;
+    _tabScrollTabsSig = tabsSig;
+    _tabScrollDownloadedCount = downloadedCount;
+    _tabScrollFavoritesCount = favoritesCount;
+    _cachedNeedsScrollableTabs = needsScroll;
+    return needsScroll;
   }
 
   Widget _buildTabItem(

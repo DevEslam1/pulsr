@@ -144,20 +144,21 @@ extension _VinylPlayerThemeBuild on _VinylPlayerThemeState {
     final (
       :visualizerStyle,
       :sliderStyle,
-      :settingsState,
+      :outputDevice,
     ) = context.select<
         SettingsCubit,
         ({
           VisualizerStyle visualizerStyle,
           PlayerSliderStyle sliderStyle,
-          SettingsState settingsState,
+          AudioOutputInfo? outputDevice,
         })>((c) => (
           visualizerStyle: c.state.visualizerStyle,
           sliderStyle: c.state.playerSliderStyle,
-          settingsState: c.state,
+          outputDevice: c.state.currentOutputDevice,
         ));
 
-    final telemetry = formatPlayerAudioTelemetry(song, settingsState);
+    final telemetry =
+        formatPlayerAudioTelemetry(song, context.read<SettingsCubit>().state);
 
     return PlayerSurfaceShell(
       props: widget.props,
@@ -310,7 +311,7 @@ extension _VinylPlayerThemeBuild on _VinylPlayerThemeState {
           props: widget.props,
           palette: vinylPalette,
           isInSplitView: isInSplitView,
-          outputDevice: settingsState.currentOutputDevice,
+          outputDevice: outputDevice,
         );
 
         final Widget lowerConsole = Padding(

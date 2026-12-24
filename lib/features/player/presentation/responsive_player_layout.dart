@@ -839,6 +839,9 @@ class _QuickDspControls extends StatelessWidget {
                 EqualizerSheet.show(context);
               },
               child: Container(
+                constraints: const BoxConstraints(
+                  minHeight: AppSpacing.minTouchTarget,
+                ),
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,
                   vertical: AppSpacing.xs + 2,

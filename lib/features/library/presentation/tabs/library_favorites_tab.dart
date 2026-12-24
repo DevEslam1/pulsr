@@ -2,6 +2,48 @@
 part of '../library_screen.dart';
 
 mixin LibraryFavoritesTab on State<LibraryScreen> {
+  List<SongsTableData>? _favSourceRef;
+  List<SongsTableData> _localFavoritesCache = const [];
+  List<SongsTableData> _onlineFavoritesCache = const [];
+  List<SongsTableData>? _favSortedSourceRef;
+  SourceScope? _favSortedScopeRef;
+  LibraryTabSortSpec? _favSortedSpecRef;
+  List<SongsTableData> _sortedFavoritesCache = const [];
+
+  void _ensureFavoritesPartitioned(List<SongsTableData> allFavorites) {
+    if (identical(_favSourceRef, allFavorites)) return;
+    _favSourceRef = allFavorites;
+    final local = <SongsTableData>[];
+    final online = <SongsTableData>[];
+    for (final s in allFavorites) {
+      if (_isOnlineFavorite(s)) {
+        online.add(s);
+      } else {
+        local.add(s);
+      }
+    }
+    _localFavoritesCache = local;
+    _onlineFavoritesCache = online;
+  }
+
+  List<SongsTableData> _getSortedFavorites(
+    List<SongsTableData> allFavorites,
+    List<SongsTableData> filtered,
+    SourceScope scope,
+    LibraryTabSortSpec sort,
+  ) {
+    if (identical(_favSortedSourceRef, allFavorites) &&
+        _favSortedScopeRef == scope &&
+        _favSortedSpecRef == sort) {
+      return _sortedFavoritesCache;
+    }
+    _favSortedSourceRef = allFavorites;
+    _favSortedScopeRef = scope;
+    _favSortedSpecRef = sort;
+    _sortedFavoritesCache = LibraryTabSort.sortSongs(filtered, sort);
+    return _sortedFavoritesCache;
+  }
+
   // ================= FAVORITES =================
   Widget _buildFavoritesTab(
     BuildContext context,
@@ -11,16 +53,17 @@ mixin LibraryFavoritesTab on State<LibraryScreen> {
     final p = context.palette;
     final cubit = context.read<LibraryCubit>();
     final allFavorites = state.favorites;
-    final localFavorites =
-        allFavorites.where((s) => !_isOnlineFavorite(s)).toList();
-    final onlineFavorites =
-        allFavorites.where((s) => _isOnlineFavorite(s)).toList();
+    _ensureFavoritesPartitioned(allFavorites);
+    final localFavorites = _localFavoritesCache;
+    final onlineFavorites = _onlineFavoritesCache;
 
     final scope = _favTabFilter == 0 ? SourceScope.local : SourceScope.online;
     final filteredFavorites =
         scope == SourceScope.local ? localFavorites : onlineFavorites;
-    final currentFavorites = LibraryTabSort.sortSongs(
+    final currentFavorites = _getSortedFavorites(
+      allFavorites,
       filteredFavorites,
+      scope,
       _tabSortFor('favorites'),
     );
     final isGrid = state.viewMode == LibraryViewMode.grid;

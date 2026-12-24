@@ -548,6 +548,13 @@ class _CdPickupSledPainter extends CustomPainter {
     this.isRtl = false,
   });
 
+  static final Paint _railPaint = Paint()
+    ..color = PlayerMaterialColors.cdWeightLow;
+  static final Paint _grooveLinePaint = Paint()..strokeWidth = 1.0;
+  static final Paint _stopPaint = Paint()..color = PlayerMaterialColors.cdCollar;
+  static final Paint _beamPaint = Paint()..strokeWidth = 1.1;
+  static final Paint _spotPaint = Paint();
+
   @override
   void paint(Canvas canvas, Size size) {
     if (isRtl) {
@@ -563,23 +570,21 @@ class _CdPickupSledPainter extends CustomPainter {
         Rect.fromLTRB(railLeft, railY - 3.0, railRight, railY + 3.0),
         const Radius.circular(AppRadii.r1_5),
       ),
-      Paint()..color = PlayerMaterialColors.cdWeightLow,
+      _railPaint,
     );
+    _grooveLinePaint.color = AppColors.discSilver.withValues(alpha: 0.65);
     canvas.drawLine(
       Offset(railLeft, railY),
       Offset(railRight, railY),
-      Paint()
-        ..color = AppColors.discSilver.withValues(alpha: 0.65)
-        ..strokeWidth = 1.0,
+      _grooveLinePaint,
     );
-    final stopPaint = Paint()..color = PlayerMaterialColors.cdCollar;
     canvas.drawRect(
       Rect.fromLTRB(railLeft - 2, railY - 4.5, railLeft, railY + 4.5),
-      stopPaint,
+      _stopPaint,
     );
     canvas.drawRect(
       Rect.fromLTRB(railRight, railY - 4.5, railRight + 2, railY + 4.5),
-      stopPaint,
+      _stopPaint,
     );
 
     // 2. Read beam: only drawn when engaged so a parked sled shows no light.
@@ -588,21 +593,21 @@ class _CdPickupSledPainter extends CustomPainter {
       final inside = discRadius * discRadius - dx * dx;
       if (inside > 0) {
         final spotY = discCenter.dy + math.sqrt(inside);
+        _beamPaint.color = activeColor.withValues(alpha: 0.48 * engaged);
         canvas.drawLine(
           Offset(lensX, railY - 11),
           Offset(lensX, spotY),
-          Paint()
-            ..color = activeColor.withValues(alpha: 0.48 * engaged)
-            ..strokeWidth = 1.1,
+          _beamPaint,
         );
+        _spotPaint
+          ..color = activeColor.withValues(alpha: 0.58 * engaged)
+          ..maskFilter = GpuBudget.isGpuSaverActive
+              ? null
+              : const MaskFilter.blur(BlurStyle.normal, 3);
         canvas.drawCircle(
           Offset(lensX, spotY),
           3.2,
-          Paint()
-            ..color = activeColor.withValues(alpha: 0.58 * engaged)
-            ..maskFilter = GpuBudget.isGpuSaverActive
-                ? null
-                : const MaskFilter.blur(BlurStyle.normal, 3),
+          _spotPaint,
         );
       }
     }

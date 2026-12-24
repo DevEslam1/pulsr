@@ -33,9 +33,11 @@
 -dontwarn androidx.media3.**
 
 # Keep all Pulsr application classes, companions, and methods
+# Covers JNI targets: AudioEffectsPlugin, UsbExclusivePlugin (and AaudioNativeBridge,
+# NativeDspAudioProcessor under com.ryanheise.just_audio.** above).
 -keep class com.pulsr.music.** { *; }
 -keepclassmembers class com.pulsr.music.** { *; }
--keepclasseswithmembernames class * {
+-keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }
 
@@ -133,3 +135,33 @@
 -dontwarn io.flutter.plugins.videoplayer.**
 -keep class io.material.plugins.dynamic_color.** { *; }
 -dontwarn io.material.plugins.dynamic_color.**
+-keep class com.ryanheise.audio_session.** { *; }
+-dontwarn com.ryanheise.audio_session.**
+-keep class com.github.dart_lang.jni.** { *; }
+-dontwarn com.github.dart_lang.jni.**
+-keep class com.github.dart_lang.jni_flutter.** { *; }
+-dontwarn com.github.dart_lang.jni_flutter.**
+-keep class io.flutter.plugins.googlesignin.** { *; }
+-dontwarn io.flutter.plugins.googlesignin.**
+-keep class io.flutter.plugins.firebase.** { *; }
+-dontwarn io.flutter.plugins.firebase.**
+-keep class io.flutter.plugins.flutter_plugin_android_lifecycle.** { *; }
+-dontwarn io.flutter.plugins.flutter_plugin_android_lifecycle.**
+
+# Reflection & Generic Type Signatures (Kotlin metadata, Tink, JSON/reflection models)
+-keepattributes Signature,InnerClasses,EnclosingMethod
+
+# OkHttp3 & Okio Rules
+-keep class okhttp3.internal.publicsuffix.PublicSuffixDatabase { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**
+-dontwarn org.brotli.**
+
+# Google Tink & AndroidX Security Crypto
+-keep class com.google.crypto.tink.** { *; }
+-dontwarn com.google.crypto.tink.**
+-keep class androidx.security.crypto.** { *; }
+-dontwarn androidx.security.crypto.**
+

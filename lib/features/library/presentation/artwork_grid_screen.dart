@@ -174,6 +174,7 @@ class _ArtworkGridScreenState extends State<ArtworkGridScreen> {
           ],
         ),
         body: BlocBuilder<LibraryCubit, LibraryState>(
+          buildWhen: (prev, curr) => !identical(prev.albums, curr.albums),
           builder: (context, state) {
             final albums = state.albums;
 

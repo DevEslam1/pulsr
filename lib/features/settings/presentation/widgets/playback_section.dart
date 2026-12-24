@@ -667,14 +667,26 @@ class PlaybackPresetsTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final cubit = context.read<SettingsCubit>();
-    final state = context.watch<SettingsCubit>().state;
+    final (
+      bitPerfectOutput,
+      gaplessPlayback,
+      crossfadeSeconds,
+      streamingQuality,
+    ) = context.select(
+      (SettingsCubit c) => (
+        c.state.bitPerfectOutput,
+        c.state.gaplessPlayback,
+        c.state.crossfadeSeconds,
+        c.state.streamingQuality,
+      ),
+    );
 
-    final isMaxQuality = state.bitPerfectOutput && state.gaplessPlayback;
+    final isMaxQuality = bitPerfectOutput && gaplessPlayback;
     final isSmooth =
-        !state.bitPerfectOutput && (state.crossfadeSeconds - 4.0).abs() < 0.2;
-    final isDataSaver = !state.gaplessPlayback &&
-        state.crossfadeSeconds < 0.1 &&
-        state.streamingQuality == YtmAudioQuality.low;
+        !bitPerfectOutput && (crossfadeSeconds - 4.0).abs() < 0.2;
+    final isDataSaver = !gaplessPlayback &&
+        crossfadeSeconds < 0.1 &&
+        streamingQuality == YtmAudioQuality.low;
 
     Future<void> apply(Future<void> Function() fn, String label) async {
       try {

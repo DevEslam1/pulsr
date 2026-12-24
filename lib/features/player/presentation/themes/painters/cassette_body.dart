@@ -574,8 +574,10 @@ class _CassetteBodyState extends State<_CassetteBody> {
         children: [
           // 1. Diagonal Acrylic Reflection Flare
           Positioned.fill(
-            child: CustomPaint(
-              painter: _AcrylicReflectionPainter(surface: surface),
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: _AcrylicReflectionPainter(surface: surface),
+              ),
             ),
           ),
 
@@ -587,12 +589,14 @@ class _CassetteBodyState extends State<_CassetteBody> {
 
           // 3. Tangent Magnetic Tape Ribbon Path & Corner Guide Rollers
           Positioned.fill(
-            child: CustomPaint(
-              painter: _MagneticTapePathPainter(
-                leftTapeRadius: leftTapeRadius,
-                rightTapeRadius: rightTapeRadius,
-                surface: surface,
-                isRtl: Directionality.of(context) == TextDirection.rtl,
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: _MagneticTapePathPainter(
+                  leftTapeRadius: leftTapeRadius,
+                  rightTapeRadius: rightTapeRadius,
+                  surface: surface,
+                  isRtl: Directionality.of(context) == TextDirection.rtl,
+                ),
               ),
             ),
           ),
@@ -698,8 +702,10 @@ class _CassetteBodyState extends State<_CassetteBody> {
                 ),
               ],
             ),
-            child: CustomPaint(
-              painter: _TapePackRingsPainter(surface: surface),
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: _TapePackRingsPainter(surface: surface),
+              ),
             ),
           ),
 
@@ -707,9 +713,8 @@ class _CassetteBodyState extends State<_CassetteBody> {
           RepaintBoundary(
             child: RotationTransition(
               turns: widget.spoolController,
-              child: RepaintBoundary(
-                child: Container(
-                  width: 52,
+              child: Container(
+                width: 52,
                   height: 52,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
@@ -741,7 +746,6 @@ class _CassetteBodyState extends State<_CassetteBody> {
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

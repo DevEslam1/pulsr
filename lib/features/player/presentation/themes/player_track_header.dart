@@ -156,9 +156,8 @@ class PlayerTrackHeader extends StatelessWidget {
     final double resolvedSubtitleFontSize = subtitleFontSize ??
         metrics?.artistFontSize ??
         (isTablet ? AppFontSize.callout : AppFontSize.bodySmall);
-    final double resolvedActionButtonSize = actionButtonSize ??
-        metrics?.actionButtonSize ??
-        (isTablet ? 48.0 : 44.0);
+    final double resolvedActionButtonSize =
+        actionButtonSize ?? metrics?.actionButtonSize ?? AppSpacing.minTouchTarget;
     final double iconSize =
         isTablet ? 24.0 : (resolvedActionButtonSize < 42.0 ? 18.0 : 20.0);
 

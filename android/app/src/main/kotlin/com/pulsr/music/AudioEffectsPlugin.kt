@@ -2177,10 +2177,12 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
 
         pendingRouteChangeRunnable?.let { mainHandler.removeCallbacks(it) }
         val r = Runnable {
-            if (disposed.get()) return@Runnable
-            if (currentAudioSessionId != 0 && hasActiveEffects()) {
-                Log.i(TAG, "Recreating audio effects on route change (sessionId=$currentAudioSessionId)")
-                recreateEffects()
+            synchronized(stateLock) {
+                if (disposed.get()) return@Runnable
+                if (currentAudioSessionId != 0 && hasActiveEffects()) {
+                    Log.i(TAG, "Recreating audio effects on route change (sessionId=$currentAudioSessionId)")
+                    recreateEffects()
+                }
             }
             try {
                 methodChannel.invokeMethod("onRouteChanged", mapOf(
@@ -2344,20 +2346,22 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
         lastNativeMultibandCompressorBands.clear()
         lastNativeMultibandCompressorCrossovers = null
         lastNativeDynamicBassParams = null
-        releaseEffects()
-        isBitPerfectBypassActive = false
-        isDopActive = false
-        directUsbVolumeGain = 1.0
-        releaseNativeDsp()
-        // A torn-down plugin must not leave a stale `true` request in the
-        // Java sink layer: the AAudio sink would keep refusing volume.
-        publishBitPerfectRequestToSinkLayer()
-        dvcActive = false
-        isReplayGainEnabled = false
-        isBypassCompareActive = false
-        syncDspActiveRouting()
-        bitPerfectSpatializerOwned = false
-        lastSystemEffectsStatus = "unknown"
+        synchronized(stateLock) {
+            releaseEffects()
+            isBitPerfectBypassActive = false
+            isDopActive = false
+            directUsbVolumeGain = 1.0
+            releaseNativeDsp()
+            // A torn-down plugin must not leave a stale `true` request in the
+            // Java sink layer: the AAudio sink would keep refusing volume.
+            publishBitPerfectRequestToSinkLayer()
+            dvcActive = false
+            isReplayGainEnabled = false
+            isBypassCompareActive = false
+            syncDspActiveRouting()
+            bitPerfectSpatializerOwned = false
+            lastSystemEffectsStatus = "unknown"
+        }
         try { methodChannel.setMethodCallHandler(null) } catch (e: Exception) { Log.d(TAG, "Failed to clear method channel handler on detach", e) }
         context = null
     }
@@ -3279,8 +3283,13 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                 }
 
                 "resyncForTrack" -> {
-                    val sampleRate = call.argument<Double>("sampleRate") ?: 44100.0
-                    val channels = call.argument<Int>("channels") ?: 2
+                    val rawSampleRate = (call.argument<Number>("sampleRate"))?.toDouble() ?: 44100.0
+                    val sampleRate = if (rawSampleRate.isFinite() && rawSampleRate > 0.0) {
+                        rawSampleRate.coerceIn(8000.0, 1536000.0)
+                    } else {
+                        44100.0
+                    }
+                    val channels = (call.argument<Int>("channels") ?: 2).coerceIn(1, 8)
                     cachedDebugReport = null
                     if (isNativeDspLoaded) {
                         try {
@@ -6008,15 +6017,19 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
     }
 
     private fun ensureVirtualizer() {
-        if (virtualizer == null && currentAudioSessionId != 0) {
+        if (virtualizer == null && currentAudioSessionId > 0) {
+            var created: Virtualizer? = null
             try {
-                virtualizer = Virtualizer(0, currentAudioSessionId)
-                if (virtualizer?.strengthSupported == true && virtualizerStrength > 0) {
-                    virtualizer?.setStrength(virtualizerStrength)
+                created = Virtualizer(0, currentAudioSessionId)
+                if (created.strengthSupported == true && virtualizerStrength > 0) {
+                    created.setStrength(virtualizerStrength)
                 }
-                virtualizer?.enabled = isVirtualizerEnabled
+                created.enabled = isVirtualizerEnabled
+                virtualizer = created
+                created = null
                 applyVirtualizerMode()
             } catch (e: Exception) {
+                try { created?.release() } catch (_: Exception) {}
                 Log.w(TAG, "Virtualizer initialization failed: ${e.message}")
             }
         }
@@ -6081,14 +6094,18 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
 
     private fun ensureVolumeBoost() {
         if (loudnessEnhancer == null && currentAudioSessionId > 0) {
+            var created: LoudnessEnhancer? = null
             try {
-                loudnessEnhancer = LoudnessEnhancer(currentAudioSessionId)
+                created = LoudnessEnhancer(currentAudioSessionId)
                 if (volumeBoostMilliBels > 0) {
-                    loudnessEnhancer?.setTargetGain(volumeBoostMilliBels)
+                    created.setTargetGain(volumeBoostMilliBels)
                 }
-                loudnessEnhancer?.enabled = volumeBoostMilliBels > 0
+                created.enabled = volumeBoostMilliBels > 0
+                loudnessEnhancer = created
+                created = null
                 volumeBoostRetryCount = 0 // Reset on success
             } catch (e: Exception) {
+                try { created?.release() } catch (_: Exception) {}
                 if (volumeBoostRetryCount < MAX_VOLUME_BOOST_RETRIES) {
                     volumeBoostRetryCount++
                     val delay = 500L * volumeBoostRetryCount
@@ -6096,9 +6113,11 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                     volumeBoostRetryRunnable?.let { mainHandler.removeCallbacks(it) }
                     val weakThis = java.lang.ref.WeakReference(this)
                     val runnable = Runnable {
-                        val plugin = weakThis.get()
-                        if (plugin != null && plugin.context != null) {
-                            plugin.ensureVolumeBoost()
+                        val plugin = weakThis.get() ?: return@Runnable
+                        synchronized(plugin.stateLock) {
+                            if (!plugin.disposed.get() && plugin.context != null) {
+                                plugin.ensureVolumeBoost()
+                            }
                         }
                     }
                     volumeBoostRetryRunnable = runnable
@@ -6130,14 +6149,18 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
     }
 
     private fun ensureBassBoost() {
-        if (bassBoost == null && currentAudioSessionId != 0) {
+        if (bassBoost == null && currentAudioSessionId > 0) {
+            var created: BassBoost? = null
             try {
-                bassBoost = BassBoost(0, currentAudioSessionId)
-                if (bassBoost?.strengthSupported == true && bassBoostStrength > 0) {
-                    bassBoost?.setStrength(bassBoostStrength)
+                created = BassBoost(0, currentAudioSessionId)
+                if (created.strengthSupported == true && bassBoostStrength > 0) {
+                    created.setStrength(bassBoostStrength)
                 }
-                bassBoost?.enabled = bassBoostStrength > 0
+                created.enabled = bassBoostStrength > 0
+                bassBoost = created
+                created = null
             } catch (e: Exception) {
+                try { created?.release() } catch (_: Exception) {}
                 Log.w(TAG, "BassBoost initialization failed: ${e.message}")
             }
         }
@@ -6469,19 +6492,23 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
 
     private fun setEqBandGainValue(index: Int, gainDb: Double) {
         if (index < 0 || index >= eqBandCount) return
-        eqBandGains[index] = gainDb
+        eqBandGains[index] = DspParamRanges.eqBandGainDb.clamp(gainDb)
         cachedDebugReport = null
         eqUpdateRunnable?.let { mainHandler.removeCallbacks(it) }
         val r = Runnable {
-            eqUpdateRunnable = null
-            updateEqInPlace()
+            synchronized(stateLock) {
+                eqUpdateRunnable = null
+                if (!disposed.get()) {
+                    updateEqInPlace()
+                }
+            }
         }
         eqUpdateRunnable = r
         mainHandler.postDelayed(r, 20L)
     }
 
     private fun setEqPreampValue(preampDb: Double) {
-        eqPreampDb = preampDb
+        eqPreampDb = DspParamRanges.preampDb.clamp(preampDb)
         cachedDebugReport = null
         updatePreampInPlace()
         updateLegacyEqualizer()
@@ -6597,6 +6624,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             return
         }
 
+        var createdDp: DynamicsProcessing? = null
         try {
             val builder = DynamicsProcessing.Config.Builder(
                 DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION,
@@ -6613,25 +6641,29 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             builder.setPostEqAllChannelsTo(buildPostEq())
 
             val config = builder.build()
-            val dp = DynamicsProcessing(0, currentAudioSessionId, config)
+            createdDp = DynamicsProcessing(0, currentAudioSessionId, config)
 
             if (dynamicsActive) {
-                configureDynamicsInPlace(dp, currentDynamicsPreset, true)
+                configureDynamicsInPlace(createdDp, currentDynamicsPreset, true)
             } else {
-                neutralizeDynamics(dp)
+                neutralizeDynamics(createdDp)
             }
 
             // Enable the engine whenever any stage is active (EQ, dynamics, or limiter).
             // isDpNeeded keeps the EQ term suppression-aware (single source of truth).
-            dp.enabled = isDpNeeded()
-            dynamicsProcessing = dp
+            createdDp.enabled = isDpNeeded()
+            dynamicsProcessing = createdDp
+            createdDp = null
             updateLegacyEqualizer()
             // Wire the HAL limiter into the freshly-built DP instance
             applyHalLimiter()
         } catch (e: IllegalArgumentException) {
+            try { createdDp?.release() } catch (_: Exception) {}
+            createdDp = null
             if (effectiveChannelCount > 1) {
                 Log.w(TAG, "DynamicsProcessing rejected stereo config: ${e.message}, retrying with mono fallback (channelCount=1)")
                 effectiveChannelCount = 1
+                var createdMonoDp: DynamicsProcessing? = null
                 try {
                     val monoBuilder = DynamicsProcessing.Config.Builder(
                         DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION,
@@ -6646,18 +6678,20 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                     )
                     monoBuilder.setPreferredFrameDuration(10f)
                     monoBuilder.setPostEqAllChannelsTo(buildPostEq())
-                    val monoDp = DynamicsProcessing(0, currentAudioSessionId, monoBuilder.build())
+                    createdMonoDp = DynamicsProcessing(0, currentAudioSessionId, monoBuilder.build())
                     if (dynamicsActive) {
-                        configureDynamicsInPlace(monoDp, currentDynamicsPreset, true)
+                        configureDynamicsInPlace(createdMonoDp, currentDynamicsPreset, true)
                     } else {
-                        neutralizeDynamics(monoDp)
+                        neutralizeDynamics(createdMonoDp)
                     }
-                    monoDp.enabled = isDpNeeded()
-                    dynamicsProcessing = monoDp
+                    createdMonoDp.enabled = isDpNeeded()
+                    dynamicsProcessing = createdMonoDp
+                    createdMonoDp = null
                     updateLegacyEqualizer()
                     applyHalLimiter()
                     return
                 } catch (monoEx: Exception) {
+                    try { createdMonoDp?.release() } catch (_: Exception) {}
                     Log.w(TAG, "Mono DynamicsProcessing fallback also failed: ${monoEx.message}")
                 }
             }
@@ -6665,6 +6699,8 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
             dynamicsProcessing = null
             updateLegacyEqualizer()
         } catch (e: Exception) {
+            try { createdDp?.release() } catch (_: Exception) {}
+            createdDp = null
             dpBuildFailures++
             if (dpBuildFailures == 1 || dpBuildFailures == dpBuildFailureLimit) {
                 val suffix =

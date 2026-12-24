@@ -235,12 +235,14 @@ class _VinylTurntableDeckState extends State<_VinylTurntableDeck> {
                             child: ClipRRect(
                               borderRadius:
                                   AppRadii.circular(effectivePlinthRadius),
-                              child: CustomPaint(
-                                painter: _PlinthBrushedOverlayPainter(
-                                  highlight: AppColors.onGiltLight
-                                      .withValues(alpha: 0.045),
-                                  brassCorner: AppColors.giltGold
-                                      .withValues(alpha: 0.36),
+                              child: RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: _PlinthBrushedOverlayPainter(
+                                    highlight: AppColors.onGiltLight
+                                        .withValues(alpha: 0.045),
+                                    brassCorner: AppColors.giltGold
+                                        .withValues(alpha: 0.36),
+                                  ),
                                 ),
                               ),
                             ),
@@ -296,11 +298,13 @@ class _VinylTurntableDeckState extends State<_VinylTurntableDeck> {
                           top: vinylTop - 4,
                           width: vinylSize + 8,
                           height: vinylSize + 8,
-                          child: CustomPaint(
-                            painter: _PlatterStrobePainter(
-                              activeColor: warmAmber,
-                              isPlaying: state.isPlaying,
-                              surface: surface,
+                          child: RepaintBoundary(
+                            child: CustomPaint(
+                              painter: _PlatterStrobePainter(
+                                activeColor: warmAmber,
+                                isPlaying: state.isPlaying,
+                                surface: surface,
+                              ),
                             ),
                           ),
                         ),

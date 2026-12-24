@@ -302,6 +302,10 @@ class _LibraryStatsScreenState extends State<LibraryStatsScreen>
           ],
         ),
         body: BlocBuilder<LibraryCubit, LibraryState>(
+          buildWhen: (prev, curr) =>
+              !identical(prev.artists, curr.artists) ||
+              !identical(prev.albums, curr.albums) ||
+              (_allSongs == null && !identical(prev.songs, curr.songs)),
           builder: (context, state) {
             if (_allSongs == null &&
                 _loadError == null &&

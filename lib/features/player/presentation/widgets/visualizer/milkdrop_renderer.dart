@@ -123,6 +123,8 @@ class MilkdropGpuPainter extends CustomPainter {
     return sum / (hi - lo);
   }
 
+  static final Paint _shaderPaint = Paint();
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
@@ -144,7 +146,8 @@ class MilkdropGpuPainter extends CustomPainter {
     shader.setFloat(14, _sanitizeScalar(preset.warp, 1.0, 0.05, 4.0));
     shader.setFloat(15, _sanitizeScalar(preset.decay, 0.95, 0.0, 1.0));
     shader.setFloat(16, transparentBackground ? 1.0 : 0.0);
-    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+    _shaderPaint.shader = shader;
+    canvas.drawRect(Offset.zero & size, _shaderPaint);
   }
 
   @override
@@ -189,6 +192,16 @@ class MilkdropCanvasPainter extends CustomPainter {
     return sum / (hi - lo);
   }
 
+  static final Paint _bgPaint = Paint();
+  static final Paint _ringPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+  static final Paint _wavePaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+  static final Path _wavePath = Path();
+  static final Paint _particlePaint = Paint()..style = PaintingStyle.fill;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
@@ -219,22 +232,18 @@ class MilkdropCanvasPainter extends CustomPainter {
         isWhiteTransparent ? Colors.white : Color.lerp(color, waveColor, 0.55)!;
 
     if (!transparentBackground) {
-      final bg = Paint()
-        ..shader = RadialGradient(
-          colors: [
-            Color.lerp(Colors.black, tint, 0.18 + bass * 0.30)!,
-            Colors.black,
-          ],
-          stops: const [0.0, 1.0],
-        ).createShader(
-          Rect.fromCircle(center: center, radius: size.longestSide * 0.75),
-        );
-      canvas.drawRect(Offset.zero & size, bg);
+      _bgPaint.shader = RadialGradient(
+        colors: [
+          Color.lerp(Colors.black, tint, 0.18 + bass * 0.30)!,
+          Colors.black,
+        ],
+        stops: const [0.0, 1.0],
+      ).createShader(
+        Rect.fromCircle(center: center, radius: size.longestSide * 0.75),
+      );
+      canvas.drawRect(Offset.zero & size, _bgPaint);
     }
 
-    final ringPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
     const rings = 12;
     final speed = (0.35 + bass * 1.1) * (0.6 + safeDecay);
     final baseRot = safeRot * t * 6.28318 + (mid - 0.35) * 0.6;
@@ -246,7 +255,7 @@ class MilkdropCanvasPainter extends CustomPainter {
       final rawAlpha = ((1.0 - phase) * (0.35 + bass * 0.65)).clamp(0.02, 0.9);
       final alpha =
           isWhiteTransparent ? (rawAlpha * 0.55).clamp(0.04, 0.70) : rawAlpha;
-      ringPaint
+      _ringPaint
         ..color = tint.withValues(alpha: alpha.toDouble())
         ..strokeWidth = 1.0 + depth * 2.5;
       canvas.save();
@@ -261,7 +270,7 @@ class MilkdropCanvasPainter extends CustomPainter {
           width: radius * 2,
           height: radius * 2 * 0.82,
         ),
-        ringPaint,
+        _ringPaint,
       );
       canvas.restore();
     }
@@ -269,12 +278,10 @@ class MilkdropCanvasPainter extends CustomPainter {
     if (data.isNotEmpty && data.length > 1) {
       final waveAlpha =
           isWhiteTransparent ? (0.35 + bass * 0.45).clamp(0.15, 0.85) : 0.85;
-      final wavePaint = Paint()
-        ..style = PaintingStyle.stroke
+      _wavePaint
         ..strokeWidth = 2.2 + bass * 2.0
-        ..strokeCap = StrokeCap.round
         ..color = tint.withValues(alpha: waveAlpha);
-      final path = Path();
+      _wavePath.reset();
       final n = data.length;
       for (var i = 0; i < n; i++) {
         final x = size.width * (i / (n - 1));
@@ -282,15 +289,15 @@ class MilkdropCanvasPainter extends CustomPainter {
         final sample = data[i].isFinite ? data[i] : 0.5;
         final y = center.dy + (sample - 0.5) * amp * (1.0 + treb * 0.8);
         if (i == 0) {
-          path.moveTo(x, y);
+          _wavePath.moveTo(x, y);
         } else {
-          path.lineTo(x, y);
+          _wavePath.lineTo(x, y);
         }
       }
-      canvas.drawPath(path, wavePaint);
+      canvas.drawPath(_wavePath, _wavePaint);
     }
 
-    final particlePaint = Paint()..style = PaintingStyle.fill;
+    final particlePaint = _particlePaint;
     for (var i = 0; i < data.length; i += 2) {
       final sample = data[i].isFinite ? data[i] : 0.02;
       final m = sample.clamp(0.02, 1.0);

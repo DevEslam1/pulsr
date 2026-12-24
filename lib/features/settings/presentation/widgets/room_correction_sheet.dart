@@ -137,7 +137,13 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
       try {
         final cubit = _playerCubit;
         if (cubit != null) {
-          unawaited(cubit.play());
+          unawaited(cubit.play().catchError((Object e, StackTrace st) {
+            ErrorLogger.log(
+                'Failed to resume PlayerCubit after room correction sweep',
+                error: e,
+                stackTrace: st,
+                category: 'RoomCorrectionSheet');
+          }));
         }
       } catch (e, st) {
         ErrorLogger.log(
@@ -174,16 +180,29 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
     _progressTimer?.cancel();
     _progressTimer = null;
     try {
-      _player?.stop();
-      _player?.dispose();
+      final player = _player;
+      _player = null;
+      if (player != null) {
+        unawaited(player.stop().catchError((Object e, StackTrace st) {
+          ErrorLogger.log('Room correction player stop failed in dispose',
+              error: e, stackTrace: st, category: 'RoomCorrection');
+        }));
+        unawaited(player.dispose().catchError((Object e, StackTrace st) {
+          ErrorLogger.log('Room correction player dispose failed',
+              error: e, stackTrace: st, category: 'RoomCorrection');
+        }));
+      }
     } catch (e, st) {
       ErrorLogger.log('Room correction player dispose failed',
           error: e, stackTrace: st, category: 'RoomCorrection');
     }
-    _player = null;
     if (_service.isCapturing) {
       try {
-        _service.stopCapture();
+        unawaited(_service.stopCapture().catchError((Object e, StackTrace st) {
+          ErrorLogger.log('Room correction stopCapture failed in dispose',
+              error: e, stackTrace: st, category: 'RoomCorrection');
+          return Int16List(0);
+        }));
       } catch (e, st) {
         ErrorLogger.log('Room correction stopCapture failed in dispose',
             error: e, stackTrace: st, category: 'RoomCorrection');
@@ -293,6 +312,7 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
       await _player?.stop();
       await _player?.dispose();
       _player = null;
+      if (token != _runToken) throw const _CaptureCancelled();
 
       try {
         if (mounted) {
@@ -306,10 +326,12 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
         ErrorLogger.log('Failed to pause PlayerCubit before room correction sweep',
             error: e, stackTrace: st, category: 'RoomCorrectionSheet');
       }
+      if (token != _runToken || !mounted) throw const _CaptureCancelled();
 
       final player = AudioPlayer();
       _player = player;
       await player.setAudioSource(_SweepSource(wav));
+      if (token != _runToken) throw const _CaptureCancelled();
 
       // Complete on end-of-stream OR stream close/error. Using firstWhere here
       // would throw "No element" when a cancel disposes the player mid-wait.
@@ -329,6 +351,7 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
       );
 
       await player.play();
+      if (token != _runToken) throw const _CaptureCancelled();
 
       // Progress: playback position vs sweep duration.
       final durationMs = (tones.length * 350).clamp(1000, 60000);
@@ -361,6 +384,7 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
 
       final pcm = await _service.stopCapture();
       captureActive = false;
+      if (token != _runToken) throw const _CaptureCancelled();
       final response = RoomCorrectionService.analyzeResponse(
           pcm, RoomCorrectionService.captureSampleRate, tones);
       if (response.length < tones.length ~/ 2) {
@@ -393,8 +417,8 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
   Future<void> _measureCurrentPoint() async {
     if (_phase == _RcPhase.measuring || _phase == _RcPhase.analyzing) return;
     final mic = await Permission.microphone.request();
+    if (!mounted) return;
     if (!mic.isGranted) {
-      if (!mounted) return;
       setState(() {
         _phase = _RcPhase.idle;
         _micPermanentlyDenied = mic.isPermanentlyDenied;
@@ -502,6 +526,14 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
       );
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
+      }
+    } catch (e, st) {
+      ErrorLogger.log('Room correction apply failed',
+          error: e, stackTrace: st, category: 'RoomCorrection');
+      if (mounted) {
+        setState(() {
+          _error = resolveUiErrorMessage(context, e.toString());
+        });
       }
     } finally {
       if (mounted) setState(() => _isApplying = false);
@@ -847,7 +879,15 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
                                 const SizedBox(height: AppSpacing.xxs),
                                 TextButton.icon(
                                   onPressed: () {
-                                    unawaited(openAppSettings());
+                                    unawaited(openAppSettings().catchError(
+                                        (Object e, StackTrace st) {
+                                      ErrorLogger.log(
+                                          'Failed to open app settings from room correction',
+                                          error: e,
+                                          stackTrace: st,
+                                          category: 'RoomCorrectionSheet');
+                                      return false;
+                                    }));
                                   },
                                   icon: Icon(Icons.settings_rounded,
                                       size: 16, color: p.error),

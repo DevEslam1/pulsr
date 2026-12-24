@@ -33,6 +33,26 @@ mixin LibrarySongsTab on State<LibraryScreen> {
   // forever on `_warmedHeadOnline`.
   int? _warmedHeadSignature;
 
+  List<SongsTableData>? _downloadedRef;
+  LibraryTabSortSpec? _downloadedSortRef;
+  List<SongsTableData> _sortedDownloadedCache = const [];
+  int _downloadedTotalBytesCache = 0;
+
+  void _ensureDownloadedMemo(
+    List<SongsTableData> raw,
+    LibraryTabSortSpec sort,
+  ) {
+    if (identical(_downloadedRef, raw) && _downloadedSortRef == sort) return;
+    _downloadedRef = raw;
+    _downloadedSortRef = sort;
+    _sortedDownloadedCache = LibraryTabSort.sortSongs(raw, sort);
+    var total = 0;
+    for (final s in raw) {
+      total += s.fileSize ?? 0;
+    }
+    _downloadedTotalBytesCache = total;
+  }
+
   void _warmHeadOnlineIfNeeded(
     List<SongsTableData> songs,
     PlayerCubit playerCubit,
@@ -238,6 +258,7 @@ mixin LibrarySongsTab on State<LibraryScreen> {
                   final badge = songQualityBadge(song);
 
                   return Semantics(
+                    key: ValueKey('song_grid_${song.id}'),
                     button: true,
                     selected: isSelected,
                     label: '${song.title}, ${song.artist}',
@@ -572,10 +593,8 @@ mixin LibrarySongsTab on State<LibraryScreen> {
     final p = context.palette;
     // Full downloaded list from the repository stream (not the paginated
     // songs window), so downloads outside page 1 stay visible and counted.
-    final downloaded = LibraryTabSort.sortSongs(
-      state.downloadedSongs,
-      _tabSortFor('downloaded'),
-    );
+    _ensureDownloadedMemo(state.downloadedSongs, _tabSortFor('downloaded'));
+    final downloaded = _sortedDownloadedCache;
     final trackCols = PulsrAdaptiveGrid.songColumns(context);
 
     if (downloaded.isEmpty) {
@@ -590,10 +609,7 @@ mixin LibrarySongsTab on State<LibraryScreen> {
       );
     }
 
-    final totalSizeBytes = downloaded.fold<int>(
-      0,
-      (acc, s) => acc + (s.fileSize ?? 0),
-    );
+    final totalSizeBytes = _downloadedTotalBytesCache;
     final totalMb = (totalSizeBytes / (1024 * 1024)).toStringAsFixed(1);
 
     return RefreshIndicator(

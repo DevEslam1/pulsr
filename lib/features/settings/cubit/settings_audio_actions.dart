@@ -37,6 +37,22 @@ mixin SettingsAudioActions on PulsrCubit<SettingsState> {
   /// with the same blocker do not flood the UI with duplicate error emissions.
   String? _lastSourceBlockReason;
 
+  // Monotonic sequence counters to prevent stale async preference/slider writes
+  // or emits from overwriting newer user choices during rapid interaction.
+  int _replayGainModeSeq = 0;
+  int _replayGainPreampWithRgSeq = 0;
+  int _replayGainPreampWithoutRgSeq = 0;
+  int _streamingQualitySeq = 0;
+  int _downloadQualitySeq = 0;
+  int _wifiOnlyModeSeq = 0;
+  int _offlineOnlyModeSeq = 0;
+  int _followTrackSampleRateSeq = 0;
+  int _dsdOutputModeSeq = 0;
+  int _btLatencyApplySeq = 0;
+  int _btLatencyOffsetSeq = 0;
+  int _duckingLevelSeq = 0;
+  int _silenceSkipSeq = 0;
+
   /// Mockable seam for the route refresh.
   ///
   /// The body lives in [SettingsAudioOutputSync] so the mixin stays under its
@@ -435,7 +451,9 @@ mixin SettingsAudioActions on PulsrCubit<SettingsState> {
     bool? restoreFollowRate,
   }) async {
     final stopped = await _teardownBitPerfect();
+    if (isClosed) return;
     final prefs = await SharedPreferences.getInstance();
+    if (isClosed) return;
     final savedPreBypass = _preStrictBypass ??
         (prefs.containsKey(PrefsKeys.preStrictBypass)
             ? prefs.getBool(PrefsKeys.preStrictBypass)
@@ -722,8 +740,11 @@ mixin SettingsAudioActions on PulsrCubit<SettingsState> {
         return;
       }
     }
+    final seq = ++_replayGainModeSeq;
     final prefs = await SharedPreferences.getInstance();
+    if (isClosed || seq != _replayGainModeSeq) return;
     await prefs.setString(SettingsCubit._keyReplayGainMode, mode.name);
+    if (isClosed || seq != _replayGainModeSeq) return;
     // PlayerCubit reacts to this state emission by re-applying the gain. Save
     // first so AudioHandler's cached preferences cannot calculate using the
     // previous mode (which made ReplayGain look enabled but sound unchanged).
@@ -731,47 +752,62 @@ mixin SettingsAudioActions on PulsrCubit<SettingsState> {
   }
 
   Future<void> setReplayGainPreampWithRg(double db) async {
+    final seq = ++_replayGainPreampWithRgSeq;
     markDirty('replayGainPreampWithRg');
     final clamped = db.clamp(-15.0, 15.0);
     final prefs = await SharedPreferences.getInstance();
+    if (isClosed || seq != _replayGainPreampWithRgSeq) return;
     await prefs.setDouble(SettingsCubit._keyReplayGainPreampWithRg, clamped);
+    if (isClosed || seq != _replayGainPreampWithRgSeq) return;
     safeEmit(state.copyWith(replayGainPreampWithRg: clamped));
   }
 
   Future<void> setReplayGainPreampWithoutRg(double db) async {
+    final seq = ++_replayGainPreampWithoutRgSeq;
     markDirty('replayGainPreampWithoutRg');
     final clamped = db.clamp(-15.0, 15.0);
     final prefs = await SharedPreferences.getInstance();
+    if (isClosed || seq != _replayGainPreampWithoutRgSeq) return;
     await prefs.setDouble(SettingsCubit._keyReplayGainPreampWithoutRg, clamped);
+    if (isClosed || seq != _replayGainPreampWithoutRgSeq) return;
     safeEmit(state.copyWith(replayGainPreampWithoutRg: clamped));
   }
 
   Future<void> setStreamingQuality(YtmAudioQuality quality) async {
+    final seq = ++_streamingQualitySeq;
     markDirty('streamingQuality');
     safeEmit(state.copyWith(streamingQuality: quality));
     final prefs = await SharedPreferences.getInstance();
+    if (isClosed || seq != _streamingQualitySeq) return;
     await prefs.setString(SettingsCubit._keyStreamingQuality, quality.name);
+    if (isClosed || seq != _streamingQualitySeq) return;
     await prefs.remove('adaptive_runtime_quality');
   }
 
   Future<void> setDownloadQuality(YtmAudioQuality quality) async {
+    final seq = ++_downloadQualitySeq;
     markDirty('downloadQuality');
     safeEmit(state.copyWith(downloadQuality: quality));
     final prefs = await SharedPreferences.getInstance();
+    if (isClosed || seq != _downloadQualitySeq) return;
     await prefs.setString(SettingsCubit._keyDownloadQuality, quality.name);
   }
 
   Future<void> setWifiOnlyMode(bool enabled) async {
+    final seq = ++_wifiOnlyModeSeq;
     markDirty('wifiOnlyMode');
     safeEmit(state.copyWith(wifiOnlyMode: enabled));
     final prefs = await SharedPreferences.getInstance();
+    if (isClosed || seq != _wifiOnlyModeSeq) return;
     await prefs.setBool(SettingsCubit._keyWifiOnlyMode, enabled);
   }
 
   Future<void> setOfflineOnlyMode(bool enabled) async {
+    final seq = ++_offlineOnlyModeSeq;
     markDirty('offlineOnlyMode');
     safeEmit(state.copyWith(offlineOnlyMode: enabled));
     final prefs = await SharedPreferences.getInstance();
+    if (isClosed || seq != _offlineOnlyModeSeq) return;
     await prefs.setBool(SettingsCubit._keyOfflineOnlyMode, enabled);
   }
 
@@ -811,33 +847,38 @@ mixin SettingsAudioActions on PulsrCubit<SettingsState> {
   /// decoder carrier is left to the normal per-track negotiation. Only a
   /// same-rate, too-shallow stream is corrected.
   Future<void> _alignDirectUsbAfterEnable() async {
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    if (isClosed || !state.bitPerfectOutput || !_bitPerfectViaDirectStream) {
-      return;
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (isClosed || !state.bitPerfectOutput || !_bitPerfectViaDirectStream) {
+        return;
+      }
+      await refreshOutputDevice();
+      if (isClosed) return;
+      final handler = getIt.isRegistered<PulsrAudioHandler>()
+          ? getIt<PulsrAudioHandler>()
+          : null;
+      final song = handler?.currentSong;
+      if (song == null) return;
+      final taggedDepth = song.bitDepth ?? 0;
+      if (taggedDepth <= 0 || taggedDepth > 24) return;
+      final status = UsbExclusiveService().lastStatus;
+      if (!status.streamingActive || status.streamingBitDepth <= 0) return;
+      final rate = effectiveSourceSampleRate(
+        tagged: song.sampleRate ?? 0,
+        decoded: state.currentOutputDevice?.decodedSampleRate ?? 0,
+      );
+      if (rate <= 0 || status.streamingSampleRate != rate) return;
+      var depth = effectiveSourceBitDepth(
+        tagged: taggedDepth,
+        decoded: state.currentOutputDevice?.decodedBitDepth ?? 0,
+      );
+      if (depth > 24) depth = taggedDepth;
+      if (depth <= status.streamingBitDepth) return;
+      await setBitPerfectTrackFormat(sampleRate: rate, bitDepth: depth);
+    } catch (e, st) {
+      ErrorLogger.log('Failed to align direct USB format after enable',
+          error: e, stackTrace: st, category: 'SettingsAudioActions');
     }
-    await refreshOutputDevice();
-    if (isClosed) return;
-    final handler = getIt.isRegistered<PulsrAudioHandler>()
-        ? getIt<PulsrAudioHandler>()
-        : null;
-    final song = handler?.currentSong;
-    if (song == null) return;
-    final taggedDepth = song.bitDepth ?? 0;
-    if (taggedDepth <= 0 || taggedDepth > 24) return;
-    final status = UsbExclusiveService().lastStatus;
-    if (!status.streamingActive || status.streamingBitDepth <= 0) return;
-    final rate = effectiveSourceSampleRate(
-      tagged: song.sampleRate ?? 0,
-      decoded: state.currentOutputDevice?.decodedSampleRate ?? 0,
-    );
-    if (rate <= 0 || status.streamingSampleRate != rate) return;
-    var depth = effectiveSourceBitDepth(
-      tagged: taggedDepth,
-      decoded: state.currentOutputDevice?.decodedBitDepth ?? 0,
-    );
-    if (depth > 24) depth = taggedDepth;
-    if (depth <= status.streamingBitDepth) return;
-    await setBitPerfectTrackFormat(sampleRate: rate, bitDepth: depth);
   }
 
   /// Seam for the mute envelope wrapped by [SettingsAudioOutputSync].
@@ -1095,14 +1136,18 @@ mixin SettingsAudioActions on PulsrCubit<SettingsState> {
         safeEmit(state.copyWith(error: uiError(_bypassUpdateFailedMessage())));
         return;
       }
+      if (isClosed) return;
     }
     markDirty('bypassDspOnBitPerfect');
     safeEmit(state.copyWith(bypassDspOnBitPerfect: enabled));
     final prefs = await SharedPreferences.getInstance();
+    if (isClosed) return;
     await prefs.setBool(PrefsKeys.bypassDspOnBitPerfect, enabled);
+    if (isClosed) return;
     if (enabled && state.bitPerfectOutput && state.dvcEnabled) {
       await setDvcEnabled(false);
     }
+    if (isClosed) return;
     await refreshOutputDevice();
   }
 
@@ -1141,9 +1186,11 @@ mixin SettingsAudioActions on PulsrCubit<SettingsState> {
       ));
       return;
     }
+    final seq = ++_followTrackSampleRateSeq;
     markDirty('followTrackSampleRate');
     safeEmit(state.copyWith(followTrackSampleRate: value));
     final prefs = await SharedPreferences.getInstance();
+    if (isClosed || seq != _followTrackSampleRateSeq) return;
     await prefs.setBool(PrefsKeys.followTrackSampleRate, value);
   }
 
@@ -1161,8 +1208,11 @@ mixin SettingsAudioActions on PulsrCubit<SettingsState> {
       ));
       return;
     }
+    final seq = ++_dsdOutputModeSeq;
     final prefs = await SharedPreferences.getInstance();
+    if (isClosed || seq != _dsdOutputModeSeq) return;
     await prefs.setString(PrefsKeys.dsdOutputMode, mode.name);
+    if (isClosed || seq != _dsdOutputModeSeq) return;
     safeEmit(state.copyWith(dsdOutputMode: mode, error: null));
   }
 
@@ -1487,14 +1537,17 @@ mixin SettingsAudioActions on PulsrCubit<SettingsState> {
           sampleRate: sampleRate,
           bitDepth: state.currentOutputDevice?.targetBitDepth ?? 0,
         );
+        if (isClosed) return;
         if (applied) {
           final prefs = await SharedPreferences.getInstance();
+          if (isClosed) return;
           await prefs.setInt('target_output_sample_rate', sampleRate);
         } else {
           safeEmit(state.copyWith(
               error: uiError(L10nHolder.current?.outputCannotApplySampleRate ??
                   'This output cannot apply the requested sample rate.')));
         }
+        if (isClosed) return;
         await refreshOutputDevice();
       });
 
@@ -1504,14 +1557,17 @@ mixin SettingsAudioActions on PulsrCubit<SettingsState> {
           sampleRate: state.currentOutputDevice?.targetSampleRate ?? 0,
           bitDepth: bitDepth,
         );
+        if (isClosed) return;
         if (applied) {
           final prefs = await SharedPreferences.getInstance();
+          if (isClosed) return;
           await prefs.setInt('target_output_bit_depth', bitDepth);
         } else {
           safeEmit(state.copyWith(
               error: uiError(L10nHolder.current?.outputCannotApplyBitDepth ??
                   'This output cannot apply the requested bit depth.')));
         }
+        if (isClosed) return;
         await refreshOutputDevice();
       });
 
@@ -1548,12 +1604,13 @@ mixin SettingsAudioActions on PulsrCubit<SettingsState> {
     final key = DeviceProfileService.deviceKeyFromInfo(device);
     if (key == _lastBtLatencyDeviceKey) return;
     _lastBtLatencyDeviceKey = key;
+    final seq = ++_btLatencyApplySeq;
     final saved = await _deviceProfileService.btLatencyFor(key);
-    if (isClosed) return;
+    if (isClosed || seq != _btLatencyApplySeq) return;
     final target = saved ??
         (await SharedPreferences.getInstance())
             .getInt(PrefsKeys.bluetoothLatencyOffsetMs);
-    if (target == null) return;
+    if (isClosed || seq != _btLatencyApplySeq || target == null) return;
     final clamped = target.clamp(0, 500);
     if (clamped == state.bluetoothLatencyOffsetMs) return;
     safeEmit(state.copyWith(bluetoothLatencyOffsetMs: clamped));

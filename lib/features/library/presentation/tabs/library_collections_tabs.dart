@@ -3,11 +3,79 @@
 part of '../library_screen.dart';
 
 mixin LibraryCollectionsTabs on State<LibraryScreen> {
+  List<AlbumsTableData>? _albumsRef;
+  LibraryTabSortSpec? _albumsSortRef;
+  List<AlbumsTableData> _sortedAlbumsCache = const [];
+
+  List<ArtistsTableData>? _artistsRef;
+  LibraryTabSortSpec? _artistsSortRef;
+  List<ArtistsTableData> _sortedArtistsCache = const [];
+
+  List<GenreItem>? _genresRef;
+  LibraryTabSortSpec? _genresSortRef;
+  List<GenreItem> _sortedGenresCache = const [];
+
+  List<YearItem>? _yearsRef;
+  LibraryTabSortSpec? _yearsSortRef;
+  List<YearItem> _sortedYearsCache = const [];
+
+  List<AlbumsTableData> _getSortedAlbums(
+    List<AlbumsTableData> raw,
+    LibraryTabSortSpec sort,
+  ) {
+    if (identical(_albumsRef, raw) && _albumsSortRef == sort) {
+      return _sortedAlbumsCache;
+    }
+    _albumsRef = raw;
+    _albumsSortRef = sort;
+    _sortedAlbumsCache = LibraryTabSort.sortAlbums(raw, sort);
+    return _sortedAlbumsCache;
+  }
+
+  List<ArtistsTableData> _getSortedArtists(
+    List<ArtistsTableData> raw,
+    LibraryTabSortSpec sort,
+  ) {
+    if (identical(_artistsRef, raw) && _artistsSortRef == sort) {
+      return _sortedArtistsCache;
+    }
+    _artistsRef = raw;
+    _artistsSortRef = sort;
+    _sortedArtistsCache = LibraryTabSort.sortArtists(raw, sort);
+    return _sortedArtistsCache;
+  }
+
+  List<GenreItem> _getSortedGenres(
+    List<GenreItem> raw,
+    LibraryTabSortSpec sort,
+  ) {
+    if (identical(_genresRef, raw) && _genresSortRef == sort) {
+      return _sortedGenresCache;
+    }
+    _genresRef = raw;
+    _genresSortRef = sort;
+    _sortedGenresCache = LibraryTabSort.sortGenres(raw, sort);
+    return _sortedGenresCache;
+  }
+
+  List<YearItem> _getSortedYears(
+    List<YearItem> raw,
+    LibraryTabSortSpec sort,
+  ) {
+    if (identical(_yearsRef, raw) && _yearsSortRef == sort) {
+      return _sortedYearsCache;
+    }
+    _yearsRef = raw;
+    _yearsSortRef = sort;
+    _sortedYearsCache = LibraryTabSort.sortYears(raw, sort);
+    return _sortedYearsCache;
+  }
+
   // ================= ALBUMS (adaptive grid / list) =================
   Widget _buildAlbumsTab(BuildContext context, LibraryState state) {
     final p = context.palette;
     final albumSort = _tabSortFor('albums');
-    final albums = LibraryTabSort.sortAlbums(state.albums, albumSort);
+    final albums = _getSortedAlbums(state.albums, albumSort);
 
     if (albums.isEmpty && state.errorMessage != null) {
       return _buildLibraryErrorState(context, state);
@@ -256,7 +324,7 @@ mixin LibraryCollectionsTabs on State<LibraryScreen> {
   // ================= ARTISTS =================
   Widget _buildArtistsTab(BuildContext context, LibraryState state) {
     final p = context.palette;
-    final artists = LibraryTabSort.sortArtists(
+    final artists = _getSortedArtists(
       state.artists,
       _tabSortFor('artists'),
     );
@@ -547,7 +615,7 @@ mixin LibraryCollectionsTabs on State<LibraryScreen> {
 
   Widget _buildGenresTab(BuildContext context, LibraryState state) {
     final p = context.palette;
-    final genres = LibraryTabSort.sortGenres(
+    final genres = _getSortedGenres(
       state.genres,
       _tabSortFor('genres'),
     );
@@ -701,7 +769,7 @@ mixin LibraryCollectionsTabs on State<LibraryScreen> {
   }
 
   Widget _buildYearsTab(BuildContext context, LibraryState state) {
-    final years = LibraryTabSort.sortYears(
+    final years = _getSortedYears(
       state.years,
       _tabSortFor('years'),
     );

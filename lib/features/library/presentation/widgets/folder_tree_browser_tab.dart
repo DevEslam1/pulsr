@@ -45,13 +45,12 @@ class _FolderTreeBrowserTabState extends State<FolderTreeBrowserTab> {
   void _navigateTo(String path) {
     setState(() => _currentPath = path);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_breadcrumbController.hasClients) {
-        _breadcrumbController.animateTo(
-          _breadcrumbController.position.maxScrollExtent,
-          duration: context.motion(PulsrDurations.layout),
-          curve: context.motionCurve(PulsrMotion.enter),
-        );
-      }
+      if (!mounted || !_breadcrumbController.hasClients) return;
+      _breadcrumbController.animateTo(
+        _breadcrumbController.position.maxScrollExtent,
+        duration: context.motion(PulsrDurations.layout),
+        curve: context.motionCurve(PulsrMotion.enter),
+      );
     });
   }
 
@@ -149,7 +148,18 @@ class _FolderTreeBrowserTabState extends State<FolderTreeBrowserTab> {
     return sorted.first;
   }
 
+  List<FolderItem>? _repFoldersRef;
+  Map<String, FolderItem> _repByDirCache = const {};
+
+  List<SongsTableData>? _childSongsRawRef;
+  bool? _childSongsAscRef;
+  List<SongsTableData> _sortedChildSongsCache = const [];
+
   Map<String, FolderItem> _representativeByDir(List<FolderItem> folders) {
+    if (identical(_repFoldersRef, folders)) {
+      return _repByDirCache;
+    }
+    _repFoldersRef = folders;
     final map = <String, FolderItem>{};
     for (final item in folders) {
       var dir = p_path.posix.normalize(item.path.replaceAll('\\', '/'));
@@ -160,7 +170,29 @@ class _FolderTreeBrowserTabState extends State<FolderTreeBrowserTab> {
         dir = parent;
       }
     }
+    _repByDirCache = map;
     return map;
+  }
+
+  List<SongsTableData> _getSortedChildSongs(
+    List<SongsTableData> rawSongs,
+    bool ascending,
+  ) {
+    if (identical(_childSongsRawRef, rawSongs) &&
+        _childSongsAscRef == ascending) {
+      return _sortedChildSongsCache;
+    }
+    _childSongsRawRef = rawSongs;
+    _childSongsAscRef = ascending;
+    final keyed = [
+      for (final s in rawSongs) (song: s, lowerTitle: s.title.toLowerCase()),
+    ];
+    keyed.sort((a, b) {
+      final cmp = a.lowerTitle.compareTo(b.lowerTitle);
+      return ascending ? cmp : -cmp;
+    });
+    _sortedChildSongsCache = [for (final k in keyed) k.song];
+    return _sortedChildSongsCache;
   }
 
   // One subscription per visited folder; rebuilding for theme/selection must
@@ -190,6 +222,12 @@ class _FolderTreeBrowserTabState extends State<FolderTreeBrowserTab> {
     final cubit = context.read<LibraryCubit>();
 
     return BlocConsumer<LibraryCubit, LibraryState>(
+      listenWhen: (prev, curr) =>
+          !identical(prev.folders, curr.folders) ||
+          (curr.folders.isEmpty && !identical(prev.songs, curr.songs)),
+      buildWhen: (prev, curr) =>
+          !identical(prev.folders, curr.folders) ||
+          (curr.folders.isEmpty && !identical(prev.songs, curr.songs)),
       listener: (context, state) {
         // The hierarchy usually arrives after the songs stream. When it does,
         // snap the initial root to a song-bearing folder instead of leaving the
@@ -274,12 +312,7 @@ class _FolderTreeBrowserTabState extends State<FolderTreeBrowserTab> {
                 ? const <SongsTableData>[]
                 : result.fold(
                     (_) => const <SongsTableData>[], (songs) => songs);
-            final childSongs = List<SongsTableData>.of(rawSongs)
-              ..sort((a, b) {
-                final cmp =
-                    a.title.toLowerCase().compareTo(b.title.toLowerCase());
-                return widget.ascending ? cmp : -cmp;
-              });
+            final childSongs = _getSortedChildSongs(rawSongs, widget.ascending);
 
             return Column(
               children: [
@@ -469,6 +502,7 @@ class _FolderTreeBrowserTabState extends State<FolderTreeBrowserTab> {
                                               remoteUrl.isNotEmpty);
 
                                   return Container(
+                                    key: ValueKey('folder_tree_sub_$sub'),
                                     margin:
                                         const EdgeInsets.symmetric(vertical: 3),
                                     child: Material(
@@ -581,6 +615,8 @@ class _FolderTreeBrowserTabState extends State<FolderTreeBrowserTab> {
                               SliverList.builder(
                                 itemCount: childSongs.length,
                                 itemBuilder: (context, i) => SongTile(
+                                  key: ValueKey(
+                                      'folder_tree_song_${childSongs[i].id}'),
                                   song: childSongs[i],
                                   onTap: () {
                                     context.read<PlayerCubit>().playSong(

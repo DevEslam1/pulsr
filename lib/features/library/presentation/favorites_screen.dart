@@ -251,12 +251,20 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           ],
         ),
         body: BlocBuilder<LibraryCubit, LibraryState>(
+          buildWhen: (prev, curr) =>
+              !identical(prev.favorites, curr.favorites) ||
+              prev.isLoading != curr.isLoading,
           builder: (context, state) {
             final allFavorites = state.favorites;
-            final localFavorites =
-                allFavorites.where((s) => !_isOnlineFavorite(s)).toList();
-            final onlineFavorites =
-                allFavorites.where((s) => _isOnlineFavorite(s)).toList();
+            final localFavorites = <SongsTableData>[];
+            final onlineFavorites = <SongsTableData>[];
+            for (final s in allFavorites) {
+              if (_isOnlineFavorite(s)) {
+                onlineFavorites.add(s);
+              } else {
+                localFavorites.add(s);
+              }
+            }
 
             final currentTabFavorites =
                 _scope == SourceScope.local ? localFavorites : onlineFavorites;

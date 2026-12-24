@@ -494,7 +494,8 @@ UsbStreamResult UsbAudioSink::Open(int fd, int endpointAddress, int interfaceNum
     }
 
     if (!submitAll()) {
-        lastError_.store(errno, std::memory_order_relaxed);
+        const int err = errno;
+        lastError_.store(err != 0 ? err : EIO, std::memory_order_release);
         releaseResources();
         return UsbStreamResult::SubmitFailed;
     }
@@ -594,6 +595,13 @@ void UsbAudioSink::Abandon() {
         std::this_thread::yield();
     }
     std::lock_guard<std::mutex> control(controlMutex_);
+    if (pcmProducer_) {
+        pcmProducer_->stop();
+        pcmProducer_.reset();
+    }
+    asrcOutAvail_ = 0;
+    prefillResetRequested_.store(false, std::memory_order_release);
+    pullReconfiguring_.store(false, std::memory_order_release);
     producerOwner_.store(0, std::memory_order_release);
     producerRawDepth_.store(0, std::memory_order_release);
     paused_.store(false, std::memory_order_release);
@@ -1093,6 +1101,11 @@ size_t UsbAudioSink::fillPacketFromRing(uint8_t* dst, int framesInPacket,
     const int channels = channels_.load(std::memory_order_acquire);
     const int bytesPerSample = bytesPerSample_.load(std::memory_order_acquire);
     const int validBitDepth = validBitDepth_.load(std::memory_order_acquire);
+    if (dst == nullptr || framesInPacket <= 0 || channels <= 0 || bytesPerSample <= 0 ||
+        ring_.empty() || ringRawDepth_.empty()) {
+        rawDepth = 0;
+        return 0;
+    }
     const size_t frameBytes =
         static_cast<size_t>(channels) * static_cast<size_t>(bytesPerSample);
     const size_t pktLen = static_cast<size_t>(framesInPacket) * frameBytes;
@@ -1271,6 +1284,7 @@ void UsbAudioSink::workerLoop() {
         struct usbdevfs_urb* urb = nullptr;
         int r = ioctl(fd_, USBDEVFS_REAPURBNDELAY, &urb);
         if (r < 0) {
+            if (errno == EINTR) continue;
             if (errno == EAGAIN || errno == EINPROGRESS) {
 #if defined(__linux__) || defined(__ANDROID__)
                 // Block until a URB completes (or 5 ms, keeping running_
@@ -1311,7 +1325,8 @@ void UsbAudioSink::workerLoop() {
         if (feedback) {
             // Invalid IN completion/packet status cannot steer the DAC clock.
             uint8_t* fbuf = reinterpret_cast<uint8_t*>(urb->buffer);
-            if (urb->number_of_packets != feedbackPacketsPerUrb_) {
+            if (!fbuf || feedbackPacketSize_ <= 0 ||
+                urb->number_of_packets != feedbackPacketsPerUrb_) {
                 ReportWriteError(EPROTO);
                 break;
             }
@@ -1360,6 +1375,10 @@ void UsbAudioSink::workerLoop() {
         // accumulator stepped by the current (feedback-adjusted) rate, clamped
         // to maxFramesPerPacket_ so the preallocated buffer can never overflow.
         uint8_t* buf = reinterpret_cast<uint8_t*>(urb->buffer);
+        if (!buf || bytesPerUrb_ <= 0 || channels <= 0 || bytesPerSample <= 0) {
+            ReportWriteError(EPROTO);
+            break;
+        }
         const size_t ringFrames = ringRawDepth_.size();
         size_t readFrame = ringRead_.load(std::memory_order_acquire);
         size_t initialReadFrame = readFrame;
@@ -1445,6 +1464,13 @@ void UsbAudioSink::workerLoop() {
         for (int p = 0; p < urb->number_of_packets; ++p) {
             const int framesInPacket = NextPacketFrames(
                 frameAccumulator_, ratePerSec, serviceIntervalUs, maxFramesPerPacket_);
+            const size_t expectedPktLen = static_cast<size_t>(framesInPacket) * frameBytes;
+            if (static_cast<size_t>(urbTotalBytes) + expectedPktLen > static_cast<size_t>(bytesPerUrb_)) {
+                urb->iso_frame_desc[p].length = 0;
+                urb->iso_frame_desc[p].actual_length = 0;
+                urb->iso_frame_desc[p].status = 0;
+                continue;
+            }
             size_t pktLen = 0;
             if (!prefillDone || isPaused ||
                 prefillResetRequested_.load(std::memory_order_acquire)) {
@@ -1644,6 +1670,10 @@ bool UsbAudioSink::WriteDsd(const uint8_t* left, const uint8_t* right,
     // high side by the packer (never sign-extended, never dithered).
     const int bps = bytesPerSample_.load(std::memory_order_acquire);
     const int ch = channels_.load(std::memory_order_acquire);
+    if (bps != 4 || ch != 2) {
+        ReportWriteError(EINVAL);
+        return false;
+    }
     const int frames = (bytesPerChannel + bps - 1) / bps;
     const size_t capFrames = ringRawDepth_.size();
     const size_t frameBytes =
@@ -1809,14 +1839,14 @@ bool UsbAudioSink::writeBlock(const float* floats, const uint8_t* pcm, int frame
                 for (int c = 0; c < sinkChannels; ++c) {
                     const uint8_t* src = pcm +
                         (static_cast<size_t>(f) * sinkChannels + c) * static_cast<size_t>(srcBytes);
-                    int64_t value = 0;
+                    uint32_t raw = 0;
                     for (int b = 0; b < srcBytes; ++b) {
-                        value |= static_cast<int64_t>(src[b]) << (8 * b);
+                        raw |= static_cast<uint32_t>(src[b]) << (8 * b);
                     }
                     const int shift = 32 - sourceBitDepth;
-                    value = (value << shift) >> shift;  // sign-extend in 64-bit
+                    const int32_t signedSample = static_cast<int32_t>(raw << shift) >> shift;
                     asrcRawScratch_[static_cast<size_t>(f) * sinkChannels + c] =
-                        static_cast<float>(value) * scale;
+                        static_cast<float>(signedSample) * scale;
                 }
             }
             if (!pullRenderer_.write(asrcRawScratch_.data(), frames)) {
@@ -1935,13 +1965,15 @@ size_t UsbAudioSink::fillAsrcPacket(uint8_t* dst, int framesInPacket, int& rawDe
         const int got = pullRenderer_.pull(asrcIn_.data(),
                                           static_cast<int>(asrcInputCapacityFrames_));
         if (got <= 0) break;
+        if (asrcOutAvail_ < 0 || static_cast<size_t>(asrcOutAvail_) >= outCapacityFrames) break;
         const size_t outRoom = outCapacityFrames - static_cast<size_t>(asrcOutAvail_);
         const int made = asrc_.process(
             asrcIn_.data(), got,
             asrcOut_.data() + static_cast<size_t>(asrcOutAvail_) * ch,
             static_cast<int>(outRoom));
-        asrcOutAvail_ += made;
-        if (made == 0) break;  // needs more input than one chunk can supply
+        if (made <= 0) break;  // needs more input than one chunk can supply
+        const int clampedMade = std::min(made, static_cast<int>(outRoom));
+        asrcOutAvail_ += clampedMade;
     }
     if (produced < targetFrames) {
         std::memset(asrcPack_.data() + static_cast<size_t>(produced) * ch, 0,

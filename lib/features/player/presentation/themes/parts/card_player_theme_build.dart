@@ -12,7 +12,7 @@ extension _CardPlayerThemeBuild on CardPlayerTheme {
 
     final (
       :visualizerStyle,
-      :outputDevice,
+      outputDevice: _,
     ) = context.select<
         SettingsCubit,
         ({
@@ -22,9 +22,8 @@ extension _CardPlayerThemeBuild on CardPlayerTheme {
           visualizerStyle: c.state.visualizerStyle,
           outputDevice: c.state.currentOutputDevice,
         ));
-
-    final settingsSnapshot = context.read<SettingsCubit>().state;
-    final telemetry = formatPlayerAudioTelemetry(song, settingsSnapshot);
+    final telemetry =
+        formatPlayerAudioTelemetry(song, context.read<SettingsCubit>().state);
     final double cardRadius = resolveCustomRadius(context, AppRadii.r24);
     final bool customGlow = resolveCustomGlow(context);
     final textScale =

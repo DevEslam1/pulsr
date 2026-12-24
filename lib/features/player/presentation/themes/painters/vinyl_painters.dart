@@ -219,31 +219,41 @@ class _VinylGroovesPainter extends CustomPainter {
     required this.surface,
   });
 
+  static final Paint _basePaint = Paint();
+  static final Paint _groovePaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 0.75;
+  static final Paint _deadWaxPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 0.8;
+  static final Paint _labelHaloPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.2;
+  static final Paint _rimPaint = Paint()
+    ..color = PlayerMaterialColors.recordRim
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.0;
+
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2;
 
     // 1. Vinyl base sheen (radial gradient from center to rim)
-    final basePaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          PlayerMaterialColors.recordSheenCenter,
-          surface.vinylGroove,
-          PlayerMaterialColors.recordSheenDeep,
-          PlayerMaterialColors.recordSheenRim,
-        ],
-        stops: const [0.3, 0.65, 0.92, 1.0],
-      ).createShader(Rect.fromCircle(center: center, radius: radius));
-    canvas.drawCircle(center, radius, basePaint);
+    _basePaint.shader = RadialGradient(
+      colors: [
+        PlayerMaterialColors.recordSheenCenter,
+        surface.vinylGroove,
+        PlayerMaterialColors.recordSheenDeep,
+        PlayerMaterialColors.recordSheenRim,
+      ],
+      stops: const [0.3, 0.65, 0.92, 1.0],
+    ).createShader(Rect.fromCircle(center: center, radius: radius));
+    canvas.drawCircle(center, radius, _basePaint);
 
     // 2. Concentric microgrooves in bands
     final labelRadius = radius * 0.36;
     final leadInRadius = radius - 6;
-
-    final groovePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.75;
 
     final isGpuSaver = GpuBudget.isGpuSaverActive;
     final grooveStep = isGpuSaver ? 5.0 : 2.5;
@@ -251,38 +261,30 @@ class _VinylGroovesPainter extends CustomPainter {
       final isBandGap = (r > labelRadius + 38 && r < labelRadius + 42) ||
           (r > labelRadius + 74 && r < labelRadius + 78);
       if (isBandGap) {
-        groovePaint.color = surface.shadowAt(0.4);
-        groovePaint.strokeWidth = 1.2;
+        _groovePaint
+          ..color = surface.shadowAt(0.4)
+          ..strokeWidth = 1.2;
       } else {
         final opacity =
             ((math.sin(r * 0.8) + 1.0) * 0.025 + 0.02).clamp(0.015, 0.055);
-        groovePaint.color = surface.specularAt(opacity);
-        groovePaint.strokeWidth = 0.6;
+        _groovePaint
+          ..color = surface.specularAt(opacity)
+          ..strokeWidth = 0.6;
       }
-      canvas.drawCircle(center, r, groovePaint);
+      canvas.drawCircle(center, r, _groovePaint);
     }
 
     // 4. Run-out dead wax groove
-    final deadWaxPaint = Paint()
-      ..color = surface.specularAt(0.035)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8;
-    canvas.drawCircle(center, labelRadius + 5, deadWaxPaint);
-    canvas.drawCircle(center, labelRadius + 9, deadWaxPaint);
+    _deadWaxPaint.color = surface.specularAt(0.035);
+    canvas.drawCircle(center, labelRadius + 5, _deadWaxPaint);
+    canvas.drawCircle(center, labelRadius + 9, _deadWaxPaint);
 
     // Subtle warm accent halo ring right around the label perimeter
-    final labelHaloPaint = Paint()
-      ..color = activeColor.withValues(alpha: 0.28)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    canvas.drawCircle(center, labelRadius + 2, labelHaloPaint);
+    _labelHaloPaint.color = activeColor.withValues(alpha: 0.28);
+    canvas.drawCircle(center, labelRadius + 2, _labelHaloPaint);
 
     // Outer rim bead
-    final rimPaint = Paint()
-      ..color = PlayerMaterialColors.recordRim
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
-    canvas.drawCircle(center, radius - 1, rimPaint);
+    canvas.drawCircle(center, radius - 1, _rimPaint);
   }
 
   @override

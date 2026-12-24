@@ -26,6 +26,7 @@ extension SettingsAudioOutputSync on SettingsAudioActions {
         ),
       );
       await _syncTapSrcRate(info);
+      if (isClosed || seq != _refreshOutputSeq) return;
       await _syncDynamicOutputBuffer(info);
     } catch (e, st) {
       ErrorLogger.log('Failed to refresh output device or probe DoP',
@@ -121,7 +122,7 @@ extension SettingsAudioOutputSync on SettingsAudioActions {
     }
     // Re-read the device AFTER resume so the published mixer/bypass/rate truth
     // reflects the live rebuilt AudioTrack instead of a paused [0,0,0] snapshot.
-    if (handler != null) await refreshOutputDevice();
+    if (handler != null && !isClosed) await refreshOutputDevice();
   }
 
   /// Runs the Bit-Perfect policy with the transport parked on a buffer
