@@ -294,10 +294,12 @@ class _SearchViewState extends State<_SearchView> {
     if (!widget.allowOnline) return false;
     final hasYtm = context.read<YtmSearchCubit?>() != null;
     if (!hasYtm) return false;
-    final settings = listen
-        ? context.watch<SettingsCubit?>()
-        : context.read<SettingsCubit?>();
-    return !(settings?.state.offlineOnlyMode ?? false);
+    final offlineOnlyMode = listen
+        ? context.select<SettingsCubit?, bool>(
+            (c) => c?.state.offlineOnlyMode ?? false,
+          )
+        : (context.read<SettingsCubit?>()?.state.offlineOnlyMode ?? false);
+    return !offlineOnlyMode;
   }
 
   int _effectiveTab({bool listen = true}) {

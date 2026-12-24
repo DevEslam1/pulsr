@@ -320,14 +320,12 @@ class _SpeedPickerSheetState extends State<SpeedPickerSheet> {
                   const SizedBox(height: AppSpacing.sm),
                   Builder(
                     builder: (context) {
-                      SettingsCubit? settingsCubit;
-                      try {
-                        settingsCubit = context.watch<SettingsCubit>();
-                      } catch (_) {
-                        settingsCubit = null;
-                      }
+                      final settingsCubit = context.read<SettingsCubit?>();
                       if (settingsCubit == null) return const SizedBox.shrink();
-                      final automixEnabled = settingsCubit.state.automixEnabled;
+                      final automixEnabled =
+                          context.select<SettingsCubit?, bool>(
+                        (c) => c?.state.automixEnabled ?? false,
+                      );
                       return SwitchListTile.adaptive(
                         contentPadding: EdgeInsets.zero,
                         secondary: Icon(
@@ -353,7 +351,7 @@ class _SpeedPickerSheetState extends State<SpeedPickerSheet> {
                         activeTrackColor: p.accent,
                         onChanged: (val) {
                           PulsrHaptics.selectionClick();
-                          settingsCubit?.setAutomixEnabled(val);
+                          settingsCubit.setAutomixEnabled(val);
                         },
                       );
                     },

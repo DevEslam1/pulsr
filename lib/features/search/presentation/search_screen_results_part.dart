@@ -440,8 +440,9 @@ class _UnifiedSearchResultsState extends State<_UnifiedSearchResults> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final player = context.read<PlayerCubit>();
-    final isOffline =
-        context.watch<SettingsCubit?>()?.state.offlineOnlyMode ?? false;
+    final isOffline = context.select<SettingsCubit?, bool>(
+      (c) => c?.state.offlineOnlyMode ?? false,
+    );
 
     return BlocBuilder<SearchCubit, SearchState>(
       builder: (context, local) {
@@ -510,191 +511,252 @@ class _UnifiedSearchResultsState extends State<_UnifiedSearchResults> {
                   );
                 }
 
-                final localPaneChildren = <Widget>[
+                final localPaneSlivers = <Widget>[
                   if (artists.isNotEmpty) ...[
-                    _buildSectionHeader(
-                      context: context,
-                      icon: Icons.person_rounded,
-                      title: context.l10n.artists,
-                      count: allArtists.length,
-                      isLoading: false,
-                      p: p,
+                    SliverToBoxAdapter(
+                      child: _buildSectionHeader(
+                        context: context,
+                        icon: Icons.person_rounded,
+                        title: context.l10n.artists,
+                        count: allArtists.length,
+                        isLoading: false,
+                        p: p,
+                      ),
                     ),
-                    _EntityRail(
-                      entities: artists,
-                      query: widget.query,
-                      round: true,
-                      onTap: widget.onOpenArtist,
+                    SliverToBoxAdapter(
+                      child: _EntityRail(
+                        entities: artists,
+                        query: widget.query,
+                        round: true,
+                        onTap: widget.onOpenArtist,
+                      ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
+                    const SliverToBoxAdapter(
+                      child: SizedBox(height: AppSpacing.xs),
+                    ),
                   ],
                   if (albums.isNotEmpty) ...[
-                    _buildSectionHeader(
-                      context: context,
-                      icon: Icons.album_rounded,
-                      title: context.l10n.albums,
-                      count: allAlbums.length,
-                      isLoading: false,
-                      p: p,
+                    SliverToBoxAdapter(
+                      child: _buildSectionHeader(
+                        context: context,
+                        icon: Icons.album_rounded,
+                        title: context.l10n.albums,
+                        count: allAlbums.length,
+                        isLoading: false,
+                        p: p,
+                      ),
                     ),
-                    _EntityRail(
-                      entities: albums,
-                      query: widget.query,
-                      round: false,
-                      onTap: widget.onOpenAlbum,
+                    SliverToBoxAdapter(
+                      child: _EntityRail(
+                        entities: albums,
+                        query: widget.query,
+                        round: false,
+                        onTap: widget.onOpenAlbum,
+                      ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
+                    const SliverToBoxAdapter(
+                      child: SizedBox(height: AppSpacing.xs),
+                    ),
                   ],
-                  _buildSectionHeader(
-                    context: context,
-                    icon: Icons.library_music_rounded,
-                    title: context.l10n.localMusic,
-                    count: localSongs.length,
-                    isLoading: local.isLoading,
-                    p: p,
-                  ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  if (local.errorMessage != null && localSongs.isEmpty)
-                    _buildErrorSectionCard(
+                  SliverToBoxAdapter(
+                    child: _buildSectionHeader(
                       context: context,
-                      errorMessage:
-                          resolveUiErrorMessage(context, local.errorMessage!),
-                      onRetry: context.read<SearchCubit>().retry,
+                      icon: Icons.library_music_rounded,
+                      title: context.l10n.localMusic,
+                      count: localSongs.length,
+                      isLoading: local.isLoading,
                       p: p,
+                    ),
+                  ),
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpacing.xxs),
+                  ),
+                  if (local.errorMessage != null && localSongs.isEmpty)
+                    SliverToBoxAdapter(
+                      child: _buildErrorSectionCard(
+                        context: context,
+                        errorMessage: resolveUiErrorMessage(
+                          context,
+                          local.errorMessage!,
+                        ),
+                        onRetry: context.read<SearchCubit>().retry,
+                        p: p,
+                      ),
                     )
                   else if ((local.isLoading || localPending) &&
                       localSongs.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                      child: SkeletonList(itemCount: 3),
+                    const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        child: SkeletonList(itemCount: 3),
+                      ),
                     )
                   else if (localSongs.isEmpty && !localPending)
-                    _buildEmptySectionCard(
-                      context: context,
-                      icon: Icons.library_music_outlined,
-                      message: context.l10n.noLocalSongsMatch(widget.query),
-                      p: p,
+                    SliverToBoxAdapter(
+                      child: _buildEmptySectionCard(
+                        context: context,
+                        icon: Icons.library_music_outlined,
+                        message: context.l10n.noLocalSongsMatch(widget.query),
+                        p: p,
+                      ),
                     )
                   else ...[
-                    for (final song in localShown)
-                      HighlightedSongTile(
-                        song: song,
-                        query: widget.query,
-                        subtitleOverride: '${song.artist} • ${song.album}',
-                        onTap: () {
-                          widget.onCommit();
-                          context.read<SearchCubit>().recordPlayedSong(song);
-                          player.playSong(song, queue: localSongs);
-                        },
-                        onMorePressed: () =>
-                            SongOptionsSheet.show(context, song: song),
-                      ),
+                    SliverList.builder(
+                      itemCount: localShown.length,
+                      itemBuilder: (context, index) {
+                        final song = localShown[index];
+                        return HighlightedSongTile(
+                          song: song,
+                          query: widget.query,
+                          subtitleOverride: '${song.artist} • ${song.album}',
+                          onTap: () {
+                            widget.onCommit();
+                            context.read<SearchCubit>().recordPlayedSong(song);
+                            player.playSong(song, queue: localSongs);
+                          },
+                          onMorePressed: () =>
+                              SongOptionsSheet.show(context, song: song),
+                        );
+                      },
+                    ),
                     if (localSongs.length > _localPreview)
-                      _ShowMoreButton(
-                        expanded: _expandLocal,
-                        onPressed: () =>
-                            setState(() => _expandLocal = !_expandLocal),
+                      SliverToBoxAdapter(
+                        child: _ShowMoreButton(
+                          expanded: _expandLocal,
+                          onPressed: () =>
+                              setState(() => _expandLocal = !_expandLocal),
+                        ),
                       ),
                     if (_expandLocal)
-                      ValueListenableBuilder<bool>(
-                        valueListenable:
-                            context.read<SearchCubit>().hasMoreResults,
-                        builder: (context, hasMore, _) => hasMore
-                            ? _ShowMoreButton(
-                                expanded: false,
-                                onPressed: () => context
-                                    .read<SearchCubit>()
-                                    .showMoreResults(),
-                              )
-                            : const SizedBox.shrink(),
+                      SliverToBoxAdapter(
+                        child: ValueListenableBuilder<bool>(
+                          valueListenable:
+                              context.read<SearchCubit>().hasMoreResults,
+                          builder: (context, hasMore, _) => hasMore
+                              ? _ShowMoreButton(
+                                  expanded: false,
+                                  onPressed: () => context
+                                      .read<SearchCubit>()
+                                      .showMoreResults(),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
                       ),
                   ],
                 ];
 
-                final onlinePaneChildren = <Widget>[
-                  _buildSectionHeader(
-                    context: context,
-                    icon: Icons.public_rounded,
-                    title: context.l10n.onlineStream,
-                    count: onlineTracks.length,
-                    isLoading: ytm.isLoading,
-                    p: p,
-                  ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  if (isOffline)
-                    _buildEmptySectionCard(
+                final onlinePaneSlivers = <Widget>[
+                  SliverToBoxAdapter(
+                    child: _buildSectionHeader(
                       context: context,
-                      icon: Icons.wifi_off_rounded,
-                      message: context.l10n.offlineOnlyMode,
+                      icon: Icons.public_rounded,
+                      title: context.l10n.onlineStream,
+                      count: onlineTracks.length,
+                      isLoading: ytm.isLoading,
                       p: p,
+                    ),
+                  ),
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpacing.xxs),
+                  ),
+                  if (isOffline)
+                    SliverToBoxAdapter(
+                      child: _buildEmptySectionCard(
+                        context: context,
+                        icon: Icons.wifi_off_rounded,
+                        message: context.l10n.offlineOnlyMode,
+                        p: p,
+                      ),
                     )
                   else if ((ytm.isLoading || onlinePending) &&
                       onlineTracks.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                      child: SkeletonList(itemCount: 4),
+                    const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        child: SkeletonList(itemCount: 4),
+                      ),
                     )
                   else if (ytm.errorMessage != null)
-                    _buildErrorSectionCard(
-                      context: context,
-                      errorMessage:
-                          resolveUiErrorMessage(context, ytm.errorMessage!),
-                      onRetry:
-                          context.read<YtmSearchCubit>().retryAfterCooldown,
-                      p: p,
+                    SliverToBoxAdapter(
+                      child: _buildErrorSectionCard(
+                        context: context,
+                        errorMessage: resolveUiErrorMessage(
+                          context,
+                          ytm.errorMessage!,
+                        ),
+                        onRetry:
+                            context.read<YtmSearchCubit>().retryAfterCooldown,
+                        p: p,
+                      ),
                     )
                   else if (onlineTracks.isEmpty &&
                       ytm.hasSearched &&
                       !onlinePending)
-                    _buildEmptySectionCard(
-                      context: context,
-                      icon: Icons.search_off_rounded,
-                      message: context.l10n.noOnlineSongsMatch(widget.query),
-                      p: p,
+                    SliverToBoxAdapter(
+                      child: _buildEmptySectionCard(
+                        context: context,
+                        icon: Icons.search_off_rounded,
+                        message: context.l10n.noOnlineSongsMatch(widget.query),
+                        p: p,
+                      ),
                     )
                   else ...[
-                    for (var i = 0; i < onlineShown; i++)
-                      HighlightedSongTile(
-                        song: onlineSongs[i],
-                        query: widget.query,
-                        subtitleOverride: onlineTracks[i].artist,
-                        onTap: () {
-                          context.read<YtmSearchCubit>().commitQuery();
-                          context
-                              .read<SearchCubit>()
-                              .recordPlayedSong(onlineSongs[i]);
-                          player.playSong(onlineSongs[i], queue: onlineSongs);
-                        },
-                        onLongPress: () =>
-                            _showOnlineTrackActions(context, onlineSongs[i], p),
-                        onMorePressed: () =>
-                            _showOnlineTrackActions(context, onlineSongs[i], p),
-                        trailing: YtmDownloadButton(song: onlineSongs[i]),
-                      ),
+                    SliverList.builder(
+                      itemCount: onlineShown,
+                      itemBuilder: (context, i) {
+                        final song = onlineSongs[i];
+                        return HighlightedSongTile(
+                          song: song,
+                          query: widget.query,
+                          subtitleOverride: onlineTracks[i].artist,
+                          onTap: () {
+                            context.read<YtmSearchCubit>().commitQuery();
+                            context.read<SearchCubit>().recordPlayedSong(song);
+                            player.playSong(song, queue: onlineSongs);
+                          },
+                          onLongPress: () =>
+                              _showOnlineTrackActions(context, song, p),
+                          onMorePressed: () =>
+                              _showOnlineTrackActions(context, song, p),
+                          trailing: YtmDownloadButton(song: song),
+                        );
+                      },
+                    ),
                     if (onlineSongs.length > _onlinePreview)
-                      _ShowMoreButton(
-                        expanded: _expandOnline,
-                        onPressed: () =>
-                            setState(() => _expandOnline = !_expandOnline),
+                      SliverToBoxAdapter(
+                        child: _ShowMoreButton(
+                          expanded: _expandOnline,
+                          onPressed: () =>
+                              setState(() => _expandOnline = !_expandOnline),
+                        ),
                       ),
                     if (ytm.loadMoreFailed)
-                      Center(
-                        child: TextButton.icon(
-                          onPressed: () =>
-                              context.read<YtmSearchCubit>().loadMore(),
-                          icon: const Icon(Icons.refresh_rounded, size: 18),
-                          label: Text(context.l10n.retry),
+                      SliverToBoxAdapter(
+                        child: Center(
+                          child: TextButton.icon(
+                            onPressed: () =>
+                                context.read<YtmSearchCubit>().loadMore(),
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            label: Text(context.l10n.retry),
+                          ),
                         ),
                       )
                     else if (ytm.isLoading && onlineTracks.isNotEmpty)
-                      Padding(
-                        padding:
-                            const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                        child: Center(
-                          child: PulsrProgressBar.circular(
-                            size: 20,
-                            strokeWidth: 2.2,
-                            color: p.accent,
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.sm,
+                          ),
+                          child: Center(
+                            child: PulsrProgressBar.circular(
+                              size: 20,
+                              strokeWidth: 2.2,
+                              color: p.accent,
+                            ),
                           ),
                         ),
                       ),
@@ -734,17 +796,24 @@ class _UnifiedSearchResultsState extends State<_UnifiedSearchResults> {
                           backgroundColor: p.surfaceContainer,
                           onRefresh: () =>
                               context.read<SearchCubit>().refresh(),
-                          child: ListView(
+                          child: CustomScrollView(
                             physics: const AlwaysScrollableScrollPhysics(
                               parent: BouncingScrollPhysics(),
                             ),
                             keyboardDismissBehavior:
                                 ScrollViewKeyboardDismissBehavior.onDrag,
-                            padding: EdgeInsets.only(
-                              bottom: PulsrLayoutMetrics.scrollBottom(context),
-                              top: AppSpacing.xxs,
-                            ),
-                            children: localPaneChildren,
+                            slivers: [
+                              SliverPadding(
+                                padding: EdgeInsets.only(
+                                  bottom:
+                                      PulsrLayoutMetrics.scrollBottom(context),
+                                  top: AppSpacing.xxs,
+                                ),
+                                sliver: SliverMainAxisGroup(
+                                  slivers: localPaneSlivers,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -762,18 +831,25 @@ class _UnifiedSearchResultsState extends State<_UnifiedSearchResults> {
                               : context.read<YtmSearchCubit>().retry(),
                           child: NotificationListener<ScrollNotification>(
                             onNotification: handleOnlineScroll,
-                            child: ListView(
+                            child: CustomScrollView(
                               physics: const AlwaysScrollableScrollPhysics(
                                 parent: BouncingScrollPhysics(),
                               ),
                               keyboardDismissBehavior:
                                   ScrollViewKeyboardDismissBehavior.onDrag,
-                              padding: EdgeInsets.only(
-                                bottom:
-                                    PulsrLayoutMetrics.scrollBottom(context),
-                                top: AppSpacing.xxs,
-                              ),
-                              children: onlinePaneChildren,
+                              slivers: [
+                                SliverPadding(
+                                  padding: EdgeInsets.only(
+                                    bottom: PulsrLayoutMetrics.scrollBottom(
+                                      context,
+                                    ),
+                                    top: AppSpacing.xxs,
+                                  ),
+                                  sliver: SliverMainAxisGroup(
+                                    slivers: onlinePaneSlivers,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -788,26 +864,34 @@ class _UnifiedSearchResultsState extends State<_UnifiedSearchResults> {
                   onRefresh: handleRefresh,
                   child: NotificationListener<ScrollNotification>(
                     onNotification: handleOnlineScroll,
-                    child: ListView(
+                    child: CustomScrollView(
                       physics: const AlwaysScrollableScrollPhysics(
                         parent: BouncingScrollPhysics(),
                       ),
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: EdgeInsets.only(
-                        bottom: PulsrLayoutMetrics.scrollBottom(context),
-                        top: AppSpacing.xxs,
-                      ),
-                      children: [
-                        ...localPaneChildren,
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.sm,
+                      slivers: [
+                        SliverPadding(
+                          padding: EdgeInsets.only(
+                            bottom: PulsrLayoutMetrics.scrollBottom(context),
+                            top: AppSpacing.xxs,
                           ),
-                          child: Divider(color: p.hairline, height: 1),
+                          sliver: SliverMainAxisGroup(
+                            slivers: [
+                              ...localPaneSlivers,
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.sm,
+                                  ),
+                                  child: Divider(color: p.hairline, height: 1),
+                                ),
+                              ),
+                              ...onlinePaneSlivers,
+                            ],
+                          ),
                         ),
-                        ...onlinePaneChildren,
                       ],
                     ),
                   ),

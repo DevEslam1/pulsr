@@ -182,9 +182,12 @@ class _MilkdropPlayerThemeState extends State<MilkdropPlayerTheme> {
             Positioned.fill(
               child: isPreview
                   ? ExcludeSemantics(child: canvasLayer)
-                  : PlayerGestureScope(
-                      onTap: _toggleImmersion,
-                      child: ExcludeSemantics(child: canvasLayer),
+                  : GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onLongPress: _toggleImmersion,
+                      child: PlayerGestureScope(
+                        child: ExcludeSemantics(child: canvasLayer),
+                      ),
                     ),
             ),
 
@@ -825,11 +828,13 @@ class _MilkdropPresetBadge extends StatelessWidget {
     );
 
     if (allowBlur) {
-      badge = ClipRRect(
-        borderRadius: AppRadii.full,
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-          child: badge,
+      badge = RepaintBoundary(
+        child: ClipRRect(
+          borderRadius: AppRadii.full,
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+            child: badge,
+          ),
         ),
       );
     }
@@ -1150,11 +1155,13 @@ class _MilkdropGlassCapsule extends StatelessWidget {
     );
 
     if (allowBlur) {
-      capsule = ClipRRect(
-        borderRadius: corners,
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-          child: capsule,
+      capsule = RepaintBoundary(
+        child: ClipRRect(
+          borderRadius: corners,
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+            child: capsule,
+          ),
         ),
       );
     }

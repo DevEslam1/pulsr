@@ -17,7 +17,6 @@ import 'glass_container.dart';
 import 'pulsr_modal_tracker.dart';
 
 import '../utils/pulsr_haptics.dart';
-import '../utils/error_logger.dart';
 
 /// {@category DesignSystem}
 /// Uniform dialog entry-points used across the entire app.
@@ -100,14 +99,9 @@ class PulsrDialogHelper {
       builder: (ctx) {
         final personality = ctx.personality;
         final buttonStyle = ctx.appButtonStyle;
-        double customRadius = 24.0;
-        try {
-          customRadius = ctx.select<SettingsCubit, double>(
-            (c) => c.state.customThemeRadius,
-          );
-        } catch (e, st) {
-      ErrorLogger.logSwallowed('PulsrDialogHelper.showConfirmDialog.selectRadius', e, st);
-    }
+        final customRadius = ctx.select<SettingsCubit?, double>(
+          (c) => c?.state.customThemeRadius ?? 24.0,
+        );
         final buttonShape = RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(
             personality.buttonRadius(
@@ -283,14 +277,9 @@ class _PulsrInputDialogState extends State<_PulsrInputDialog> {
     final p = context.palette;
     final personality = context.personality;
     final buttonStyle = context.appButtonStyle;
-    double customRadius = 24.0;
-    try {
-      customRadius = context.select<SettingsCubit, double>(
-        (c) => c.state.customThemeRadius,
-      );
-    } catch (e, st) {
-      ErrorLogger.logSwallowed('PulsrInputDialog.build.selectRadius', e, st);
-    }
+    final customRadius = context.select<SettingsCubit?, double>(
+      (c) => c?.state.customThemeRadius ?? 24.0,
+    );
     final inputBorderRadius = BorderRadius.circular(
       personality.inputRadius(customThemeRadius: customRadius),
     );
@@ -448,14 +437,9 @@ class PulsrDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final personality = context.personality;
-    double customRadius = 24.0;
-    try {
-      customRadius = context.select<SettingsCubit, double>(
-        (c) => c.state.customThemeRadius,
-      );
-    } catch (e, st) {
-      ErrorLogger.logSwallowed('PulsrDialog.build.selectRadius', e, st);
-    }
+    final customRadius = context.select<SettingsCubit?, double>(
+      (c) => c?.state.customThemeRadius ?? 24.0,
+    );
     final dialogBorderRadius = BorderRadius.circular(
       personality.dialogRadius(customThemeRadius: customRadius),
     );

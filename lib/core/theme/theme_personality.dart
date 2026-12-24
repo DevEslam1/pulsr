@@ -2,6 +2,7 @@
 import 'dart:ui' show lerpDouble;
 
 import 'package:material_ui/material_ui.dart';
+import '../constants/app_colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/settings/cubit/settings_state.dart';
@@ -85,8 +86,8 @@ class PulsrThemePersonality extends ThemeExtension<PulsrThemePersonality> {
     displayTrackingOffset: 0.0,
     labelTrackingOffset: 0.0,
     motionDurationScale: 1.0,
-    signatureAccent: Color(0xFFE11D48),
-    signatureSecondary: Color(0xFF6366F1),
+    signatureAccent: AppColors.personalityAuroraAccent,
+    signatureSecondary: AppColors.personalityAuroraSecondary,
     prefersDarkSurface: true,
     prefersAmoled: false,
   );
@@ -105,8 +106,8 @@ class PulsrThemePersonality extends ThemeExtension<PulsrThemePersonality> {
     displayTrackingOffset: -0.35,
     labelTrackingOffset: 0.35,
     motionDurationScale: 0.78,
-    signatureAccent: Color(0xFF0EA5E9),
-    signatureSecondary: Color(0xFF14B8A6),
+    signatureAccent: AppColors.personalityStudioAccent,
+    signatureSecondary: AppColors.personalityStudioSecondary,
     prefersDarkSurface: true,
     prefersAmoled: false,
   );
@@ -125,8 +126,8 @@ class PulsrThemePersonality extends ThemeExtension<PulsrThemePersonality> {
     displayTrackingOffset: 0.15,
     labelTrackingOffset: 0.10,
     motionDurationScale: 1.15,
-    signatureAccent: Color(0xFF8B5CF6),
-    signatureSecondary: Color(0xFFEC4899),
+    signatureAccent: AppColors.personalityVelvetAccent,
+    signatureSecondary: AppColors.personalityVelvetSecondary,
     prefersDarkSurface: true,
     prefersAmoled: true,
   );
@@ -145,8 +146,8 @@ class PulsrThemePersonality extends ThemeExtension<PulsrThemePersonality> {
     displayTrackingOffset: -0.20,
     labelTrackingOffset: 0.25,
     motionDurationScale: 0.90,
-    signatureAccent: Color(0xFFD97706),
-    signatureSecondary: Color(0xFF0F766E),
+    signatureAccent: AppColors.personalityEditorialAccent,
+    signatureSecondary: AppColors.personalityEditorialSecondary,
     prefersDarkSurface: false,
     prefersAmoled: false,
   );
@@ -165,8 +166,8 @@ class PulsrThemePersonality extends ThemeExtension<PulsrThemePersonality> {
     displayTrackingOffset: 0.85,
     labelTrackingOffset: 0.75,
     motionDurationScale: 0.72,
-    signatureAccent: Color(0xFF00E5FF),
-    signatureSecondary: Color(0xFFFF2E93),
+    signatureAccent: AppColors.personalityCyberAccent,
+    signatureSecondary: AppColors.personalityCyberSecondary,
     prefersDarkSurface: true,
     prefersAmoled: true,
   );
@@ -185,8 +186,8 @@ class PulsrThemePersonality extends ThemeExtension<PulsrThemePersonality> {
     displayTrackingOffset: 0.10,
     labelTrackingOffset: 0.20,
     motionDurationScale: 1.05,
-    signatureAccent: Color(0xFFF59E0B),
-    signatureSecondary: Color(0xFF10B981),
+    signatureAccent: AppColors.personalityWarmAccent,
+    signatureSecondary: AppColors.personalityWarmSecondary,
     prefersDarkSurface: true,
     prefersAmoled: false,
   );

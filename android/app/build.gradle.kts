@@ -238,6 +238,8 @@ dependencies {
     "ytmImplementation"(okhttpDoh)
     "devImplementation"(media3OkHttp)
     "ytmImplementation"(media3OkHttp)
+    configurations.maybeCreate("devDebugImplementation")
+    configurations.maybeCreate("ytmDebugImplementation")
     "devDebugImplementation"("com.squareup.okhttp3:logging-interceptor")
     "ytmDebugImplementation"("com.squareup.okhttp3:logging-interceptor")
 

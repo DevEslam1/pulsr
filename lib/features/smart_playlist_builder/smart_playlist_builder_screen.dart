@@ -1,4 +1,6 @@
 // lib/features/smart_playlist_builder/smart_playlist_builder_screen.dart
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:on_audio_query/on_audio_query.dart';
@@ -598,10 +600,10 @@ class _SmartPlaylistBuilderViewState extends State<_SmartPlaylistBuilderView> {
                           borderRadius: AppRadii.cardRadius,
                           side: BorderSide(color: p.hairline),
                         ),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 260),
+                        child: SizedBox(
+                          height:
+                              math.min(260.0, state.previewSongs.length * 64.0),
                           child: ListView.separated(
-                            shrinkWrap: true,
                             itemCount: state.previewSongs.length,
                             separatorBuilder: (_, __) =>
                                 Divider(height: 1, color: p.hairline),

@@ -224,6 +224,36 @@ abstract class AppColors {
   static const Color previewLightTitle = Color(0xFF18181B);
   static const Color previewLightTagline = Color(0xFF52525B);
 
+  // Extended palette overlay, scrim, border, and soft-status defaults
+  static const Color paletteSurfaceOverlayDark = Color(0xFF222230);
+  static const Color paletteSurfaceOverlayLight = Color(0xFFEEEEEE);
+  static const Color paletteScrimLightDark = Color(0x26000000);
+  static const Color paletteScrimLightLight = Color(0x14000000);
+  static const Color paletteScrimMediumDark = Color(0x66000000);
+  static const Color paletteScrimMediumLight = Color(0x40000000);
+  static const Color paletteScrimHeavyDark = Color(0xB3000000);
+  static const Color paletteScrimHeavyLight = Color(0x80000000);
+  static const Color paletteBorderStrongDark = Color(0x2EFFFFFF);
+  static const Color paletteBorderStrongLight = Color(0x33000000);
+  static const Color paletteSuccessSoft = Color(0x264CAF50);
+  static const Color paletteErrorSoft = Color(0x26FF5252);
+  static const Color paletteWarningSoft = Color(0x26FFB300);
+  static const Color dacGoldLight = Color(0xFF6B5200);
+
+  // Theme personality signature accents
+  static const Color personalityAuroraAccent = Color(0xFFE11D48);
+  static const Color personalityAuroraSecondary = Color(0xFF6366F1);
+  static const Color personalityStudioAccent = Color(0xFF0EA5E9);
+  static const Color personalityStudioSecondary = Color(0xFF14B8A6);
+  static const Color personalityVelvetAccent = Color(0xFF8B5CF6);
+  static const Color personalityVelvetSecondary = Color(0xFFEC4899);
+  static const Color personalityEditorialAccent = Color(0xFFD97706);
+  static const Color personalityEditorialSecondary = Color(0xFF0F766E);
+  static const Color personalityCyberAccent = Color(0xFF00E5FF);
+  static const Color personalityCyberSecondary = Color(0xFFFF2E93);
+  static const Color personalityWarmAccent = Color(0xFFF59E0B);
+  static const Color personalityWarmSecondary = Color(0xFF10B981);
+
   static Color scrimAt(double alpha) =>
       const Color(0xFF000000).withValues(alpha: alpha);
 

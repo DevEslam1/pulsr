@@ -156,11 +156,10 @@ class _AutomationRulesSheetState extends State<AutomationRulesSheet> {
                 )
               else
                 Flexible(
-                  child: ListView(
+                  child: ListView.builder(
                     shrinkWrap: true,
-                    children: [
-                      for (final rule in _rules) _ruleTile(p, rule),
-                    ],
+                    itemCount: _rules.length,
+                    itemBuilder: (_, i) => _ruleTile(p, _rules[i]),
                   ),
                 ),
             ],

@@ -807,61 +807,67 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
     PulsrPalette p,
   ) {
     if (songs.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Semantics(
-          liveRegion: true,
-          child: PulsrEmptyState(
-            icon: Icons.music_off_rounded,
-            title: context.l10n.browseNoTracksFound,
-            subtitle: context.l10n.browseNoTracksInFolder,
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Semantics(
+            liveRegion: true,
+            child: PulsrEmptyState(
+              icon: Icons.music_off_rounded,
+              title: context.l10n.browseNoTracksFound,
+              subtitle: context.l10n.browseNoTracksInFolder,
+            ),
           ),
         ),
       );
     }
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: PulsrLayoutMetrics.contentMaxWidth(context),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildTrackSectionHeader(
-              context,
-              songs,
-              p,
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-                AppSpacing.xs,
+    final maxWidth = PulsrLayoutMetrics.contentMaxWidth(context);
+    final constraints = BoxConstraints(maxWidth: maxWidth);
+
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: constraints,
+              child: _buildTrackSectionHeader(
+                context,
+                songs,
+                p,
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                ),
               ),
             ),
-            ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: songs.length,
-              itemBuilder: (context, i) => Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildSongRow(context, songs, i, p),
-                  if (i < songs.length - 1)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 68),
-                      child: Divider(
-                        height: 1,
-                        thickness: 0.5,
-                        color: p.hairline.withValues(alpha: 0.35),
-                      ),
-                    ),
-                ],
+          ),
+        ),
+        SliverList.separated(
+          itemCount: songs.length,
+          separatorBuilder: (_, __) => Center(
+            child: ConstrainedBox(
+              constraints: constraints,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 68),
+                child: Divider(
+                  height: 1,
+                  thickness: 0.5,
+                  color: p.hairline.withValues(alpha: 0.35),
+                ),
               ),
             ),
-          ],
+          ),
+          itemBuilder: (context, i) => Center(
+            child: ConstrainedBox(
+              constraints: constraints,
+              child: _buildSongRow(context, songs, i, p),
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 }

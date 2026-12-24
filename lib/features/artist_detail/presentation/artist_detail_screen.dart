@@ -164,6 +164,75 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     );
   }
 
+  Widget _buildTopTracksSliver(
+    BuildContext context,
+    AsyncSnapshot<Result<List<SongsTableData>>> songsSnapshot,
+  ) {
+    Widget buildErrorSection() => SliverToBoxAdapter(
+          child: _ErrorSection(
+            title: context.l10n.browseTopTracks,
+            message: context.l10n.browseCouldNotLoadTopTracks,
+            onRetry: () => setState(_updateSongsStream),
+          ),
+        );
+
+    if (songsSnapshot.connectionState == ConnectionState.waiting) {
+      return SliverToBoxAdapter(
+        child: Semantics(
+          liveRegion: true,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: Adaptive.pagePadding(context),
+            ),
+            child: const SkeletonList(itemCount: 4),
+          ),
+        ),
+      );
+    }
+
+    if (songsSnapshot.hasError) {
+      return buildErrorSection();
+    }
+
+    final result = songsSnapshot.data;
+    if (result == null) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
+
+    return result.fold(
+      (_) => buildErrorSection(),
+      (songs) {
+        if (songs.isEmpty) {
+          return const SliverToBoxAdapter(child: SizedBox.shrink());
+        }
+        return SliverMainAxisGroup(
+          slivers: [
+            SliverToBoxAdapter(
+              child: PulsrSectionHeader(title: context.l10n.browseTopTracks),
+            ),
+            SliverList.builder(
+              addAutomaticKeepAlives: false,
+              itemCount: songs.length,
+              itemBuilder: (context, i) => SongTile(
+                song: songs[i],
+                index: i,
+                subtitleOverride: songs[i].album,
+                onTap: () {
+                  PulsrHaptics.lightImpact();
+                  context.read<PlayerCubit>().playSong(songs[i], queue: songs);
+                },
+                onMorePressed: () {
+                  PulsrHaptics.lightImpact();
+                  SongOptionsSheet.show(context, song: songs[i]);
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -443,171 +512,121 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                   ],
                 ),
               ),
-              body: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+              sliverBody: SliverMainAxisGroup(
+                slivers: [
                   // Discography (Albums)
-                  StreamBuilder<Result<List<AlbumsTableData>>>(
-                    stream: _albumsStream,
-                    builder: (context, snapshot) {
-                      Widget buildErrorSection() => _ErrorSection(
-                            title: context.l10n.albums,
-                            message: context.l10n.browseCouldNotLoadAlbums,
-                            onRetry: () => setState(_updateAlbumsStream),
-                          );
+                  SliverToBoxAdapter(
+                    child: StreamBuilder<Result<List<AlbumsTableData>>>(
+                      stream: _albumsStream,
+                      builder: (context, snapshot) {
+                        Widget buildErrorSection() => _ErrorSection(
+                              title: context.l10n.albums,
+                              message: context.l10n.browseCouldNotLoadAlbums,
+                              onRetry: () => setState(_updateAlbumsStream),
+                            );
 
-                      return AsyncStateBuilder<Result<List<AlbumsTableData>>>(
-                        snapshot: snapshot,
-                        loadingWidget: Semantics(
-                          liveRegion: true,
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                                horizontal: Adaptive.pagePadding(context)),
-                            child: const SkeletonList(itemCount: 2),
+                        return AsyncStateBuilder<Result<List<AlbumsTableData>>>(
+                          snapshot: snapshot,
+                          loadingWidget: Semantics(
+                            liveRegion: true,
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: Adaptive.pagePadding(context)),
+                              child: const SkeletonList(itemCount: 2),
+                            ),
                           ),
-                        ),
-                        onError: (_) => buildErrorSection(),
-                        emptyWidget: const SizedBox.shrink(),
-                        isEmpty: (result) => result.fold(
-                            (_) => false, (albums) => albums.isEmpty),
-                        onData: (result) => result.fold(
-                          (_) => buildErrorSection(),
-                          (albums) => Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              PulsrSectionHeader(title: context.l10n.albums),
-                              SizedBox(
-                                height: 175 +
-                                    (MediaQuery.textScalerOf(context)
-                                                .scale(1.0)
-                                                .clamp(1.0, 2.0) -
-                                            1.0) *
-                                        35,
-                                child: ListView.builder(
-                                  scrollDirection: Axis.horizontal,
-                                  addAutomaticKeepAlives: false,
-                                  addRepaintBoundaries: true,
-                                  padding: EdgeInsets.symmetric(
-                                      horizontal:
-                                          Adaptive.pagePadding(context)),
-                                  itemCount: albums.length,
-                                  itemBuilder: (context, index) {
-                                    final album = albums[index];
-                                    return Container(
-                                      width: 120,
-                                      margin: const EdgeInsetsDirectional.only(
-                                          end: AppSpacing.s14),
-                                      child: PulsrPressable(
-                                        pressedScale: 0.96,
-                                        hapticStyle: PulsrHapticStyle.selection,
-                                        focusBorderRadius: AppRadii.r16All,
-                                        onTap: () => context.push(
-                                            '/album?id=${album.id}',
-                                            extra: album),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Hero(
-                                              tag: 'album_${album.id}',
-                                              child: CachedArtwork(
-                                                  id: album.id,
-                                                  remoteUrl: album.artworkUri,
-                                                  type: ArtworkType.ALBUM,
-                                                  size: 120,
-                                                  borderRadius: 16),
-                                            ),
-                                            const SizedBox(
-                                                height: AppSpacing.xs),
-                                            Text(album.title,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                    color: p.textPrimary,
-                                                    fontWeight: FontWeight.w700,
-                                                    fontSize:
-                                                        AppFontSize.bodySmall)),
-                                            const SizedBox(
-                                                height: AppSpacing.s2),
-                                            Text(
-                                                context.l10n.tracksCount(
-                                                    album.songCount),
-                                                style: TextStyle(
-                                                    color: p.textSecondary,
-                                                    fontSize:
-                                                        AppFontSize.caption)),
-                                          ],
+                          onError: (_) => buildErrorSection(),
+                          emptyWidget: const SizedBox.shrink(),
+                          isEmpty: (result) => result.fold(
+                              (_) => false, (albums) => albums.isEmpty),
+                          onData: (result) => result.fold(
+                            (_) => buildErrorSection(),
+                            (albums) => Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                PulsrSectionHeader(title: context.l10n.albums),
+                                SizedBox(
+                                  height: 175 +
+                                      (MediaQuery.textScalerOf(context)
+                                                  .scale(1.0)
+                                                  .clamp(1.0, 2.0) -
+                                              1.0) *
+                                          35,
+                                  child: ListView.builder(
+                                    scrollDirection: Axis.horizontal,
+                                    addAutomaticKeepAlives: false,
+                                    addRepaintBoundaries: true,
+                                    padding: EdgeInsets.symmetric(
+                                        horizontal:
+                                            Adaptive.pagePadding(context)),
+                                    itemCount: albums.length,
+                                    itemBuilder: (context, index) {
+                                      final album = albums[index];
+                                      return Container(
+                                        width: 120,
+                                        margin:
+                                            const EdgeInsetsDirectional.only(
+                                                end: AppSpacing.s14),
+                                        child: PulsrPressable(
+                                          pressedScale: 0.96,
+                                          hapticStyle:
+                                              PulsrHapticStyle.selection,
+                                          focusBorderRadius: AppRadii.r16All,
+                                          onTap: () => context.push(
+                                              '/album?id=${album.id}',
+                                              extra: album),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Hero(
+                                                tag: 'album_${album.id}',
+                                                child: CachedArtwork(
+                                                    id: album.id,
+                                                    remoteUrl: album.artworkUri,
+                                                    type: ArtworkType.ALBUM,
+                                                    size: 120,
+                                                    borderRadius: 16),
+                                              ),
+                                              const SizedBox(
+                                                  height: AppSpacing.xs),
+                                              Text(album.title,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                      color: p.textPrimary,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      fontSize: AppFontSize
+                                                          .bodySmall)),
+                                              const SizedBox(
+                                                  height: AppSpacing.s2),
+                                              Text(
+                                                  context.l10n.tracksCount(
+                                                      album.songCount),
+                                                  style: TextStyle(
+                                                      color: p.textSecondary,
+                                                      fontSize:
+                                                          AppFontSize.caption)),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                    );
-                                  },
+                                      );
+                                    },
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                            ],
+                                const SizedBox(height: AppSpacing.sm),
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
 
                   // Top Tracks
-                  Builder(
-                    builder: (context) {
-                      Widget buildErrorSection() => _ErrorSection(
-                            title: context.l10n.browseTopTracks,
-                            message: context.l10n.browseCouldNotLoadTopTracks,
-                            onRetry: () => setState(_updateSongsStream),
-                          );
-
-                      return AsyncStateBuilder<Result<List<SongsTableData>>>(
-                        snapshot: songsSnapshot,
-                        loadingWidget: Semantics(
-                          liveRegion: true,
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                                horizontal: Adaptive.pagePadding(context)),
-                            child: const SkeletonList(itemCount: 4),
-                          ),
-                        ),
-                        onError: (_) => buildErrorSection(),
-                        emptyWidget: const SizedBox.shrink(),
-                        isEmpty: (result) =>
-                            result.fold((_) => false, (songs) => songs.isEmpty),
-                        onData: (result) => result.fold(
-                          (_) => buildErrorSection(),
-                          (songs) => Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              PulsrSectionHeader(
-                                  title: context.l10n.browseTopTracks),
-                              ListView.builder(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount: songs.length,
-                                itemBuilder: (context, i) => SongTile(
-                                  song: songs[i],
-                                  index: i,
-                                  subtitleOverride: songs[i].album,
-                                  onTap: () {
-                                    PulsrHaptics.lightImpact();
-                                    context
-                                        .read<PlayerCubit>()
-                                        .playSong(songs[i], queue: songs);
-                                  },
-                                  onMorePressed: () {
-                                    PulsrHaptics.lightImpact();
-                                    SongOptionsSheet.show(context,
-                                        song: songs[i]);
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+                  _buildTopTracksSliver(context, songsSnapshot),
                 ],
               ),
             );

@@ -101,6 +101,7 @@ part 'audio_handler_sleep_bridge.dart';
 part 'audio_handler_session_wiring.dart';
 part 'audio_handler_streaming.dart';
 part 'audio_handler_queue_engine.dart';
+part 'audio_handler_queue_crossfade.dart';
 part 'audio_handler_queue_advance.dart';
 part 'audio_handler_transport.dart';
 part 'audio_handler_media_browser.dart';

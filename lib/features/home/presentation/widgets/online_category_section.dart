@@ -32,6 +32,7 @@ class OnlineCategorySection extends StatefulWidget {
   final HomeCategoryState? categoryState;
   final PlayerCubit playerCubit;
   final VoidCallback onRetry;
+  final bool asSliver;
 
   const OnlineCategorySection({
     super.key,
@@ -40,6 +41,7 @@ class OnlineCategorySection extends StatefulWidget {
     this.categoryState,
     required this.playerCubit,
     required this.onRetry,
+    this.asSliver = false,
   }) : assert(future != null || categoryState != null);
 
   @override
@@ -145,6 +147,9 @@ class _OnlineCategorySectionState extends State<OnlineCategorySection> {
     );
   }
 
+  Widget _wrapSliverIfNeeded(Widget child) =>
+      widget.asSliver ? SliverToBoxAdapter(child: child) : child;
+
   Widget _buildLoaded(
       BuildContext context, List<YtmTrack> tracks, bool isTablet) {
     final songs = [for (final track in tracks) track.toSongData()];
@@ -161,7 +166,8 @@ class _OnlineCategorySectionState extends State<OnlineCategorySection> {
     final ytmCubit = getIt.isRegistered<YtmDownloadCubit>()
         ? getIt<YtmDownloadCubit>()
         : null;
-    final content = Column(
+    final gridColumns = context.trackGridColumns;
+    final headerAndCarousel = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         PulsrSectionHeader(title: widget.title),
@@ -218,52 +224,80 @@ class _OnlineCategorySectionState extends State<OnlineCategorySection> {
         const SizedBox(height: AppSpacing.md),
         PulsrSectionHeader(
             title: '${context.l10n.browseTopChartsSongs} (${songs.length})'),
-        if (context.trackGridColumns > 1)
-          PulsrStaticGrid(
-            crossAxisCount: context.trackGridColumns,
-            mainAxisExtent: (72.0 *
-                    MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5))
-                .roundToDouble(),
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 4,
-            padding:
-                EdgeInsets.symmetric(horizontal: Adaptive.pagePadding(context)),
-            itemCount: songs.length,
-            itemBuilder: (context, i) => StaggeredReveal(
-              index: i,
-              groupKey: songs.isEmpty ? '' : '${songs.first.id}',
-              child: SongTile(
-                song: songs[i],
-                index: i,
-                onTap: () =>
-                    widget.playerCubit.playSong(songs[i], queue: songs),
-                trailing: YtmDownloadButton(song: songs[i]),
-                onMorePressed: () =>
-                    SongOptionsSheet.show(context, song: songs[i]),
-              ),
-            ),
-          )
-        else
-          ListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: songs.length,
-            itemBuilder: (context, i) => StaggeredReveal(
-              index: i,
-              groupKey: songs.isEmpty ? '' : '${songs.first.id}',
-              child: SongTile(
-                song: songs[i],
-                index: i,
-                onTap: () =>
-                    widget.playerCubit.playSong(songs[i], queue: songs),
-                trailing: YtmDownloadButton(song: songs[i]),
-                onMorePressed: () =>
-                    SongOptionsSheet.show(context, song: songs[i]),
-              ),
-            ),
-          ),
       ],
     );
+
+    Widget buildSongItem(BuildContext context, int i) {
+      return StaggeredReveal(
+        index: i,
+        groupKey: songs.isEmpty ? '' : '${songs.first.id}',
+        child: SongTile(
+          song: songs[i],
+          index: i,
+          onTap: () => widget.playerCubit.playSong(songs[i], queue: songs),
+          trailing: YtmDownloadButton(song: songs[i]),
+          onMorePressed: () => SongOptionsSheet.show(context, song: songs[i]),
+        ),
+      );
+    }
+
+    final mainAxisExtent = (72.0 *
+            MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5))
+        .roundToDouble();
+
+    final Widget content;
+    if (widget.asSliver) {
+      content = SliverMainAxisGroup(
+        slivers: [
+          SliverToBoxAdapter(child: headerAndCarousel),
+          if (gridColumns > 1)
+            SliverPadding(
+              padding: EdgeInsets.symmetric(
+                  horizontal: Adaptive.pagePadding(context)),
+              sliver: SliverGrid.builder(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: gridColumns,
+                  mainAxisExtent: mainAxisExtent,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 4,
+                ),
+                itemCount: songs.length,
+                itemBuilder: buildSongItem,
+              ),
+            )
+          else
+            SliverList.builder(
+              itemCount: songs.length,
+              itemBuilder: buildSongItem,
+            ),
+        ],
+      );
+    } else {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          headerAndCarousel,
+          if (gridColumns > 1)
+            PulsrStaticGrid(
+              crossAxisCount: gridColumns,
+              mainAxisExtent: mainAxisExtent,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 4,
+              padding: EdgeInsets.symmetric(
+                  horizontal: Adaptive.pagePadding(context)),
+              itemCount: songs.length,
+              itemBuilder: buildSongItem,
+            )
+          else
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: songs.length,
+              itemBuilder: buildSongItem,
+            ),
+        ],
+      );
+    }
     if (ytmCubit != null) {
       return BlocProvider<YtmDownloadCubit>.value(
         value: ytmCubit,
@@ -285,28 +319,28 @@ class _OnlineCategorySectionState extends State<OnlineCategorySection> {
       switch (typedState.status) {
         case HomeCategoryStatus.initial:
         case HomeCategoryStatus.loading:
-          return _buildSkeleton(context, size, isTablet);
+          return _wrapSliverIfNeeded(_buildSkeleton(context, size, isTablet));
         case HomeCategoryStatus.offline:
-          return _buildStatusNotice(
+          return _wrapSliverIfNeeded(_buildStatusNotice(
             context,
             p: p,
             icon: Icons.wifi_off_rounded,
             message: context.l10n.homeOfflineNotice,
-          );
+          ));
         case HomeCategoryStatus.error:
-          return _buildStatusNotice(
+          return _wrapSliverIfNeeded(_buildStatusNotice(
             context,
             p: p,
             icon: Icons.cloud_off_rounded,
             message: context.l10n.loadSongsFailed(widget.title),
-          );
+          ));
         case HomeCategoryStatus.empty:
-          return _buildStatusNotice(
+          return _wrapSliverIfNeeded(_buildStatusNotice(
             context,
             p: p,
             icon: Icons.music_off_rounded,
             message: context.l10n.noSongsFound,
-          );
+          ));
         case HomeCategoryStatus.loaded:
           return _buildLoaded(context, typedState.tracks, isTablet);
       }
@@ -315,16 +349,17 @@ class _OnlineCategorySectionState extends State<OnlineCategorySection> {
     return FutureBuilder<List<YtmTrack>>(
       future: widget.future,
       builder: (context, snapshot) {
-        final unavailable = _buildStatusNotice(
+        final unavailable = _wrapSliverIfNeeded(_buildStatusNotice(
           context,
           p: p,
           icon: Icons.wifi_tethering_error_rounded,
           message: context.l10n.loadSongsFailed(widget.title),
-        );
+        ));
 
         return AsyncStateBuilder<List<YtmTrack>>(
           snapshot: snapshot,
-          loadingWidget: _buildSkeleton(context, size, isTablet),
+          loadingWidget:
+              _wrapSliverIfNeeded(_buildSkeleton(context, size, isTablet)),
           onError: (_) => unavailable,
           emptyWidget: unavailable,
           isEmpty: (tracks) => tracks.isEmpty,

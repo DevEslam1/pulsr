@@ -44,20 +44,20 @@ class PulsrPalette extends ThemeExtension<PulsrPalette> {
         surfaceElevated =
             surfaceElevated ?? (isDark ? surfaceContainerHigh : surface),
         surfaceOverlay = surfaceOverlay ??
-            (isDark ? const Color(0xFF222230) : const Color(0xFFEEEEEE)),
+            (isDark ? AppColors.paletteSurfaceOverlayDark : AppColors.paletteSurfaceOverlayLight),
         scrimLight = scrimLight ??
-            (isDark ? const Color(0x26000000) : const Color(0x14000000)),
+            (isDark ? AppColors.paletteScrimLightDark : AppColors.paletteScrimLightLight),
         scrimMedium = scrimMedium ??
-            (isDark ? const Color(0x66000000) : const Color(0x40000000)),
+            (isDark ? AppColors.paletteScrimMediumDark : AppColors.paletteScrimMediumLight),
         scrimHeavy = scrimHeavy ??
-            (isDark ? const Color(0xB3000000) : const Color(0x80000000)),
+            (isDark ? AppColors.paletteScrimHeavyDark : AppColors.paletteScrimHeavyLight),
         borderSubtle = borderSubtle ?? hairline,
         borderStrong = borderStrong ??
-            (isDark ? const Color(0x2EFFFFFF) : const Color(0x33000000)),
+            (isDark ? AppColors.paletteBorderStrongDark : AppColors.paletteBorderStrongLight),
         accentSoft = accentSoft ?? accentContainer,
-        successSoft = successSoft ?? const Color(0x264CAF50),
-        errorSoft = errorSoft ?? const Color(0x26FF5252),
-        warningSoft = warningSoft ?? const Color(0x26FFB300);
+        successSoft = successSoft ?? AppColors.paletteSuccessSoft,
+        errorSoft = errorSoft ?? AppColors.paletteErrorSoft,
+        warningSoft = warningSoft ?? AppColors.paletteWarningSoft;
 
   final Color accent;
   final Color onAccent;
@@ -85,7 +85,7 @@ class PulsrPalette extends ThemeExtension<PulsrPalette> {
   final Color? _goldAccent;
 
   Color get goldAccent =>
-      _goldAccent ?? (isDark ? AppColors.dacGold : const Color(0xFF6B5200));
+      _goldAccent ?? (isDark ? AppColors.dacGold : AppColors.dacGoldLight);
   final bool isDark;
 
   /// Readable foreground for surfaces painted with [error].

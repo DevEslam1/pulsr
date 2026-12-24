@@ -122,14 +122,14 @@ public final class FlacExtractor implements Extractor {
 
   @Override
   public boolean sniff(ExtractorInput input) throws IOException {
-    id3Metadata = FlacMetadataReader.peekId3Metadata(input, /* parseData= */ !id3MetadataDisabled);
+    id3Metadata = FlacMetadataReader.peekId3Metadata(input, /* parseData= */ !id3MetadataDisabled, /* ignoreArtwork= */ false);
     return FlacMetadataReader.checkAndPeekStreamMarker(input);
   }
 
   @Override
   public int read(final ExtractorInput input, PositionHolder seekPosition) throws IOException {
     if (input.getPosition() == 0 && !id3MetadataDisabled && id3Metadata == null) {
-      id3Metadata = FlacMetadataReader.peekId3Metadata(input, /* parseData= */ true);
+      id3Metadata = FlacMetadataReader.peekId3Metadata(input, /* parseData= */ true, /* ignoreArtwork= */ false);
     }
 
     FlacDecoderJni decoderJni = initDecoderJni(input);

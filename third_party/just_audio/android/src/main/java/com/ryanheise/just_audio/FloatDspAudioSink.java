@@ -280,9 +280,12 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
     }
 
     @Override
-    @SuppressWarnings("deprecation")
-    public void configure(Format format, int bufferSize, int[] outputChannels)
+    public void configure(AudioSinkConfig config)
             throws ConfigurationException {
+        final Format format = config.format;
+        final int bufferSize = config.preferredBufferSizeOverride;
+        final int[] outputChannels = config.outputChannelMapping == null
+                ? null : config.outputChannelMapping.toArray();
         if (pendingInput != null) {
             deferredFormat = format;
             deferredBufferSize = bufferSize;
@@ -357,7 +360,7 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
             // (see integerBypassWanted()), where Media3 converts 24-bit to
             // float32 without losing a bit.
             configuredOutputFormat = format;
-            super.configure(format, bufferSize, outputChannels);
+            super.configure(config);
             return;
         }
         bypassedForBitPerfect = false;
@@ -410,7 +413,11 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
                     .setChannelCount(active ? output.channelCount : mappedChannels)
                     .setPcmEncoding(pcm16Boundary ? C.ENCODING_PCM_16BIT : (active ? output.encoding : encoding))
                     .setEncoderDelay(0).setEncoderPadding(0).build();
-            super.configure(configuredOutputFormat, bufferSize, null);
+            super.configure(new AudioSinkConfig.Builder(configuredOutputFormat)
+                    .setPreferredBufferSizeOverride(bufferSize)
+                    .setTimeline(config.timeline)
+                    .setMediaPeriodId(config.mediaPeriodId)
+                    .build());
         } catch (ConfigurationException | RuntimeException e) {
             lastSampleRate = -1;
             lastChannelCount = -1;
@@ -792,7 +799,9 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
         configuredOutputFormat = configuredOutputFormat.buildUpon()
                 .setSampleRate(pendingFormat.sampleRate)
                 .setChannelCount(pendingFormat.channelCount).build();
-        super.configure(configuredOutputFormat, lastBufferSize, null);
+        super.configure(new AudioSinkConfig.Builder(configuredOutputFormat)
+                .setPreferredBufferSizeOverride(lastBufferSize)
+                .build());
     }
 
     void transferPendingTo(FloatDspAudioSink target) {

@@ -13,8 +13,9 @@ class _OnlineResults extends StatelessWidget {
 
     return BlocBuilder<YtmSearchCubit, YtmSearchState>(
       builder: (context, state) {
-        final isOffline =
-            context.watch<SettingsCubit?>()?.state.offlineOnlyMode ?? false;
+        final isOffline = context.select<SettingsCubit?, bool>(
+          (c) => c?.state.offlineOnlyMode ?? false,
+        );
         if (isOffline) {
           return Semantics(
             liveRegion: true,

@@ -15,6 +15,7 @@ import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../../core/widgets/song_tile.dart';
 import '../../../../core/widgets/staggered_reveal.dart';
 import '../../../../data/db/app_database.dart';
+import '../../../../domain/usecases/folder_usecases.dart';
 import '../../../../domain/usecases/get_songs_usecase.dart';
 import '../../../library/cubit/library_cubit.dart';
 import '../../../player/cubit/player_cubit.dart';
@@ -25,10 +26,12 @@ import 'package:pulsr/core/constants/app_spacing.dart';
 
 class RecentlyAddedSection extends StatefulWidget {
   final GetSongsUseCase getSongsUseCase;
+  final bool asSliver;
 
   const RecentlyAddedSection({
     super.key,
     required this.getSongsUseCase,
+    this.asSliver = false,
   });
 
   @override
@@ -60,7 +63,9 @@ class _RecentlyAddedSectionState extends State<RecentlyAddedSection> {
   List<String> _streamExcluded = const [];
 
   List<String> _readExcludedFolders(BuildContext context) {
-    final folders = context.watch<LibraryCubit?>()?.state.folders;
+    final folders = context.select<LibraryCubit?, List<FolderItem>?>(
+      (c) => c?.state.folders,
+    );
     if (folders == null || folders.isEmpty) return const [];
     return [
       for (final f in folders)
@@ -119,6 +124,14 @@ class _RecentlyAddedSectionState extends State<RecentlyAddedSection> {
   /// next page.
   void _maybeAutoLoad() {
     if (!mounted || _isLoadingMore || !_hasMore) return;
+    if (widget.asSliver) {
+      final position = _outerPosition;
+      if (position == null || !position.hasContentDimensions) return;
+      if (position.extentAfter <= _autoLoadExtent) {
+        _loadMore();
+      }
+      return;
+    }
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.hasSize || !box.attached) return;
     final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
@@ -174,6 +187,9 @@ class _RecentlyAddedSectionState extends State<RecentlyAddedSection> {
     );
   }
 
+  Widget _wrapSliverIfNeeded(Widget child) =>
+      widget.asSliver ? SliverToBoxAdapter(child: child) : child;
+
   @override
   Widget build(BuildContext context) {
     final playerCubit = context.read<PlayerCubit>();
@@ -200,12 +216,16 @@ class _RecentlyAddedSectionState extends State<RecentlyAddedSection> {
         if (snapshot.hasError) {
           _hasMore = false;
           _clearLoadingMore();
-          return SectionError(onRetry: () => setState(() {}));
+          return _wrapSliverIfNeeded(
+            SectionError(onRetry: () => setState(() {})),
+          );
         }
         final result = snapshot.data;
         if (result != null && result.isLeft()) {
           _clearLoadingMore();
-          return SectionError(onRetry: () => setState(() {}));
+          return _wrapSliverIfNeeded(
+            SectionError(onRetry: () => setState(() {})),
+          );
         }
         final songs =
             result?.getRight().toNullable() ?? const <SongsTableData>[];
@@ -214,12 +234,14 @@ class _RecentlyAddedSectionState extends State<RecentlyAddedSection> {
         // of flashing the "No music yet / Scan Storage" empty state.
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
-          return SkeletonList(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              Adaptive.pagePadding(context),
-              AppSpacing.xs,
-              Adaptive.pagePadding(context),
-              AppSpacing.xs,
+          return _wrapSliverIfNeeded(
+            SkeletonList(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                Adaptive.pagePadding(context),
+                AppSpacing.xs,
+                Adaptive.pagePadding(context),
+                AppSpacing.xs,
+              ),
             ),
           );
         }
@@ -227,7 +249,7 @@ class _RecentlyAddedSectionState extends State<RecentlyAddedSection> {
         if (songs.isEmpty) {
           _hasMore = false;
           _clearLoadingMore();
-          return const EmptyLibrary();
+          return _wrapSliverIfNeeded(const EmptyLibrary());
         }
 
         final hasMore = songs.length >= _currentLimit;
@@ -248,79 +270,93 @@ class _RecentlyAddedSectionState extends State<RecentlyAddedSection> {
         final loading = _isLoadingMore;
         final totalItemCount = songs.length + (loading ? 1 : 0);
 
+        final header = PulsrSectionHeader(
+          title: context.l10n.recentlyAdded,
+          actionLabel: context.l10n.browseSeeAll,
+          onAction: () => context.push('/library'),
+          padding: EdgeInsetsDirectional.fromSTEB(
+            Adaptive.pagePadding(context),
+            AppSpacing.xs,
+            Adaptive.pagePadding(context),
+            AppSpacing.xs,
+          ),
+        );
+
+        final mainAxisExtent = (72.0 *
+                MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5))
+            .roundToDouble();
+
+        Widget buildSongItem(BuildContext context, int index) {
+          if (index >= songs.length) {
+            return _buildAutoLoadIndicator(context);
+          }
+          final song = songs[index];
+          return StaggeredReveal(
+            index: index,
+            groupKey: songs.isEmpty ? '' : '${songs.first.id}',
+            child: SongTile(
+              song: song,
+              onTap: () => _playFromSection(
+                playerCubit,
+                song,
+                songs,
+              ),
+              onMorePressed: () => SongOptionsSheet.show(context, song: song),
+            ),
+          );
+        }
+
+        if (widget.asSliver) {
+          return SliverMainAxisGroup(
+            slivers: [
+              SliverToBoxAdapter(child: header),
+              if (columns > 1)
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: Adaptive.pagePadding(context),
+                  ),
+                  sliver: SliverGrid.builder(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      mainAxisExtent: mainAxisExtent,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 4,
+                    ),
+                    itemCount: totalItemCount,
+                    itemBuilder: buildSongItem,
+                  ),
+                )
+              else
+                SliverList.builder(
+                  itemCount: totalItemCount,
+                  itemBuilder: buildSongItem,
+                ),
+            ],
+          );
+        }
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            PulsrSectionHeader(
-              title: context.l10n.recentlyAdded,
-              actionLabel: context.l10n.browseSeeAll,
-              onAction: () => context.push('/library'),
-              padding: EdgeInsetsDirectional.fromSTEB(
-                Adaptive.pagePadding(context),
-                AppSpacing.xs,
-                Adaptive.pagePadding(context),
-                AppSpacing.xs,
-              ),
-            ),
+            header,
             if (columns > 1)
               PulsrStaticGrid(
                 crossAxisCount: columns,
-                mainAxisExtent: (72.0 *
-                        MediaQuery.textScalerOf(context)
-                            .scale(1.0)
-                            .clamp(1.0, 1.5))
-                    .roundToDouble(),
+                mainAxisExtent: mainAxisExtent,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 4,
                 padding: EdgeInsets.symmetric(
-                    horizontal: Adaptive.pagePadding(context)),
+                  horizontal: Adaptive.pagePadding(context),
+                ),
                 itemCount: totalItemCount,
-                itemBuilder: (context, index) {
-                  if (index >= songs.length) {
-                    return _buildAutoLoadIndicator(context);
-                  }
-
-                  final song = songs[index];
-                  return StaggeredReveal(
-                    index: index,
-                    groupKey: songs.isEmpty ? '' : '${songs.first.id}',
-                    child: SongTile(
-                      song: song,
-                      onTap: () => _playFromSection(
-                        playerCubit,
-                        song,
-                        songs,
-                      ),
-                      onMorePressed: () =>
-                          SongOptionsSheet.show(context, song: song),
-                    ),
-                  );
-                },
+                itemBuilder: buildSongItem,
               )
             else
               ListView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: totalItemCount,
-                itemBuilder: (context, index) {
-                  if (index >= songs.length) {
-                    return _buildAutoLoadIndicator(context);
-                  }
-                  return StaggeredReveal(
-                    index: index,
-                    groupKey: songs.isEmpty ? '' : '${songs.first.id}',
-                    child: SongTile(
-                      song: songs[index],
-                      onTap: () => _playFromSection(
-                        playerCubit,
-                        songs[index],
-                        songs,
-                      ),
-                      onMorePressed: () =>
-                          SongOptionsSheet.show(context, song: songs[index]),
-                    ),
-                  );
-                },
+                itemBuilder: buildSongItem,
               ),
           ],
         );

@@ -450,7 +450,7 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
                   leftPaneFlex: isLandscape ? 4.2 : 4.0,
                   rightPaneFlex: isLandscape ? 5.8 : 6.0,
                   hero: _buildSplitHero(context, songs, p, totalDurationMs),
-                  body: _buildSplitTrackList(context, songs, p),
+                  sliverBody: _buildSplitTrackList(context, songs, p),
                 );
               }
 

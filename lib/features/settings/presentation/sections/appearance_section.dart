@@ -304,7 +304,7 @@ mixin SettingsAppearanceSection
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: taglineColor,
-                                      fontSize: 10,
+                                      fontSize: AppFontSize.caption,
                                       fontWeight: FontWeight.w500,
                                       height: 1.15,
                                     ),

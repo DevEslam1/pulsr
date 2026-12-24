@@ -19,7 +19,6 @@ import 'pulsr_bottom_sheet.dart';
 import 'pulsr_dialog.dart';
 
 import '../utils/pulsr_haptics.dart';
-import '../utils/error_logger.dart';
 
 /// {@category DesignSystem}
 /// Viewport-aware adaptive modal container and launcher.
@@ -140,14 +139,9 @@ class PulsrAdaptiveSheet extends StatelessWidget {
                   ),
                   child: ClipRRect(
                     borderRadius: () {
-                      double customRadius = 24.0;
-                      try {
-                        customRadius = ctx.select<SettingsCubit, double>(
-                          (c) => c.state.customThemeRadius,
-                        );
-                      } catch (e, st) {
-      ErrorLogger.logSwallowed('PulsrAdaptiveSheet.show.selectRadius', e, st);
-    }
+                      final customRadius = ctx.select<SettingsCubit?, double>(
+                        (c) => c?.state.customThemeRadius ?? 24.0,
+                      );
                       return BorderRadius.circular(
                         ctx.personality.dialogRadius(
                           customThemeRadius: customRadius,
@@ -294,16 +288,13 @@ class PulsrAdaptiveSheet extends StatelessWidget {
             p.isHighContrast;
 
     final personality = context.personality;
-    double customRadius = 24.0;
-    double liquidGlassTint = 0.80;
-    try {
-      (customRadius, liquidGlassTint) =
-          context.select<SettingsCubit, (double, double)>(
-        (c) => (c.state.customThemeRadius, c.state.liquidGlassTint),
-      );
-    } catch (e, st) {
-      ErrorLogger.logSwallowed('PulsrAdaptiveSheet.build.selectTheme', e, st);
-    }
+    final (customRadius, liquidGlassTint) =
+        context.select<SettingsCubit?, (double, double)>(
+      (c) => (
+        c?.state.customThemeRadius ?? 24.0,
+        c?.state.liquidGlassTint ?? 0.80,
+      ),
+    );
 
     final rawSurface = p.isDark ? p.surface : p.surfaceElevated;
     final double baseAlpha;

@@ -10,6 +10,7 @@ import '../../../../core/theme/aura_theme.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/widgets/pulsr_bottom_sheet.dart';
 import '../../../../core/widgets/pulsr_empty_state.dart';
+import '../../../../core/widgets/pulsr_progress.dart';
 import '../../../../core/widgets/pulsr_search_field.dart';
 import '../../../../core/widgets/pulsr_toast.dart';
 import '../../../../core/widgets/marquee_text.dart';
@@ -180,6 +181,9 @@ class _RadioDirectorySheetState extends State<RadioDirectorySheet> {
     final added = _isStationAlreadySaved(station);
     final checking = _checkingIds.contains(station.id);
 
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cacheDim = (44 * dpr).clamp(80, 256).round();
+
     return Semantics(
       container: true,
       child: Material(
@@ -209,6 +213,8 @@ class _RadioDirectorySheetState extends State<RadioDirectorySheet> {
                     ? Image.network(
                         station.artworkUrl!,
                         fit: BoxFit.cover,
+                        cacheWidth: cacheDim,
+                        cacheHeight: cacheDim,
                         errorBuilder: (_, __, ___) =>
                             Icon(Icons.radio_rounded, color: p.textTertiary),
                       )
@@ -251,13 +257,10 @@ class _RadioDirectorySheetState extends State<RadioDirectorySheet> {
               child: TextButton.icon(
                 onPressed: added || checking ? null : () => _add(station),
                 icon: checking
-                    ? SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: p.accent,
-                        ),
+                    ? PulsrProgressBar.circular(
+                        size: 16,
+                        strokeWidth: 2,
+                        color: p.accent,
                       )
                     : Icon(
                         added ? Icons.check_rounded : Icons.add_rounded,
@@ -433,7 +436,11 @@ class _RadioDirectorySheetState extends State<RadioDirectorySheet> {
         child: Semantics(
           liveRegion: true,
           label: context.l10n.pageLoadingProgress,
-          child: CircularProgressIndicator(color: p.accent),
+          child: PulsrProgressBar.circular(
+            size: 32,
+            strokeWidth: 2.8,
+            color: p.accent,
+          ),
         ),
       );
     }

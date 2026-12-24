@@ -200,8 +200,9 @@ class BtLatencyTapSheetState extends State<BtLatencyTapSheet> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final cubit = context.watch<SettingsCubit>();
-    final current = cubit.state.bluetoothLatencyOffsetMs;
+    final current = context.select<SettingsCubit, int>(
+      (c) => c.state.bluetoothLatencyOffsetMs,
+    );
     return SafeArea(
       top: false,
       child: Padding(

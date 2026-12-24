@@ -581,11 +581,13 @@ class _KaraokeFloatingPill extends StatelessWidget {
     );
 
     if (allowBlur) {
-      pillContent = ClipRRect(
-        borderRadius: corners,
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-          child: pillContent,
+      pillContent = RepaintBoundary(
+        child: ClipRRect(
+          borderRadius: corners,
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+            child: pillContent,
+          ),
         ),
       );
     }

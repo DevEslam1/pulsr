@@ -10,7 +10,6 @@ import 'package:pulsr/core/constants/app_colors.dart';
 import 'package:pulsr/core/constants/app_radii.dart';
 import 'package:pulsr/core/constants/app_spacing.dart';
 import 'package:pulsr/core/constants/app_typography.dart';
-import 'package:pulsr/core/motion/pulsr_motion.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/injection.dart';
@@ -490,248 +489,351 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
                                   context,
                                   extra: AppSpacing.xl,
                                 );
-                          return ListView(
+                          return CustomScrollView(
                             key: const PageStorageKey('home_screen_scroll'),
                             physics: const AlwaysScrollableScrollPhysics(
-                                parent: BouncingScrollPhysics()),
-                            padding:
-                                EdgeInsetsDirectional.only(bottom: bottomPad),
-                            children: [
-                              // ---------- Header ----------
-                              Padding(
-                                padding: EdgeInsetsDirectional.fromSTEB(
-                                    Adaptive.pagePadding(context),
-                                    AppSpacing.md,
-                                    Adaptive.pagePadding(context),
-                                    0),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    Expanded(
+                              parent: BouncingScrollPhysics(),
+                            ),
+                            slivers: [
+                              SliverPadding(
+                                padding: EdgeInsetsDirectional.only(
+                                  bottom: bottomPad,
+                                ),
+                                sliver: SliverMainAxisGroup(
+                                  slivers: [
+                                    // ---------- Header & Top Controls ----------
+                                    SliverToBoxAdapter(
                                       child: Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Text(
-                                            MaterialLocalizations.of(context)
-                                                .formatMediumDate(clock.now())
-                                                .toUpperCase(),
-                                            style: TextStyle(
-                                              color: p.textTertiary,
-                                              fontSize: AppFontSize.caption,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: 1.1,
+                                          // ---------- Header ----------
+                                          Padding(
+                                            padding:
+                                                EdgeInsetsDirectional.fromSTEB(
+                                              Adaptive.pagePadding(context),
+                                              AppSpacing.md,
+                                              Adaptive.pagePadding(context),
+                                              0,
+                                            ),
+                                            child: Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.center,
+                                              children: [
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Text(
+                                                        MaterialLocalizations
+                                                                .of(context)
+                                                            .formatMediumDate(
+                                                              clock.now(),
+                                                            )
+                                                            .toUpperCase(),
+                                                        style: TextStyle(
+                                                          color: p.textTertiary,
+                                                          fontSize: AppFontSize
+                                                              .caption,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          letterSpacing: 1.1,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(
+                                                        height: AppSpacing.s4,
+                                                      ),
+                                                      Text(
+                                                        _getGreeting(context),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: Theme.of(context)
+                                                            .textTheme
+                                                            .headlineMedium
+                                                            ?.copyWith(
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w800,
+                                                              letterSpacing:
+                                                                  -0.5,
+                                                            ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                if (offlineOnly)
+                                                  Flexible(
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsetsDirectional
+                                                              .only(
+                                                        end: AppSpacing.xs,
+                                                      ),
+                                                      child: Chip(
+                                                        avatar: Icon(
+                                                          Icons
+                                                              .wifi_off_rounded,
+                                                          size: 14,
+                                                          color: p.accent,
+                                                        ),
+                                                        label: Text(
+                                                          context.l10n
+                                                              .offlineOnlyMode,
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style: TextStyle(
+                                                            fontSize:
+                                                                AppFontSize
+                                                                    .caption,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color: p.accent,
+                                                          ),
+                                                        ),
+                                                        backgroundColor:
+                                                            p.accentContainer,
+                                                        side: BorderSide(
+                                                          color: p.borderSubtle,
+                                                        ),
+                                                        visualDensity:
+                                                            VisualDensity
+                                                                .compact,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                const ActiveAudioOutputPill(),
+                                                const SizedBox(
+                                                  width: AppSpacing.xs,
+                                                ),
+                                                IconButton(
+                                                  key: const ValueKey(
+                                                    'home_settings_button',
+                                                  ),
+                                                  constraints:
+                                                      const BoxConstraints(
+                                                    minWidth: AppSpacing
+                                                        .minTouchTarget,
+                                                    minHeight: AppSpacing
+                                                        .minTouchTarget,
+                                                  ),
+                                                  icon: Icon(
+                                                    Icons.settings_outlined,
+                                                    color: p.textSecondary,
+                                                    size: 22,
+                                                  ),
+                                                  tooltip:
+                                                      context.l10n.settings,
+                                                  onPressed: () =>
+                                                      context.go('/settings'),
+                                                ),
+                                              ],
                                             ),
                                           ),
-                                          const SizedBox(height: AppSpacing.s4),
-                                          Text(
-                                            _getGreeting(context),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .headlineMedium
-                                                ?.copyWith(
-                                                    fontWeight: FontWeight.w800,
-                                                    letterSpacing: -0.5),
-                                          ),
+
+                                          // ---------- Notification Permission Denied Banner (B-37) ----------
+                                          if (_notificationDenied &&
+                                              !_notificationBannerDismissed)
+                                            Padding(
+                                              padding: EdgeInsetsDirectional
+                                                  .fromSTEB(
+                                                Adaptive.pagePadding(context),
+                                                AppSpacing.sm,
+                                                Adaptive.pagePadding(context),
+                                                0,
+                                              ),
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: AppSpacing.md,
+                                                  vertical: AppSpacing.sm,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: p.surfaceContainer,
+                                                  borderRadius:
+                                                      AppRadii.cardRadius,
+                                                  border: Border.all(
+                                                    color: p.accent.withValues(
+                                                      alpha: 0.3,
+                                                    ),
+                                                  ),
+                                                ),
+                                                child: Row(
+                                                  children: [
+                                                    Icon(
+                                                      Icons
+                                                          .notifications_off_outlined,
+                                                      color: p.accent,
+                                                      size: 20,
+                                                    ),
+                                                    const SizedBox(
+                                                      width: AppSpacing.sm,
+                                                    ),
+                                                    Expanded(
+                                                      child: Text(
+                                                        context.l10n
+                                                            .playbackStopsScreenOff,
+                                                        style: TextStyle(
+                                                          color:
+                                                              p.textSecondary,
+                                                          fontSize: AppFontSize
+                                                              .caption,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    TextButton(
+                                                      onPressed: () async {
+                                                        _openedAppSettingsForNotification =
+                                                            true;
+                                                        await openAppSettings();
+                                                      },
+                                                      child: Text(
+                                                        context
+                                                            .l10n.openSettings,
+                                                      ),
+                                                    ),
+                                                    IconButton(
+                                                      constraints:
+                                                          const BoxConstraints(
+                                                        minWidth: AppSpacing
+                                                            .minTouchTarget,
+                                                        minHeight: AppSpacing
+                                                            .minTouchTarget,
+                                                      ),
+                                                      icon: Icon(
+                                                        Icons.close,
+                                                        size: 16,
+                                                        color: p.textSecondary,
+                                                      ),
+                                                      tooltip:
+                                                          context.l10n.close,
+                                                      onPressed: () {
+                                                        if (mounted) {
+                                                          setState(
+                                                            () =>
+                                                                _notificationBannerDismissed =
+                                                                    true,
+                                                          );
+                                                        }
+                                                      },
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+
+                                          // ---------- Segmented Tab Selector (Local vs Online) ----------
+                                          if (showOnlineTab) ...[
+                                            const SizedBox(
+                                              height: AppSpacing.md,
+                                            ),
+                                            Padding(
+                                              padding: EdgeInsetsDirectional
+                                                  .symmetric(
+                                                horizontal:
+                                                    Adaptive.pagePadding(
+                                                  context,
+                                                ),
+                                              ),
+                                              child: CompactSourceScopeSwitcher(
+                                                persistKey: 'home',
+                                                selectedScope: _scope,
+                                                onChanged: (next) {
+                                                  setState(() => _scope = next);
+                                                  if (next ==
+                                                      SourceScope.online) {
+                                                    unawaited(
+                                                      _homeCubit.loadCategory(
+                                                        _selectedOnlineCategory,
+                                                      ),
+                                                    );
+                                                  }
+                                                },
+                                              ),
+                                            ),
+                                          ] else if (offlineOnly) ...[
+                                            const SizedBox(
+                                              height: AppSpacing.md,
+                                            ),
+                                            Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                horizontal:
+                                                    Adaptive.pagePadding(
+                                                  context,
+                                                ),
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  Icon(
+                                                    Icons.cloud_off_rounded,
+                                                    size: 14,
+                                                    color: p.textTertiary,
+                                                  ),
+                                                  const SizedBox(
+                                                    width: AppSpacing.s6,
+                                                  ),
+                                                  Expanded(
+                                                    child: Text(
+                                                      context.l10n
+                                                          .homeOfflineNotice,
+                                                      style: TextStyle(
+                                                        color: p.textTertiary,
+                                                        fontSize:
+                                                            AppFontSize.label,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
                                         ],
                                       ),
                                     ),
-                                    if (offlineOnly)
-                                      Flexible(
-                                        child: Padding(
-                                          padding:
-                                              const EdgeInsetsDirectional.only(
-                                                  end: AppSpacing.xs),
-                                          child: Chip(
-                                            avatar: Icon(Icons.wifi_off_rounded,
-                                                size: 14, color: p.accent),
-                                            label: Text(
-                                              context.l10n.offlineOnlyMode,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: AppFontSize.caption,
-                                                fontWeight: FontWeight.w700,
-                                                color: p.accent,
+
+                                    // ---------- Content (Local vs Online) ----------
+                                    SliverMainAxisGroup(
+                                      key: ValueKey('home_tab_$currentTab'),
+                                      slivers: (showOnlineTab && !_scopeLoaded)
+                                          ? [
+                                              SliverToBoxAdapter(
+                                                child: SizedBox(
+                                                  key: const ValueKey(
+                                                    'home_scope_loading',
+                                                  ),
+                                                  height: 220,
+                                                  child: Center(
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: p.accent,
+                                                    ),
+                                                  ),
+                                                ),
                                               ),
-                                            ),
-                                            backgroundColor: p.accentContainer,
-                                            side: BorderSide(
-                                                color: p.borderSubtle),
-                                            visualDensity:
-                                                VisualDensity.compact,
-                                          ),
-                                        ),
-                                      ),
-                                    const ActiveAudioOutputPill(),
-                                    const SizedBox(width: AppSpacing.xs),
-                                    IconButton(
-                                      key: const ValueKey(
-                                          'home_settings_button'),
-                                      constraints: const BoxConstraints(
-                                        minWidth: AppSpacing.minTouchTarget,
-                                        minHeight: AppSpacing.minTouchTarget,
-                                      ),
-                                      icon: Icon(
-                                        Icons.settings_outlined,
-                                        color: p.textSecondary,
-                                        size: 22,
-                                      ),
-                                      tooltip: context.l10n.settings,
-                                      onPressed: () => context.go('/settings'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                              // ---------- Notification Permission Denied Banner (B-37) ----------
-                              if (_notificationDenied &&
-                                  !_notificationBannerDismissed)
-                                Padding(
-                                  padding: EdgeInsetsDirectional.fromSTEB(
-                                    Adaptive.pagePadding(context),
-                                    AppSpacing.sm,
-                                    Adaptive.pagePadding(context),
-                                    0,
-                                  ),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.md,
-                                      vertical: AppSpacing.sm,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: p.surfaceContainer,
-                                      borderRadius: AppRadii.cardRadius,
-                                      border: Border.all(
-                                          color:
-                                              p.accent.withValues(alpha: 0.3)),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.notifications_off_outlined,
-                                            color: p.accent, size: 20),
-                                        const SizedBox(width: AppSpacing.sm),
-                                        Expanded(
-                                          child: Text(
-                                            context.l10n.playbackStopsScreenOff,
-                                            style: TextStyle(
-                                              color: p.textSecondary,
-                                              fontSize: AppFontSize.caption,
-                                            ),
-                                          ),
-                                        ),
-                                        TextButton(
-                                          onPressed: () async {
-                                            _openedAppSettingsForNotification =
-                                                true;
-                                            await openAppSettings();
-                                          },
-                                          child:
-                                              Text(context.l10n.openSettings),
-                                        ),
-                                        IconButton(
-                                          constraints: const BoxConstraints(
-                                              minWidth:
-                                                  AppSpacing.minTouchTarget,
-                                              minHeight:
-                                                  AppSpacing.minTouchTarget),
-                                          icon: Icon(Icons.close,
-                                              size: 16, color: p.textSecondary),
-                                          tooltip: context.l10n.close,
-                                          onPressed: () {
-                                            if (mounted) {
-                                              setState(() =>
-                                                  _notificationBannerDismissed =
-                                                      true);
-                                            }
-                                          },
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-
-                              // ---------- Segmented Tab Selector (Local vs Online) ----------
-                              if (showOnlineTab) ...[
-                                const SizedBox(height: AppSpacing.md),
-                                Padding(
-                                  padding: EdgeInsetsDirectional.symmetric(
-                                      horizontal:
-                                          Adaptive.pagePadding(context)),
-                                  child: CompactSourceScopeSwitcher(
-                                    persistKey: 'home',
-                                    selectedScope: _scope,
-                                    onChanged: (next) {
-                                      setState(() => _scope = next);
-                                      if (next == SourceScope.online) {
-                                        unawaited(_homeCubit.loadCategory(
-                                            _selectedOnlineCategory));
-                                      }
-                                    },
-                                  ),
-                                ),
-                              ] else if (offlineOnly) ...[
-                                const SizedBox(height: AppSpacing.md),
-                                Padding(
-                                  padding: EdgeInsets.symmetric(
-                                      horizontal:
-                                          Adaptive.pagePadding(context)),
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.cloud_off_rounded,
-                                          size: 14, color: p.textTertiary),
-                                      const SizedBox(width: AppSpacing.s6),
-                                      Expanded(
-                                        child: Text(
-                                          context.l10n.homeOfflineNotice,
-                                          style: TextStyle(
-                                              color: p.textTertiary,
-                                              fontSize: AppFontSize.label),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-
-                              // ---------- Content (Local vs Online) ----------
-                              AnimatedSwitcher(
-                                duration: context.motion(PulsrDurations.layout),
-                                switchInCurve:
-                                    context.motionCurve(Curves.easeOutCubic),
-                                switchOutCurve:
-                                    context.motionCurve(Curves.easeInCubic),
-                                child: KeyedSubtree(
-                                  key: ValueKey('home_tab_$currentTab'),
-                                  child: (showOnlineTab && !_scopeLoaded)
-                                      ? SizedBox(
-                                          key: const ValueKey(
-                                              'home_scope_loading'),
-                                          height: 220,
-                                          child: Center(
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: p.accent,
-                                            ),
-                                          ),
-                                        )
-                                      : currentTab == 0
-                                          ? _buildLocalView(
-                                              context,
-                                              p,
-                                              getSongsUseCase,
-                                              playerCubit,
-                                              isTablet)
-                                          : (showOnlineTab
-                                              ? _buildOnlineView(
+                                            ]
+                                          : currentTab == 0
+                                              ? _buildLocalSlivers(
                                                   context,
                                                   p,
+                                                  getSongsUseCase,
                                                   playerCubit,
-                                                  homeState,
-                                                  isTablet)
-                                              : const SizedBox.shrink()),
+                                                  isTablet,
+                                                )
+                                              : (showOnlineTab
+                                                  ? _buildOnlineSlivers(
+                                                      context,
+                                                      p,
+                                                      playerCubit,
+                                                      homeState,
+                                                      isTablet,
+                                                    )
+                                                  : const []),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -859,7 +961,7 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
     );
   }
 
-  Widget _buildLocalView(
+  List<Widget> _buildLocalSlivers(
     BuildContext context,
     PulsrPalette p,
     GetSongsUseCase getSongsUseCase,
@@ -870,158 +972,161 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
         context.select<SettingsCubit, bool>((c) => c.state.offlineOnlyMode);
     final showOnline =
         (widget.enableOnlineOverride ?? AppConfig.ytmEnabled) && !offlineOnly;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // ---------- Beat 1: Immediate Resume / QuranRadioHeroCarousel ----------
-        const SizedBox(height: AppSpacing.md),
-        Padding(
-          key: const ValueKey('home_beat_1_immediate_resume'),
-          padding: EdgeInsetsDirectional.fromSTEB(Adaptive.pagePadding(context),
-              0, Adaptive.pagePadding(context), AppSpacing.md),
-          child: Builder(
-            builder: (context) {
-              Future<void> onFocusFlowTap() async {
-                final list = await _fetchTopPlayedSongs(getSongsUseCase);
-                if (!context.mounted) return;
-                if (list == null) {
-                  _showQuickActionLoadError(context);
-                  return;
-                }
-                if (list.isNotEmpty) {
-                  final top = List<SongsTableData>.from(list)
-                    ..sort((a, b) => b.playCount.compareTo(a.playCount));
-                  playerCubit.playSong(top.first, queue: top);
-                } else {
-                  _showQuickActionEmpty(context);
-                }
-              }
-
-              final favTile = QuickTile(
-                title: context.l10n.favorites,
-                subtitle: context.l10n.likedTracks,
-                icon: Icons.favorite_rounded,
-                color: p.favorite,
-                onTap: () => context.push('/favorites'),
-              );
-
-              final focusTile = QuickTile(
-                title: context.l10n.focusFlow,
-                subtitle: context.l10n.topPlayedTracks,
-                icon: Icons.headphones_rounded,
-                color: p.isDark
-                    ? AppColors.qualityBadgeCyan
-                    : AppColors.catGestures,
-                onTap: onFocusFlowTap,
-                trailingIcon: Icons.play_arrow_rounded,
-                trailingIconSize: 20,
-              );
-
-              return ValueListenableBuilder<bool>(
-                valueListenable: RadioStationStore.heroCardsVisible,
-                builder: (context, showRadioCards, _) {
-                  if (!showRadioCards) {
-                    return Row(
-                      children: [
-                        Expanded(child: favTile),
-                        const SizedBox(width: AppSpacing.s10),
-                        Expanded(child: focusTile),
-                      ],
-                    );
+    return [
+      SliverToBoxAdapter(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ---------- Beat 1: Immediate Resume / QuranRadioHeroCarousel ----------
+            const SizedBox(height: AppSpacing.md),
+            Padding(
+              key: const ValueKey('home_beat_1_immediate_resume'),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                  Adaptive.pagePadding(context),
+                  0,
+                  Adaptive.pagePadding(context),
+                  AppSpacing.md),
+              child: Builder(
+                builder: (context) {
+                  Future<void> onFocusFlowTap() async {
+                    final list = await _fetchTopPlayedSongs(getSongsUseCase);
+                    if (!context.mounted) return;
+                    if (list == null) {
+                      _showQuickActionLoadError(context);
+                      return;
+                    }
+                    if (list.isNotEmpty) {
+                      final top = List<SongsTableData>.from(list)
+                        ..sort((a, b) => b.playCount.compareTo(a.playCount));
+                      playerCubit.playSong(top.first, queue: top);
+                    } else {
+                      _showQuickActionEmpty(context);
+                    }
                   }
 
-                  return LayoutBuilder(
-                    builder: (context, heroConstraints) {
-                      final useSplitHero =
-                          isTablet || heroConstraints.maxWidth >= 600;
-                      if (useSplitHero) {
-                        return IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                flex: 11,
-                                child: QuranRadioHeroCarousel(
-                                  height: 158,
-                                  playerCubit: playerCubit,
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.s12),
-                              Expanded(
-                                flex: 9,
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Expanded(child: favTile),
-                                    const SizedBox(height: AppSpacing.s10),
-                                    Expanded(child: focusTile),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
+                  final favTile = QuickTile(
+                    title: context.l10n.favorites,
+                    subtitle: context.l10n.likedTracks,
+                    icon: Icons.favorite_rounded,
+                    color: p.favorite,
+                    onTap: () => context.push('/favorites'),
+                  );
+
+                  final focusTile = QuickTile(
+                    title: context.l10n.focusFlow,
+                    subtitle: context.l10n.topPlayedTracks,
+                    icon: Icons.headphones_rounded,
+                    color: p.isDark
+                        ? AppColors.qualityBadgeCyan
+                        : AppColors.catGestures,
+                    onTap: onFocusFlowTap,
+                    trailingIcon: Icons.play_arrow_rounded,
+                    trailingIconSize: 20,
+                  );
+
+                  return ValueListenableBuilder<bool>(
+                    valueListenable: RadioStationStore.heroCardsVisible,
+                    builder: (context, showRadioCards, _) {
+                      if (!showRadioCards) {
+                        return Row(
+                          children: [
+                            Expanded(child: favTile),
+                            const SizedBox(width: AppSpacing.s10),
+                            Expanded(child: focusTile),
+                          ],
                         );
                       }
 
-                      return Column(
-                        children: [
-                          QuranRadioHeroCarousel(
-                            height: 152,
-                            playerCubit: playerCubit,
-                          ),
-                          const SizedBox(height: AppSpacing.s10),
-                          Row(
+                      return LayoutBuilder(
+                        builder: (context, heroConstraints) {
+                          final useSplitHero =
+                              isTablet || heroConstraints.maxWidth >= 600;
+                          if (useSplitHero) {
+                            return IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    flex: 11,
+                                    child: QuranRadioHeroCarousel(
+                                      height: 158,
+                                      playerCubit: playerCubit,
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.s12),
+                                  Expanded(
+                                    flex: 9,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Expanded(child: favTile),
+                                        const SizedBox(height: AppSpacing.s10),
+                                        Expanded(child: focusTile),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+
+                          return Column(
                             children: [
-                              Expanded(child: favTile),
-                              const SizedBox(width: AppSpacing.s10),
-                              Expanded(child: focusTile),
+                              QuranRadioHeroCarousel(
+                                height: 152,
+                                playerCubit: playerCubit,
+                              ),
+                              const SizedBox(height: AppSpacing.s10),
+                              Row(
+                                children: [
+                                  Expanded(child: favTile),
+                                  const SizedBox(width: AppSpacing.s10),
+                                  Expanded(child: focusTile),
+                                ],
+                              ),
                             ],
-                          ),
-                        ],
+                          );
+                        },
                       );
                     },
                   );
                 },
-              );
-            },
-          ),
-        ),
-
-        // ---------- Beat 3: Consolidated horizontal "Studio Tools" rail ----------
-        KeyedSubtree(
-          key: const ValueKey('home_beat_3_studio_tools'),
-          child: StudioToolsRail(
-            showYtm: showOnline,
-            onMore: () => _showDiscoveryToolsSheet(context),
-          ),
-        ),
-
-        const SizedBox(height: AppSpacing.sm),
-
-        // ---------- Beat 2: Personal Rails (Recently Played, Recently Added) ----------
-        Column(
-          key: const ValueKey('home_beat_2_personal_rails'),
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            RepaintBoundary(
-              child: RecentlyPlayedSection(
-                getSongsUseCase: getSongsUseCase,
-                isTablet: isTablet,
               ),
             ),
-            RepaintBoundary(
-              child: RecentlyAddedSection(
-                getSongsUseCase: getSongsUseCase,
+
+            // ---------- Beat 3: Consolidated horizontal "Studio Tools" rail ----------
+            KeyedSubtree(
+              key: const ValueKey('home_beat_3_studio_tools'),
+              child: StudioToolsRail(
+                showYtm: showOnline,
+                onMore: () => _showDiscoveryToolsSheet(context),
               ),
             ),
+
+            const SizedBox(height: AppSpacing.sm),
           ],
         ),
-      ],
-    );
+      ),
+
+      // ---------- Beat 2: Personal Rails (Recently Played, Recently Added) ----------
+      SliverToBoxAdapter(
+        child: RepaintBoundary(
+          key: const ValueKey('home_beat_2_personal_rails'),
+          child: RecentlyPlayedSection(
+            getSongsUseCase: getSongsUseCase,
+            isTablet: isTablet,
+          ),
+        ),
+      ),
+      RecentlyAddedSection(
+        getSongsUseCase: getSongsUseCase,
+        asSliver: true,
+      ),
+    ];
   }
 
-  Widget _buildOnlineView(
+  List<Widget> _buildOnlineSlivers(
     BuildContext context,
     PulsrPalette p,
     PlayerCubit playerCubit,
@@ -1031,193 +1136,195 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
     final isHighContrast =
         p.isHighContrast || (MediaQuery.maybeHighContrastOf(context) ?? false);
     final flatChrome = p.isCalmDensity || isHighContrast;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: AppSpacing.md),
-        // ---------- Search YouTube Music Action Banner (Unified Online Search) ----------
-        Padding(
-          padding:
-              EdgeInsets.symmetric(horizontal: Adaptive.pagePadding(context)),
-          child: InkWell(
-            key: const ValueKey('home_online_search_banner'),
-            borderRadius: AppRadii.r20All,
-            onTap: () => context.push(
-              SearchScreen.routeLocation(
-                scope: SearchScope.online,
-                autofocus: true,
-              ),
-            ),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-              decoration: BoxDecoration(
-                color: flatChrome ? p.surfaceContainer : null,
-                gradient: flatChrome
-                    ? null
-                    : LinearGradient(
-                        colors: [
-                          p.accent.withValues(alpha: p.isDark ? 0.18 : 0.11),
-                          p.surfaceContainer,
-                        ],
-                        begin: AlignmentDirectional.topStart,
-                        end: AlignmentDirectional.bottomEnd,
-                      ),
+    return [
+      SliverToBoxAdapter(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: AppSpacing.md),
+            // ---------- Search YouTube Music Action Banner (Unified Online Search) ----------
+            Padding(
+              padding: EdgeInsets.symmetric(
+                  horizontal: Adaptive.pagePadding(context)),
+              child: InkWell(
+                key: const ValueKey('home_online_search_banner'),
                 borderRadius: AppRadii.r20All,
-                border: Border.all(
-                  color: isHighContrast
-                      ? p.borderStrong
-                      : p.accent.withValues(alpha: 0.3),
-                  width: isHighContrast ? 1.25 : 1.0,
+                onTap: () => context.push(
+                  SearchScreen.routeLocation(
+                    scope: SearchScope.online,
+                    autofocus: true,
+                  ),
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: flatChrome ? p.surfaceContainer : null,
+                    gradient: flatChrome
+                        ? null
+                        : LinearGradient(
+                            colors: [
+                              p.accent
+                                  .withValues(alpha: p.isDark ? 0.18 : 0.11),
+                              p.surfaceContainer,
+                            ],
+                            begin: AlignmentDirectional.topStart,
+                            end: AlignmentDirectional.bottomEnd,
+                          ),
+                    borderRadius: AppRadii.r20All,
+                    border: Border.all(
+                      color: isHighContrast
+                          ? p.borderStrong
+                          : p.accent.withValues(alpha: 0.3),
+                      width: isHighContrast ? 1.25 : 1.0,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.s10),
+                        decoration: BoxDecoration(
+                          color: p.accent.withValues(alpha: 0.2),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Icons.travel_explore_rounded,
+                            color: p.accent, size: 22),
+                      ),
+                      const SizedBox(width: AppSpacing.s14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.l10n.searchYtm,
+                              style: TextStyle(
+                                color: p.textPrimary,
+                                fontWeight: FontWeight.w800,
+                                fontSize: AppFontSize.body,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.s2),
+                            Text(
+                              context.l10n.ytmPromo,
+                              style: TextStyle(
+                                color: p.textSecondary,
+                                fontSize: AppFontSize.label,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.arrow_forward_ios_rounded,
+                          size: 14, color: p.accent),
+                    ],
+                  ),
                 ),
               ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.s10),
-                    decoration: BoxDecoration(
-                      color: p.accent.withValues(alpha: 0.2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.travel_explore_rounded,
-                        color: p.accent, size: 22),
-                  ),
-                  const SizedBox(width: AppSpacing.s14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.l10n.searchYtm,
-                          style: TextStyle(
-                            color: p.textPrimary,
-                            fontWeight: FontWeight.w800,
-                            fontSize: AppFontSize.body,
+            ),
+
+            const SizedBox(height: AppSpacing.md),
+
+            // ---------- Beat 3: Consolidated horizontal "Studio Tools" rail ----------
+            StudioToolsRail(
+              online: true,
+              onMore: () => _showDiscoveryToolsSheet(context),
+            ),
+
+            const SizedBox(height: AppSpacing.sm),
+
+            // ---------- Category Chips ----------
+            PulsrScrollEdgeFade(
+              extent: 32,
+              fadeColor: p.bg,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.symmetric(
+                    horizontal: Adaptive.pagePadding(context)),
+                child: Row(
+                  children: [
+                    for (final cat in _onlineCategories)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                            end: AppSpacing.s10),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 40.0),
+                          child: ChoiceChip(
+                            showCheckmark: false,
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.s12,
+                              vertical: AppSpacing.s8,
+                            ),
+                            avatar: cat == 'Recommended For You'
+                                ? Icon(Icons.auto_awesome_rounded,
+                                    size: 15,
+                                    color: _selectedOnlineCategory == cat
+                                        ? p.onAccent
+                                        : p.accent)
+                                : null,
+                            label: Text(_categoryLabel(context, cat)),
+                            selected: _selectedOnlineCategory == cat,
+                            onSelected: (selected) {
+                              PulsrHaptics.selectionClick();
+                              if (selected) {
+                                setState(() => _selectedOnlineCategory = cat);
+                                unawaited(_homeCubit.loadCategory(cat));
+                              }
+                            },
+                            selectedColor: p.accent,
+                            backgroundColor: p.surfaceContainerHigh,
+                            labelStyle: TextStyle(
+                              color: _selectedOnlineCategory == cat
+                                  ? p.onAccent
+                                  : p.textPrimary,
+                              fontWeight: _selectedOnlineCategory == cat
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              fontSize: AppFontSize.label,
+                            ),
+                            side: _selectedOnlineCategory == cat
+                                ? (isHighContrast
+                                    ? BorderSide(
+                                        color: p.borderStrong, width: 1.25)
+                                    : BorderSide.none)
+                                : BorderSide(
+                                    color: isHighContrast
+                                        ? p.borderStrong
+                                        : p.borderSubtle,
+                                    width: isHighContrast ? 1.25 : 1.0,
+                                  ),
+                            shape: const RoundedRectangleBorder(
+                                borderRadius: AppRadii.full),
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.s2),
-                        Text(
-                          context.l10n.ytmPromo,
-                          style: TextStyle(
-                            color: p.textSecondary,
-                            fontSize: AppFontSize.label,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.arrow_forward_ios_rounded,
-                      size: 14, color: p.accent),
-                ],
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
+
+            const SizedBox(height: AppSpacing.md),
+          ],
         ),
+      ),
 
-        const SizedBox(height: AppSpacing.md),
-
-        // ---------- Beat 3: Consolidated horizontal "Studio Tools" rail ----------
-        StudioToolsRail(
-          online: true,
-          onMore: () => _showDiscoveryToolsSheet(context),
-        ),
-
-        const SizedBox(height: AppSpacing.sm),
-
-        // ---------- Category Chips ----------
-        PulsrScrollEdgeFade(
-          extent: 32,
-          fadeColor: p.bg,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            padding:
-                EdgeInsets.symmetric(horizontal: Adaptive.pagePadding(context)),
-            child: Row(
-              children: [
-                for (final cat in _onlineCategories)
-                  Padding(
-                    padding:
-                        const EdgeInsetsDirectional.only(end: AppSpacing.s10),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 40.0),
-                      child: ChoiceChip(
-                        showCheckmark: false,
-                        materialTapTargetSize: MaterialTapTargetSize.padded,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.s12,
-                          vertical: AppSpacing.s8,
-                        ),
-                        avatar: cat == 'Recommended For You'
-                            ? Icon(Icons.auto_awesome_rounded,
-                                size: 15,
-                                color: _selectedOnlineCategory == cat
-                                    ? p.onAccent
-                                    : p.accent)
-                            : null,
-                        label: Text(_categoryLabel(context, cat)),
-                        selected: _selectedOnlineCategory == cat,
-                        onSelected: (selected) {
-                          PulsrHaptics.selectionClick();
-                          if (selected) {
-                            setState(() => _selectedOnlineCategory = cat);
-                            unawaited(_homeCubit.loadCategory(cat));
-                          }
-                        },
-                        selectedColor: p.accent,
-                        backgroundColor: p.surfaceContainerHigh,
-                        labelStyle: TextStyle(
-                          color: _selectedOnlineCategory == cat
-                              ? p.onAccent
-                              : p.textPrimary,
-                          fontWeight: _selectedOnlineCategory == cat
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                          fontSize: AppFontSize.label,
-                        ),
-                        side: _selectedOnlineCategory == cat
-                            ? (isHighContrast
-                                ? BorderSide(color: p.borderStrong, width: 1.25)
-                                : BorderSide.none)
-                            : BorderSide(
-                                color: isHighContrast
-                                    ? p.borderStrong
-                                    : p.borderSubtle,
-                                width: isHighContrast ? 1.25 : 1.0,
-                              ),
-                        shape: const RoundedRectangleBorder(
-                            borderRadius: AppRadii.full),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-
-        const SizedBox(height: AppSpacing.md),
-
-        // ---------- Online Category Content ----------
-        AnimatedSwitcher(
-          duration: context.motion(PulsrDurations.layout),
-          switchInCurve: context.motionCurve(Curves.easeOutCubic),
-          switchOutCurve: context.motionCurve(Curves.easeInCubic),
-          child: OnlineCategorySection(
-            key: PageStorageKey('online_cat_$_selectedOnlineCategory'),
-            title: _selectedOnlineCategory == 'Recommended For You'
-                ? context.l10n.browseRecommendedYtmTitle
-                : (_selectedOnlineCategory == 'Trending Egypt'
-                    ? context.l10n.browseTrendingInEgypt
-                    : '${context.l10n.browsePopular}: ${_categoryLabel(context, _selectedOnlineCategory)}'),
-            categoryState: homeState.categoryState(_selectedOnlineCategory),
-            playerCubit: playerCubit,
-            onRetry: () {
-              _homeCubit.retryCategory(_selectedOnlineCategory);
-              unawaited(_homeCubit.loadCategory(_selectedOnlineCategory));
-            },
-          ),
-        ),
-      ],
-    );
+      // ---------- Online Category Content ----------
+      OnlineCategorySection(
+        key: PageStorageKey('online_cat_$_selectedOnlineCategory'),
+        asSliver: true,
+        title: _selectedOnlineCategory == 'Recommended For You'
+            ? context.l10n.browseRecommendedYtmTitle
+            : (_selectedOnlineCategory == 'Trending Egypt'
+                ? context.l10n.browseTrendingInEgypt
+                : '${context.l10n.browsePopular}: ${_categoryLabel(context, _selectedOnlineCategory)}'),
+        categoryState: homeState.categoryState(_selectedOnlineCategory),
+        playerCubit: playerCubit,
+        onRetry: () {
+          _homeCubit.retryCategory(_selectedOnlineCategory);
+          unawaited(_homeCubit.loadCategory(_selectedOnlineCategory));
+        },
+      ),
+    ];
   }
 }

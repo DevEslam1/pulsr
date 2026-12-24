@@ -491,11 +491,13 @@ class _SpatialTopPill extends StatelessWidget {
     );
 
     if (canBlur && sigma > 0.0) {
-      pill = ClipRRect(
-        borderRadius: AppRadii.full,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-          child: pill,
+      pill = RepaintBoundary(
+        child: ClipRRect(
+          borderRadius: AppRadii.full,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+            child: pill,
+          ),
         ),
       );
     }
@@ -1121,11 +1123,13 @@ class _SpatialGlassControlCard extends StatelessWidget {
     );
 
     if (canBlur && sigma > 0.0) {
-      return ClipRRect(
-        borderRadius: corners,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-          child: cardBody,
+      return RepaintBoundary(
+        child: ClipRRect(
+          borderRadius: corners,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+            child: cardBody,
+          ),
         ),
       );
     }

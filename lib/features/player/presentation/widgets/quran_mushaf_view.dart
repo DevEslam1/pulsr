@@ -1,5 +1,6 @@
 // lib/features/player/presentation/widgets/quran_mushaf_view.dart
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/constants/app_radii.dart';
@@ -194,61 +195,64 @@ class _QuranMushafViewState extends State<QuranMushafView> {
       context: context,
       titleText: context.l10n.quranSurahIndex,
       builder: (ctx) {
-        return ListView.separated(
-          shrinkWrap: true,
-          physics: const ClampingScrollPhysics(),
-          itemCount: surahs.length,
-          separatorBuilder: (_, __) => Divider(height: 1, color: p.hairline),
-          itemBuilder: (_, i) {
-            final s = surahs[i];
-            final isSelected =
-                (_browsedSurah ?? widget.metadata?.surahNumber ?? 1) ==
-                    s.number;
-            return ListTile(
-              selected: isSelected,
-              selectedTileColor: p.accent.withValues(alpha: 0.12),
-              leading: CircleAvatar(
-                radius: 16,
-                backgroundColor: isSelected ? p.accent : p.surfaceContainerHigh,
-                child: Text(
-                  '${s.number}',
-                  style: TextStyle(
-                    fontSize: AppFontSize.caption,
-                    fontWeight: FontWeight.w700,
-                    color: isSelected ? p.onAccent : p.textSecondary,
+        return SizedBox(
+          height: math.min(MediaQuery.sizeOf(ctx).height * 0.62, 480.0),
+          child: ListView.separated(
+            physics: const ClampingScrollPhysics(),
+            itemCount: surahs.length,
+            separatorBuilder: (_, __) => Divider(height: 1, color: p.hairline),
+            itemBuilder: (_, i) {
+              final s = surahs[i];
+              final isSelected =
+                  (_browsedSurah ?? widget.metadata?.surahNumber ?? 1) ==
+                      s.number;
+              return ListTile(
+                selected: isSelected,
+                selectedTileColor: p.accent.withValues(alpha: 0.12),
+                leading: CircleAvatar(
+                  radius: 16,
+                  backgroundColor:
+                      isSelected ? p.accent : p.surfaceContainerHigh,
+                  child: Text(
+                    '${s.number}',
+                    style: TextStyle(
+                      fontSize: AppFontSize.caption,
+                      fontWeight: FontWeight.w700,
+                      color: isSelected ? p.onAccent : p.textSecondary,
+                    ),
                   ),
                 ),
-              ),
-              title: Text(
-                '${s.nameTransliteration} (${s.nameArabic})',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: isSelected ? p.accent : p.textPrimary,
+                title: Text(
+                  '${s.nameTransliteration} (${s.nameArabic})',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: isSelected ? p.accent : p.textPrimary,
+                  ),
                 ),
-              ),
-              subtitle: Text(
-                '${s.nameEnglish} • ${ctx.l10n.quranAyahsCount(s.totalAyahs)} • ${s.revelationPlace}',
-                style: TextStyle(
-                    fontSize: AppFontSize.caption, color: p.textSecondary),
-              ),
-              trailing: Text(
-                s.nameArabic,
-                style: TextStyle(
-                  fontSize: AppFontSize.title,
-                  fontWeight: FontWeight.w700,
-                  color: isSelected ? p.accent : p.textSecondary,
+                subtitle: Text(
+                  '${s.nameEnglish} • ${ctx.l10n.quranAyahsCount(s.totalAyahs)} • ${s.revelationPlace}',
+                  style: TextStyle(
+                      fontSize: AppFontSize.caption, color: p.textSecondary),
                 ),
-              ),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                setState(() {
-                  _browsedSurah = s.number;
-                  _resetReadingState();
-                });
-                widget.onSelectSurah?.call(s.number);
-              },
-            );
-          },
+                trailing: Text(
+                  s.nameArabic,
+                  style: TextStyle(
+                    fontSize: AppFontSize.title,
+                    fontWeight: FontWeight.w700,
+                    color: isSelected ? p.accent : p.textSecondary,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  setState(() {
+                    _browsedSurah = s.number;
+                    _resetReadingState();
+                  });
+                  widget.onSelectSurah?.call(s.number);
+                },
+              );
+            },
+          ),
         );
       },
     );
@@ -582,9 +586,9 @@ class _QuranMushafViewState extends State<QuranMushafView> {
     return Stack(
       children: [
         listView,
-        Positioned(
+        PositionedDirectional(
           bottom: AppSpacing.xs,
-          right: AppSpacing.xs,
+          end: AppSpacing.xs,
           child: ActionChip(
             avatar: Icon(Icons.my_location_rounded, size: 16, color: p.accent),
             label: Text(

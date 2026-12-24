@@ -36,6 +36,9 @@ class ArtworkPicker extends StatelessWidget {
     final bool hasBytesImage =
         artworkBytes != null && artworkBytes!.isNotEmpty && !removeArtwork;
 
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cacheDim = (150 * dpr).clamp(150, 800).round();
+
     return Center(
       child: Column(
         children: [
@@ -68,6 +71,8 @@ class ArtworkPicker extends StatelessWidget {
                             fit: BoxFit.cover,
                             width: 150,
                             height: 150,
+                            cacheWidth: cacheDim,
+                            cacheHeight: cacheDim,
                             errorBuilder: (_, __, ___) => Center(
                               child: Icon(Icons.music_note_rounded,
                                   size: 64, color: p.textSecondary),
@@ -79,6 +84,8 @@ class ArtworkPicker extends StatelessWidget {
                                 fit: BoxFit.cover,
                                 width: 150,
                                 height: 150,
+                                cacheWidth: cacheDim,
+                                cacheHeight: cacheDim,
                                 errorBuilder: (_, __, ___) => Center(
                                   child: Icon(Icons.music_note_rounded,
                                       size: 64, color: p.textSecondary),

@@ -51,15 +51,26 @@ class SettingsQuickControlsStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final activeCubit = cubit ?? context.read<SettingsCubit>();
-    final activeState = state ?? context.watch<SettingsCubit>().state;
+    final (isPro, themeMode, isOffline, isBitPerfect) = state != null
+        ? (
+            state!.isProfessional,
+            state!.themeMode,
+            state!.offlineOnlyMode,
+            state!.bitPerfectOutput,
+          )
+        : context.select<SettingsCubit, (bool, AppThemeMode, bool, bool)>(
+            (c) => (
+              c.state.isProfessional,
+              c.state.themeMode,
+              c.state.offlineOnlyMode,
+              c.state.bitPerfectOutput,
+            ),
+          );
     final p = context.palette;
     final l10n = context.l10n;
-    final isPro = activeState.isProfessional;
-    final isAmoled = activeState.themeMode == AppThemeMode.amoled;
-    final isOffline = activeState.offlineOnlyMode;
-    final isBitPerfect = activeState.bitPerfectOutput;
+    final isAmoled = themeMode == AppThemeMode.amoled;
 
-    final themeStatus = switch (activeState.themeMode) {
+    final themeStatus = switch (themeMode) {
       AppThemeMode.amoled => l10n.amoledLabel,
       AppThemeMode.dark => l10n.themeDark,
       AppThemeMode.light => l10n.themeLight,

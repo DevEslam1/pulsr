@@ -107,6 +107,8 @@ void main() {
     await settle(tester);
 
     expect(find.text('A'), findsOneWidget);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await settle(tester);
     expect(find.text('D'), findsOneWidget);
   });
 

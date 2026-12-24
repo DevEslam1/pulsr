@@ -36,8 +36,10 @@ class TrendingCard extends StatelessWidget {
     if (!AppConfig.ytmEnabled) return false;
     final videoId = song.remoteId ?? '';
     if (videoId.isEmpty) return false;
-    final provided = context.watch<YtmDownloadCubit?>();
-    return provided != null || getIt.isRegistered<YtmDownloadCubit>();
+    final item = context.select<YtmDownloadCubit?, YtDownloadItem?>(
+      (c) => c?.state.itemFor(videoId),
+    );
+    return item != null || getIt.isRegistered<YtmDownloadCubit>();
   }
 
   @override

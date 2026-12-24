@@ -188,10 +188,22 @@ class _TagEditorViewState extends State<_TagEditorView> {
                   : '';
               return Row(
                 children: [
-                  CircularProgressIndicator(
-                    value: state.isBatchMode ? state.batchProgress : null,
-                    color: accentColor,
-                  ),
+                  state.isBatchMode && state.batchProgress != null
+                      ? SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            value: state.batchProgress,
+                            strokeWidth: 2.5,
+                            strokeCap: StrokeCap.round,
+                            color: accentColor,
+                          ),
+                        )
+                      : PulsrProgressBar.circular(
+                          size: 24,
+                          strokeWidth: 2.5,
+                          color: accentColor,
+                        ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Text(
@@ -464,11 +476,10 @@ class _TagEditorAppBar extends StatelessWidget implements PreferredSizeWidget {
         TextButton(
           onPressed: saveDisabled ? null : () => cubit.saveTags(),
           child: isSaving
-              ? SizedBox(
-                  width: AppSpacing.s18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: p.accent),
+              ? PulsrProgressBar.circular(
+                  size: AppSpacing.s18,
+                  strokeWidth: 2,
+                  color: p.accent,
                 )
               : Text(
                   context.l10n.save,
@@ -737,10 +748,10 @@ class _AutoFetchButtonState extends State<_AutoFetchButton> {
     return OutlinedButton.icon(
       onPressed: locked ? null : () => _run(context),
       icon: widget.isAutoFetching
-          ? SizedBox(
-              width: AppSpacing.md,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2, color: p.accent),
+          ? PulsrProgressBar.circular(
+              size: AppSpacing.md,
+              strokeWidth: 2,
+              color: p.accent,
             )
           : Icon(Icons.auto_awesome_rounded, size: 18, color: p.accent),
       label: Text(
@@ -773,6 +784,7 @@ class _MetadataMatchSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final cachePx = (44 * MediaQuery.devicePixelRatioOf(context)).round();
     return SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -791,7 +803,7 @@ class _MetadataMatchSheet extends StatelessWidget {
           ),
           Flexible(
             child: ListView.separated(
-              shrinkWrap: true,
+              shrinkWrap: matches.length <= 5,
               itemCount: matches.length,
               separatorBuilder: (_, __) =>
                   Divider(color: p.hairline, height: 1),
@@ -806,8 +818,8 @@ class _MetadataMatchSheet extends StatelessWidget {
                             width: 44,
                             height: 44,
                             fit: BoxFit.cover,
-                            cacheWidth: 88,
-                            cacheHeight: 88,
+                            cacheWidth: cachePx,
+                            cacheHeight: cachePx,
                             loadingBuilder: (context, child, progress) =>
                                 progress == null
                                     ? child
@@ -816,12 +828,10 @@ class _MetadataMatchSheet extends StatelessWidget {
                                         height: 44,
                                         color: p.surfaceContainer,
                                         child: Center(
-                                          child: SizedBox(
-                                            width: 16,
-                                            height: 16,
-                                            child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: p.accent),
+                                          child: PulsrProgressBar.circular(
+                                            size: 16,
+                                            strokeWidth: 2,
+                                            color: p.accent,
                                           ),
                                         ),
                                       ),
@@ -958,10 +968,20 @@ class _SavingOverlay extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(
-                value: state.isBatchMode ? state.batchProgress : null,
-                color: p.accent,
-              ),
+              state.isBatchMode && state.batchProgress != null
+                  ? SizedBox(
+                      width: 180,
+                      child: PulsrProgressBar.determinate(
+                        value: state.batchProgress!,
+                        height: 6,
+                        color: p.accent,
+                      ),
+                    )
+                  : PulsrProgressBar.circular(
+                      size: 32,
+                      strokeWidth: 2.8,
+                      color: p.accent,
+                    ),
               if (state.isBatchMode && state.batchProgress != null) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Text(

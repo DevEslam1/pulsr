@@ -392,7 +392,7 @@ class _YtmArtistDetailScreenState extends State<YtmArtistDetailScreen> {
   SliverToBoxAdapter _sectionHeader(String title, dynamic p) {
     return SliverToBoxAdapter(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
+        padding: const EdgeInsetsDirectional.fromSTEB(
           AppSpacing.md,
           AppSpacing.lg,
           AppSpacing.md,

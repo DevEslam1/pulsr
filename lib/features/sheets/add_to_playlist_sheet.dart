@@ -11,6 +11,7 @@ import '../../domain/usecases/playlist_usecases.dart';
 
 import '../../core/widgets/pulsr_bottom_sheet.dart';
 import '../../core/widgets/pulsr_pressable.dart';
+import '../../core/widgets/pulsr_progress.dart';
 import 'package:pulsr/core/constants/app_spacing.dart';
 import 'package:pulsr/core/constants/app_radii.dart';
 import 'package:pulsr/core/constants/app_typography.dart';
@@ -210,13 +211,10 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
         overflow: TextOverflow.ellipsis,
       ),
       trailing: _isMutating
-          ? SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.2,
-                color: p.accent,
-              ),
+          ? PulsrProgressBar.circular(
+              size: 24,
+              strokeWidth: 2.2,
+              color: p.accent,
             )
           : Semantics(
               button: true,
@@ -332,13 +330,14 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
                     snapshot: snapshot,
                     // Avoid flashing the empty state during the initial
                     // subscription.
-                    loadingWidget: scrollable(const Padding(
-                      padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                    loadingWidget: scrollable(Padding(
+                      padding:
+                          const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                       child: Center(
-                        child: SizedBox(
-                          width: AppSpacing.lg,
-                          height: 24,
-                          child: CircularProgressIndicator(strokeWidth: 2.4),
+                        child: PulsrProgressBar.circular(
+                          size: AppSpacing.lg,
+                          strokeWidth: 2.4,
+                          color: p.accent,
                         ),
                       ),
                     )),
@@ -425,13 +424,10 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
                 // once started, so offering "Cancel" only produced a silent
                 // success. The sheet reports the real outcome and closes.
                 child: Center(
-                  child: SizedBox(
-                    width: 28,
-                    height: 28,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: p.accent,
-                    ),
+                  child: PulsrProgressBar.circular(
+                    size: 28,
+                    strokeWidth: 2.5,
+                    color: p.accent,
                   ),
                 ),
               ),

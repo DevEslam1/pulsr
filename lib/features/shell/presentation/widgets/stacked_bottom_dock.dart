@@ -535,17 +535,19 @@ class StackedBottomDockState extends State<StackedBottomDock> {
                           borderRadius: wideRadius,
                           boxShadow: PulsrElevation.level4(context),
                         ),
-                        child: ClipRRect(
-                          borderRadius: wideRadius,
-                          child: allowWideBlur
-                              ? BackdropFilter(
-                                  filter: ImageFilter.blur(
-                                    sigmaX: wideBlurSigma,
-                                    sigmaY: wideBlurSigma,
-                                  ),
-                                  child: wideDockContent,
-                                )
-                              : wideDockContent,
+                        child: RepaintBoundary(
+                          child: ClipRRect(
+                            borderRadius: wideRadius,
+                            child: allowWideBlur
+                                ? BackdropFilter(
+                                    filter: ImageFilter.blur(
+                                      sigmaX: wideBlurSigma,
+                                      sigmaY: wideBlurSigma,
+                                    ),
+                                    child: wideDockContent,
+                                  )
+                                : wideDockContent,
+                          ),
                         ),
                       ),
                     ),

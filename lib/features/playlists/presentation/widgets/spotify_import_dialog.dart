@@ -1,4 +1,6 @@
 // lib/features/playlists/presentation/widgets/spotify_import_dialog.dart
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pulsr/core/constants/app_colors.dart';
@@ -398,14 +400,13 @@ class _SpotifyImportDialogState extends State<SpotifyImportDialog> {
               ),
               const SizedBox(height: AppSpacing.xs),
               Container(
-                constraints: const BoxConstraints(maxHeight: 160),
+                height: math.min(160.0, res.unmatchedTracks.length * 44.0 + 16.0),
                 decoration: BoxDecoration(
                   color: p.surfaceContainer,
                   borderRadius: AppRadii.r12All,
                   border: Border.all(color: p.hairline),
                 ),
                 child: ListView.separated(
-                  shrinkWrap: true,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.sm,
                     vertical: AppSpacing.xs,

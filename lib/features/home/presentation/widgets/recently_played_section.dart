@@ -18,6 +18,7 @@ import '../../../../core/widgets/pulsr_section_header.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../../core/widgets/staggered_reveal.dart';
 import '../../../../data/db/app_database.dart';
+import '../../../../domain/usecases/folder_usecases.dart';
 import '../../../../domain/usecases/get_songs_usecase.dart';
 import '../../../library/cubit/library_cubit.dart';
 import '../../../player/cubit/player_cubit.dart';
@@ -88,7 +89,9 @@ class _RecentlyPlayedSectionState extends State<RecentlyPlayedSection> {
   List<String> _streamExcluded = const [];
 
   List<String> _readExcludedFolders(BuildContext context) {
-    final folders = context.watch<LibraryCubit?>()?.state.folders;
+    final folders = context.select<LibraryCubit?, List<FolderItem>?>(
+      (c) => c?.state.folders,
+    );
     if (folders == null || folders.isEmpty) return const [];
     return [
       for (final f in folders)

@@ -497,30 +497,50 @@ mixin LibrarySongsTab on State<LibraryScreen> {
                               );
                             },
                           )
-                        : ListView.builder(
+                        : CustomScrollView(
                             physics: const AlwaysScrollableScrollPhysics(
                               parent: BouncingScrollPhysics(),
                             ),
                             controller: _songsScrollController,
-                            addAutomaticKeepAlives: false,
-                            addRepaintBoundaries: true,
-                            padding: EdgeInsetsDirectional.only(
-                              bottom: PulsrLayoutMetrics.scrollBottom(context),
-                              top: AppSpacing.xxs,
-                              start: listEdgeInset,
-                              end: listEdgeInset,
-                            ),
-                            itemCount: songs.length + (hasMore ? 1 : 0),
-                            itemBuilder: (context, index) {
-                              if (index >= songs.length) {
-                                return buildLoadMoreTile();
-                              }
-                              return StaggeredReveal(
-                                index: index,
-                                groupKey: '${state.sortBy}-${state.ascending}',
-                                child: buildSongItem(songs[index], index),
-                              );
-                            },
+                            slivers: [
+                              SliverPadding(
+                                padding: EdgeInsetsDirectional.only(
+                                  top: AppSpacing.xxs,
+                                  start: listEdgeInset,
+                                  end: listEdgeInset,
+                                  bottom: hasMore
+                                      ? 0
+                                      : PulsrLayoutMetrics.scrollBottom(
+                                          context),
+                                ),
+                                sliver: SliverFixedExtentList(
+                                  itemExtent: _songGridTileExtent(context),
+                                  delegate: SliverChildBuilderDelegate(
+                                    (context, index) => StaggeredReveal(
+                                      index: index,
+                                      groupKey:
+                                          '${state.sortBy}-${state.ascending}',
+                                      child: buildSongItem(songs[index], index),
+                                    ),
+                                    childCount: songs.length,
+                                    addAutomaticKeepAlives: false,
+                                    addRepaintBoundaries: true,
+                                  ),
+                                ),
+                              ),
+                              if (hasMore)
+                                SliverPadding(
+                                  padding: EdgeInsetsDirectional.only(
+                                    start: listEdgeInset,
+                                    end: listEdgeInset,
+                                    bottom:
+                                        PulsrLayoutMetrics.scrollBottom(context),
+                                  ),
+                                  sliver: SliverToBoxAdapter(
+                                    child: buildLoadMoreTile(),
+                                  ),
+                                ),
+                            ],
                           ),
                     if (showAlphabet)
                       PositionedDirectional(
@@ -729,6 +749,7 @@ mixin LibrarySongsTab on State<LibraryScreen> {
                     physics: const AlwaysScrollableScrollPhysics(
                       parent: BouncingScrollPhysics(),
                     ),
+                    itemExtent: _songGridTileExtent(context),
                     addAutomaticKeepAlives: false,
                     addRepaintBoundaries: true,
                     padding: EdgeInsetsDirectional.only(

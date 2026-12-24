@@ -865,8 +865,13 @@ class PlayerToolsTriggerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final settings = context.watch<SettingsCubit>().state;
-    final activeCount = countActiveSecondaryTools(props.state, settings);
+    context.select<SettingsCubit, bool>(
+      (c) => c.state.currentOutputDevice?.isUsbDac == true,
+    );
+    final activeCount = countActiveSecondaryTools(
+      props.state,
+      context.read<SettingsCubit>().state,
+    );
     final isActive = activeCount > 0;
     final fg = iconColor ?? (isActive ? props.activeColor : p.textPrimary);
 
