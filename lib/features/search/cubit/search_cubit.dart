@@ -287,7 +287,10 @@ class SearchCubit extends PulsrCubit<SearchState> {
     }
   }
 
+  int _reconcileGen = 0;
+
   Future<void> reconcileSearchPlayedSongs() async {
+    final gen = ++_reconcileGen;
     if (isClosed) return;
     if (_searchPlayedIds.isEmpty) {
       if (searchPlayedSongs.value.isNotEmpty) {
@@ -296,13 +299,13 @@ class SearchCubit extends PulsrCubit<SearchState> {
       return;
     }
     final excluded = await _excludedFolders();
-    if (isClosed) return;
+    if (isClosed || gen != _reconcileGen) return;
 
     final repo = _repo;
     if (repo != null) {
       try {
         final res = await repo.getSongsByIds(List<int>.from(_searchPlayedIds));
-        if (isClosed) return;
+        if (isClosed || gen != _reconcileGen) return;
         res.fold((_) {}, (rows) {
           final byId = <int, SongsTableData>{
             for (final r in rows) r.id: r,
@@ -337,7 +340,7 @@ class SearchCubit extends PulsrCubit<SearchState> {
       }
     }
 
-    if (isClosed) return;
+    if (isClosed || gen != _reconcileGen) return;
     final visible = <SongsTableData>[
       for (final id in _searchPlayedIds)
         if (_playedSongCache[id] != null &&
@@ -644,32 +647,36 @@ class SearchCubit extends PulsrCubit<SearchState> {
 
   Future<void> clearHistory() async {
     await historyReady;
-    try {
-      final p = await SharedPreferences.getInstance();
-      await p.remove(_historyKey);
-    } catch (e, st) {
-      ErrorLogger.log('Failed to clear search history',
-          error: e, stackTrace: st, category: 'SearchCubit');
-    }
-    if (!isClosed) safeEmit(state.copyWith(history: const []));
+    await _historyMutex.protect(() async {
+      try {
+        final p = await SharedPreferences.getInstance();
+        await p.remove(_historyKey);
+      } catch (e, st) {
+        ErrorLogger.log('Failed to clear search history',
+            error: e, stackTrace: st, category: 'SearchCubit');
+      }
+      if (!isClosed) safeEmit(state.copyWith(history: const []));
+    });
   }
 
   /// Removes a single recent-search entry (case-insensitive).
   Future<void> removeHistoryQuery(String query) async {
     await historyReady;
-    final updated = state.history
-        .where((h) => h.toLowerCase() != query.trim().toLowerCase())
-        .toList();
-    if (!isClosed) {
-      safeEmit(state.copyWith(history: List<String>.unmodifiable(updated)));
-    }
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_historyKey, updated);
-    } catch (e, st) {
-      ErrorLogger.log('Failed to remove search history entry',
-          error: e, stackTrace: st, category: 'SearchCubit');
-    }
+    await _historyMutex.protect(() async {
+      final updated = state.history
+          .where((h) => h.toLowerCase() != query.trim().toLowerCase())
+          .toList();
+      if (!isClosed) {
+        safeEmit(state.copyWith(history: List<String>.unmodifiable(updated)));
+      }
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setStringList(_historyKey, updated);
+      } catch (e, st) {
+        ErrorLogger.log('Failed to remove search history entry',
+            error: e, stackTrace: st, category: 'SearchCubit');
+      }
+    });
   }
 
   // ── Search pipeline ─────────────────────────────────────────────────
@@ -740,6 +747,7 @@ class SearchCubit extends PulsrCubit<SearchState> {
               var pool = allResults;
               var filtered = await _filterWithFuzzy(pool, q, filter);
 
+              if (stale()) return;
               if (pool.isEmpty && boundedQuery.length >= 2) {
                 try {
                   pool = await _fallbackFuzzyPool(

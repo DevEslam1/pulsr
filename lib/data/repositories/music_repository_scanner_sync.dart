@@ -970,8 +970,15 @@ mixin _MusicRepositoryScannerSync {
     Iterable<int?> albumIds = const [],
     Iterable<int?> artistIds = const [],
   }) async {
-    for (final albumId
-        in albumIds.whereType<int>().where((id) => id > 0).toSet()) {
+    const chunkSize = 400;
+    final uniqueAlbumIds =
+        albumIds.whereType<int>().where((id) => id > 0).toSet().toList();
+    for (var i = 0; i < uniqueAlbumIds.length; i += chunkSize) {
+      final chunk = uniqueAlbumIds.sublist(
+        i,
+        (i + chunkSize).clamp(0, uniqueAlbumIds.length),
+      );
+      final placeholders = List.filled(chunk.length, '?').join(', ');
       await _db.customStatement(
         'UPDATE albums SET song_count = ('
         'SELECT COUNT(*) FROM songs '
@@ -980,16 +987,23 @@ mixin _MusicRepositoryScannerSync {
         'SELECT MAX(songs.year) FROM songs '
         'WHERE songs.album_id = albums.id AND songs.year IS NOT NULL AND songs.year > 0 '
         'AND $_activeLocalNonCueSongSqlPredicate'
-        ') WHERE id = ?;',
-        [albumId],
+        ') WHERE id IN ($placeholders);',
+        chunk,
       );
       await _db.customStatement(
-        'DELETE FROM albums WHERE id = ? AND song_count <= 0;',
-        [albumId],
+        'DELETE FROM albums WHERE id IN ($placeholders) AND song_count <= 0;',
+        chunk,
       );
     }
-    for (final artistId
-        in artistIds.whereType<int>().where((id) => id > 0).toSet()) {
+
+    final uniqueArtistIds =
+        artistIds.whereType<int>().where((id) => id > 0).toSet().toList();
+    for (var i = 0; i < uniqueArtistIds.length; i += chunkSize) {
+      final chunk = uniqueArtistIds.sublist(
+        i,
+        (i + chunkSize).clamp(0, uniqueArtistIds.length),
+      );
+      final placeholders = List.filled(chunk.length, '?').join(', ');
       await _db.customStatement(
         'UPDATE artists SET song_count = ('
         'SELECT COUNT(*) FROM songs '
@@ -998,12 +1012,12 @@ mixin _MusicRepositoryScannerSync {
         'SELECT COUNT(DISTINCT songs.album_id) FROM songs '
         'WHERE songs.artist_id = artists.id AND songs.album_id IS NOT NULL '
         'AND $_activeLocalNonCueSongSqlPredicate'
-        ') WHERE id = ?;',
-        [artistId],
+        ') WHERE id IN ($placeholders);',
+        chunk,
       );
       await _db.customStatement(
-        'DELETE FROM artists WHERE id = ? AND song_count <= 0;',
-        [artistId],
+        'DELETE FROM artists WHERE id IN ($placeholders) AND song_count <= 0;',
+        chunk,
       );
     }
   }

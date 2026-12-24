@@ -82,7 +82,12 @@ class FtpSession {
       await current.destroy();
     }
     await _sessionLock.protect(() async {
-      if (_control != null) return;
+      final locked = _control;
+      if (locked != null) {
+        if (locked.isHealthy) return;
+        _control = null;
+        await locked.destroy();
+      }
       var attempts = 0;
       while (true) {
         try {
@@ -441,10 +446,21 @@ class FtpSession {
       final user = (configuredUser == null || configuredUser.isEmpty)
           ? 'anonymous'
           : configuredUser;
+      final pass = _password ?? '';
+      if (user.contains('\r') || user.contains('\n') || user.contains('\u0000')) {
+        throw ArgumentError(
+          'FTP username must not contain CR, LF, or NUL characters.',
+        );
+      }
+      if (pass.contains('\r') || pass.contains('\n') || pass.contains('\u0000')) {
+        throw ArgumentError(
+          'FTP password must not contain CR, LF, or NUL characters.',
+        );
+      }
       var reply = await control.command('USER $user');
       if (reply.code == 331 || reply.code == 332) {
         // The password goes out exactly here and is never logged.
-        reply = await control.command('PASS ${_password ?? ''}');
+        reply = await control.command('PASS $pass');
         if (reply.code != 230 && reply.code != 202) {
           throw RemoteAuthError(
             code: 'FTP_AUTH_FAILED',

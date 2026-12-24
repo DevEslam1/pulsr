@@ -261,9 +261,18 @@ class ProxyEntry {
         String pass = '';
         if (userInfo.isNotEmpty) {
           final userParts = userInfo.split(':');
-          user = Uri.decodeComponent(userParts[0]);
+          try {
+            user = Uri.decodeComponent(userParts[0]);
+          } on ArgumentError {
+            user = userParts[0];
+          }
           if (userParts.length > 1) {
-            pass = Uri.decodeComponent(userParts.sublist(1).join(':'));
+            final rawPass = userParts.sublist(1).join(':');
+            try {
+              pass = Uri.decodeComponent(rawPass);
+            } on ArgumentError {
+              pass = rawPass;
+            }
           }
         }
         final defaultPort = detectedType == AppProxyType.socks5 ? 1080 : 8080;

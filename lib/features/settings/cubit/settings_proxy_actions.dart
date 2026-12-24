@@ -76,14 +76,11 @@ mixin SettingsProxyActions on PulsrCubit<SettingsState> {
         return false;
       }
     }
-    var success = true;
-
     final pass = password ?? '';
+    final previousPassword = _proxyPassword;
+    final previousPasswordLoaded = _proxyPasswordLoaded;
     _proxyPasswordGen++;
     _inFlightProxyPasswordRead = null;
-    _proxyPassword = pass;
-    // FIX-C6: Reset / set _proxyPasswordLoaded whenever user sets proxy credentials
-    _proxyPasswordLoaded = true;
     final newConfig = ProxyConfig(
       enabled: enabled,
       type: type,
@@ -122,6 +119,9 @@ mixin SettingsProxyActions on PulsrCubit<SettingsState> {
       } else {
         await _secureStorage.delete(key: SettingsCubit._keyProxyPasswordSecure);
       }
+      _proxyPassword = pass;
+      // FIX-C6: Reset / set _proxyPasswordLoaded whenever user sets proxy credentials
+      _proxyPasswordLoaded = true;
     } catch (e, st) {
       ErrorLogger.log(
         'Failed to persist proxy password to secure storage',
@@ -129,6 +129,8 @@ mixin SettingsProxyActions on PulsrCubit<SettingsState> {
         stackTrace: st,
         category: 'SettingsCubit',
       );
+      _proxyPassword = previousPassword;
+      _proxyPasswordLoaded = previousPasswordLoaded;
       if (!isClosed) {
         safeEmit(state.copyWith(
           hasProxyPassword: previousState.hasProxyPassword,
@@ -136,14 +138,14 @@ mixin SettingsProxyActions on PulsrCubit<SettingsState> {
               'Failed to save proxy password securely. It was not changed.'),
         ));
       }
-      success = false;
+      return false;
     }
     await prefs.remove(SettingsCubit._keyProxyPassword);
     await prefs.setString(
         SettingsCubit._keyProxyBypassHosts, newConfig.bypassHosts);
 
     await _syncProxySettings(newConfig);
-    return success;
+    return true;
   }
 
   /// Persists the pool with credentials split out: the prefs JSON is
@@ -193,11 +195,13 @@ mixin SettingsProxyActions on PulsrCubit<SettingsState> {
         existing.map((e) => '${e.host}:${e.port}:${e.username}').toSet();
 
     int addedCount = 0;
+    ProxyEntry? firstAdded;
     for (final p in parsed) {
       final key = '${p.host}:${p.port}:${p.username}';
       if (!existingKeys.contains(key)) {
         existing.add(p);
         existingKeys.add(key);
+        firstAdded ??= p;
         addedCount++;
       }
     }
@@ -206,8 +210,8 @@ mixin SettingsProxyActions on PulsrCubit<SettingsState> {
       markDirty('proxyList');
       safeEmit(state.copyWith(proxyList: existing));
       await _saveProxyList(existing);
-      if (autoSelectFirst && existing.isNotEmpty) {
-        await selectProxyEntry(parsed.first);
+      if (autoSelectFirst && firstAdded != null) {
+        await selectProxyEntry(firstAdded);
       }
     }
     return addedCount;

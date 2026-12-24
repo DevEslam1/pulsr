@@ -105,7 +105,14 @@ extension PlayerPlaybackOptionsLyricsExtension
       final cur = _getState();
       _emit(cur.copyWith(
           playback: cur.playback.copyWith(bookmarkPosition: null)));
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to clear playback bookmark',
+        error: e,
+        stackTrace: st,
+        category: 'PlayerPlaybackOptionsController',
+      );
+    }
   }
 
   Future<bool> updateLyrics(List<LyricsLine> lines,

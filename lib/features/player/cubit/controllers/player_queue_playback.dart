@@ -104,7 +104,10 @@ extension PlayerQueuePlaybackExtension on PlayerQueueController {
       }
     }
 
-    if (_isClosed()) return;
+    if (_isClosed() ||
+        (requestToken != null && requestToken != _playRequestToken)) {
+      return;
+    }
     // AUDIT-FIX (P0-2): Re-read live state after the local-match await so
     // concurrent engine updates (position, isPlaying, isBuffering, history)
     // are not rolled back by the optimistic emit or captured into prev* snapshots.
@@ -397,7 +400,7 @@ extension PlayerQueuePlaybackExtension on PlayerQueueController {
           if (!superseded && prevQueue.isNotEmpty) {
             await _audioHandler.loadQueue(
               prevQueue,
-              initialIndex: prevIndex,
+              initialIndex: prevIndex.clamp(0, prevQueue.length - 1),
               initialPosition: prevPosition,
               autoPlay: false,
             );

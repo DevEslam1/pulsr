@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 
+import '../../../core/utils/error_logger.dart';
 import '../../widgets/widget_service.dart';
 import 'player_constants.dart';
 import 'player_state.dart';
@@ -110,8 +111,22 @@ class PlayerWidgetCoordinator {
             nextQueueTitles: nextTitles(s, queueVersion),
             queueCover: queueCover,
           )
-          .catchError((Object _) {}));
-    } catch (_) {}
+          .catchError((Object e, StackTrace st) {
+            ErrorLogger.log(
+              'Failed to update home screen widget now playing',
+              error: e,
+              stackTrace: st,
+              category: 'PlayerWidgetCoordinator',
+            );
+          }));
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to dispatch home screen widget now playing update',
+        error: e,
+        stackTrace: st,
+        category: 'PlayerWidgetCoordinator',
+      );
+    }
   }
 
   void updateProgressThrottled(PlayerState s) {
@@ -131,8 +146,22 @@ class PlayerWidgetCoordinator {
             position: s.position,
             duration: s.duration,
           )
-          .catchError((Object _) {}));
-    } catch (_) {}
+          .catchError((Object e, StackTrace st) {
+            ErrorLogger.log(
+              'Failed to update home screen widget progress',
+              error: e,
+              stackTrace: st,
+              category: 'PlayerWidgetCoordinator',
+            );
+          }));
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to dispatch home screen widget progress update',
+        error: e,
+        stackTrace: st,
+        category: 'PlayerWidgetCoordinator',
+      );
+    }
   }
 
   @visibleForTesting

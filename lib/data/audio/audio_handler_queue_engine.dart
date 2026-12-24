@@ -1291,6 +1291,10 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
     }
     _streamPreResolver.onTrackEnqueuedOrTapped(song);
 
+    await _crossfadeManager.cancel(_inactivePlayer, _activePlayer,
+        restoreVolume: _volume);
+    if (await _isGenerationCancelled(generation)) return;
+
     // Soft-landing fade so pause/stop doesn't click, then ensure the previous
     // MediaCodec EventHandler is fully released before creating a new decoder
     // — prevents LegacyMessageQueue dead-thread crash on rapid Hi-Res FLAC switch (LOG-12)
@@ -1327,8 +1331,6 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
     } else {
       if (await _isGenerationCancelled(generation)) return;
     }
-    await _crossfadeManager.cancel(_inactivePlayer, _activePlayer,
-        restoreVolume: _volume);
     if (await _isGenerationCancelled(generation)) return;
     _pendingLazyPosition = null;
     _currentIndex = index;

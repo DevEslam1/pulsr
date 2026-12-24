@@ -577,6 +577,13 @@ class TagEditorCubit extends PulsrCubit<TagEditorState> {
         downloadedArtPath = await _metadataSearchService
             .downloadArtworkToTemp(match.artworkUrl!);
         if (downloadedArtPath != null) {
+          if (isClosed) {
+            try {
+              final file = File(downloadedArtPath);
+              if (file.existsSync()) file.deleteSync();
+            } catch (_) {}
+            return false;
+          }
           _downloadedTempArtworkPaths.add(downloadedArtPath);
         }
       }
@@ -892,10 +899,8 @@ class TagEditorCubit extends PulsrCubit<TagEditorState> {
             if (!_isWriteVerified(batchResult)) {
               throw const _UnverifiedTagWriteException();
             }
-            if (isClosed) return;
             // FIX-C8: 100ms delay to let native file buffers flush
             await Future.delayed(const Duration(milliseconds: 100));
-            if (isClosed) return;
             try {
               await _scannerService.rescanSingleFile(s.path);
               await CachedArtwork.invalidate(id: s.id);
@@ -909,6 +914,22 @@ class TagEditorCubit extends PulsrCubit<TagEditorState> {
             }
             taggedSongs.add(s);
             pendingPaths.remove(s.path);
+            if (isClosed) {
+              LrcParser.invalidateSong(songId: s.id, path: s.path);
+              if (prefs != null) {
+                try {
+                  if (pendingPaths.isEmpty) {
+                    await clearBatchCheckpoint(prefs);
+                  } else {
+                    await _writeBatchCheckpoint(prefs, pendingPaths);
+                  }
+                } catch (e, st) {
+                  ErrorLogger.log('Failed to update batch checkpoint',
+                      error: e, stackTrace: st, category: 'TagEditor');
+                }
+              }
+              return;
+            }
             // C-04: Persist the shrinking checkpoint periodically rather than
             // for every single file — a 200-track batch previously issued a
             // platform-channel disk write per file. The final remove below
@@ -1044,8 +1065,6 @@ class TagEditorCubit extends PulsrCubit<TagEditorState> {
         ));
         return;
       }
-      if (isClosed) return;
-
       // Update Drift DB and clear cached parsed lyrics for THIS track only.
       LrcParser.invalidateSong(
         songId: state.song.id,
@@ -1053,11 +1072,9 @@ class TagEditorCubit extends PulsrCubit<TagEditorState> {
       );
       // FIX-C8: 100ms delay to let native file buffers flush
       await Future.delayed(const Duration(milliseconds: 100));
-      if (isClosed) return;
       bool rescanWarning = false;
       try {
         await _scannerService.rescanSingleFile(state.song.path);
-        if (isClosed) return;
         await CachedArtwork.invalidate(id: state.song.id);
       } catch (e, st) {
         rescanWarning = true;
@@ -1067,6 +1084,7 @@ class TagEditorCubit extends PulsrCubit<TagEditorState> {
             stackTrace: st,
             category: 'TagEditor');
       }
+      if (isClosed) return;
 
       _userEditedFields.clear();
       final notes = <String>[

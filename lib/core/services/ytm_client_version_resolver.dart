@@ -7,6 +7,7 @@ import 'package:injectable/injectable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/channels.dart';
 import '../constants/embedded_browser_ua.dart';
+import '../network/network_access_guard.dart';
 import '../utils/error_logger.dart';
 
 @lazySingleton
@@ -191,6 +192,9 @@ class YtmClientVersionResolver {
   }
 
   Future<void> _refreshImpl({http.Client? client}) async {
+    if (await NetworkAccessGuard.isBlocked(category: 'YtmClientVersion')) {
+      return;
+    }
     final clientToUse =
         client ?? _debugClient ?? _injectedClient ?? http.Client();
     final shouldClose =

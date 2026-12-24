@@ -285,6 +285,7 @@ class DownloadsCubit extends PulsrCubit<DownloadsState> {
       }
     });
 
+    if (isClosed) return;
     if (task.status.isTerminal ||
         task.status == DownloadStatus.complete ||
         task.status == DownloadStatus.failed) {

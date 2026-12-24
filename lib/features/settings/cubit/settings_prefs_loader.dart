@@ -355,7 +355,13 @@ extension SettingsPrefsLoader on SettingsCubit {
               );
               proxyPassword = legacyPass;
             }
-          } catch (e) {
+          } catch (e, st) {
+            ErrorLogger.log(
+              'Failed to migrate legacy proxy password to secure storage',
+              error: e,
+              stackTrace: st,
+              category: 'SettingsCubit',
+            );
             proxyPassword = legacyPass;
           }
         }

@@ -36,6 +36,7 @@ class ThemeScheduleController {
   Future<void> init() async {
     try {
       await _applyHoursFromPrefs();
+      if (_disposed) return;
       _nightSub = _scheduler.isNightStream.listen((isNight) {
         if (_disposed) return;
         if (!_isAutoEnabled()) return;

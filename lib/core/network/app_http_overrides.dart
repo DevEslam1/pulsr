@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../constants/channels.dart';
@@ -15,6 +16,27 @@ class AppHttpOverrides extends HttpOverrides {
   AppHttpOverrides._();
 
   static final AppHttpOverrides instance = AppHttpOverrides._();
+  static const String _bridgeAuthUser = 'pulsr';
+  static final String _bridgeAuthToken = _generateBridgeToken();
+  static final String _expectedBridgeAuthHeader =
+      'Basic ${base64Encode(utf8.encode('$_bridgeAuthUser:$_bridgeAuthToken'))}';
+
+  static String _generateBridgeToken() {
+    final rng = Random.secure();
+    final bytes = List<int>.generate(24, (_) => rng.nextInt(256));
+    return base64UrlEncode(bytes);
+  }
+
+  static bool _constantTimeEquals(String a, String b) {
+    final aBytes = utf8.encode(a);
+    final bBytes = utf8.encode(b);
+    if (aBytes.length != bBytes.length) return false;
+    var diff = 0;
+    for (var i = 0; i < aBytes.length; i++) {
+      diff |= aBytes[i] ^ bBytes[i];
+    }
+    return diff == 0;
+  }
 
   ProxyConfig _config = const ProxyConfig();
   ServerSocket? _socks5BridgeServer;
@@ -147,6 +169,8 @@ class AppHttpOverrides extends HttpOverrides {
     client.authenticateProxy = createProxyAuthenticator(
       configProvider: () => _config,
       onAddCredentials: client.addProxyCredentials,
+      bridgePortProvider: () => _socks5BridgeServer?.port,
+      bridgeTokenProvider: () => _bridgeAuthToken,
     );
 
     // Default resilient timeouts
@@ -169,10 +193,32 @@ class AppHttpOverrides extends HttpOverrides {
     void Function(String host, int port, String realm,
             HttpClientBasicCredentials credentials)?
         onAddCredentials,
+    int? Function()? bridgePortProvider,
+    String? Function()? bridgeTokenProvider,
   }) {
     final authAttempts = <String, int>{};
     String? lastCreds;
     return (host, port, scheme, realm) async {
+      final lowerHost = host.toLowerCase();
+      final bridgePort = bridgePortProvider?.call();
+      final bridgeToken = bridgeTokenProvider?.call();
+      if (bridgePort != null &&
+          bridgeToken != null &&
+          lowerHost == '127.0.0.1' &&
+          port == bridgePort) {
+        final bridgeKey = 'bridge:$host:$port:${realm ?? ''}';
+        final attempts = authAttempts[bridgeKey] ?? 0;
+        if (attempts >= 1) return false;
+        authAttempts[bridgeKey] = attempts + 1;
+        onAddCredentials?.call(
+          host,
+          port,
+          realm ?? '',
+          HttpClientBasicCredentials(_bridgeAuthUser, bridgeToken),
+        );
+        return true;
+      }
+
       final config = configProvider();
       final currentCreds = '${config.username}:${config.password.hashCode}';
       if (lastCreds != currentCreds) {
@@ -183,7 +229,7 @@ class AppHttpOverrides extends HttpOverrides {
       final targetPort = config.port;
       if (config.enabled &&
           config.hasAuth &&
-          host.toLowerCase() == targetHost &&
+          lowerHost == targetHost &&
           port == targetPort) {
         final authKey =
             '$host:$port:${realm ?? ''}:${config.username}:${config.password.hashCode}';
@@ -569,17 +615,47 @@ class AppHttpOverrides extends HttpOverrides {
         return;
       }
 
+      // Reject unauthenticated local processes on the loopback SOCKS5 bridge.
+      String? proxyAuth;
+      for (final line in lines.skip(1)) {
+        if (line.isEmpty) break;
+        final sep = line.indexOf(':');
+        if (sep == -1) continue;
+        final name = line.substring(0, sep).trim().toLowerCase();
+        if (name == 'proxy-authorization') {
+          proxyAuth = line.substring(sep + 1).trim();
+          break;
+        }
+      }
+      if (proxyAuth == null ||
+          !_constantTimeEquals(proxyAuth, _expectedBridgeAuthHeader)) {
+        clientSocket.add(ascii.encode(
+          'HTTP/1.1 407 Proxy Authentication Required\r\n'
+          'Proxy-Authenticate: Basic realm="pulsr-socks5-bridge"\r\n'
+          'Connection: close\r\n\r\n',
+        ));
+        await clientSocket.flush();
+        await clientReader.cancel();
+        clientSocket.destroy();
+        return;
+      }
+
       if (method == 'CONNECT') {
         var targetHost = requestTarget;
         var targetPort = 443;
+        var invalidPort = false;
         if (requestTarget.startsWith('[')) {
           final closeBracket = requestTarget.indexOf(']');
           if (closeBracket != -1) {
             targetHost = requestTarget.substring(1, closeBracket);
             final colonIdx = requestTarget.indexOf(':', closeBracket);
             if (colonIdx != -1) {
-              targetPort =
-                  int.tryParse(requestTarget.substring(colonIdx + 1)) ?? 443;
+              final parsed = int.tryParse(requestTarget.substring(colonIdx + 1));
+              if (parsed == null || parsed <= 0 || parsed > 65535) {
+                invalidPort = true;
+              } else {
+                targetPort = parsed;
+              }
             }
           }
         } else {
@@ -587,9 +663,23 @@ class AppHttpOverrides extends HttpOverrides {
           targetHost = colonIdx > 0
               ? requestTarget.substring(0, colonIdx)
               : requestTarget;
-          targetPort = colonIdx > 0
-              ? (int.tryParse(requestTarget.substring(colonIdx + 1)) ?? 443)
-              : 443;
+          if (colonIdx > 0) {
+            final parsed = int.tryParse(requestTarget.substring(colonIdx + 1));
+            if (parsed == null || parsed <= 0 || parsed > 65535) {
+              invalidPort = true;
+            } else {
+              targetPort = parsed;
+            }
+          }
+        }
+        if (invalidPort || targetHost.isEmpty) {
+          clientSocket.add(ascii.encode(
+            'HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n',
+          ));
+          await clientSocket.flush();
+          await clientReader.cancel();
+          clientSocket.destroy();
+          return;
         }
         if (targetHost.startsWith('[') && targetHost.endsWith(']')) {
           targetHost = targetHost.substring(1, targetHost.length - 1);

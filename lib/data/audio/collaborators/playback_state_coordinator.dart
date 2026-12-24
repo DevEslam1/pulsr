@@ -37,6 +37,10 @@ class PlaybackStateCoordinator {
   /// save completes.
   Duration _lastEmittedPosition = Duration.zero;
 
+  /// Incremented when [resetSavedPosition] runs so an in-flight save from the
+  /// previous track cannot overwrite the reset [_lastSavedPosition].
+  int _saveResetGeneration = 0;
+
   /// Standard throttled stream (~250ms) for UI progress bars, scrobbling, and telemetry.
   Stream<Duration> get positionStream => _positionSubject.stream;
 
@@ -73,9 +77,10 @@ class PlaybackStateCoordinator {
     _positionDirty = false;
     _saveInFlight = true;
     final positionAtSave = _lastEmittedPosition;
+    final resetGenAtSave = _saveResetGeneration;
     try {
       onSavePositionRequested().then((_) {
-        if (_lastEmittedPosition == positionAtSave) {
+        if (!_disposed && _saveResetGeneration == resetGenAtSave) {
           _lastSavedPosition = positionAtSave;
         }
       }).catchError((Object e, StackTrace st) {
@@ -174,6 +179,7 @@ class PlaybackStateCoordinator {
   /// Resets the tracked saved position when changing tracks so ticks at the
   /// same offset as the previous track still dirty persistence.
   void resetSavedPosition() {
+    _saveResetGeneration++;
     _lastSavedPosition = Duration.zero;
   }
 

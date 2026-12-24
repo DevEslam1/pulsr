@@ -101,8 +101,11 @@ class RemoteSourceStore {
 
   /// Re-reads the list from disk, discarding unsaved in-memory state.
   Future<void> reload() async {
-    _loadFuture = null;
-    _sources.clear();
+    await _mutex.protect(() async {
+      _loadFuture = null;
+      _sources.clear();
+      _loadFailed = false;
+    });
     await ready;
   }
 

@@ -768,13 +768,27 @@ extension PlayerDspProfilesExtension on PlayerDspController {
       for (final i in changedIndices) {
         try {
           await _audioHandler.setBandGain(i, gains[i]);
-        } catch (_) {}
+        } catch (rollbackError, rollbackSt) {
+          ErrorLogger.log(
+            'Failed to rollback EQ band $i gain during codec compensation error',
+            error: rollbackError,
+            stackTrace: rollbackSt,
+            category: 'PlayerDspController',
+          );
+        }
       }
       if (forcedEnable) {
         try {
           await _audioHandler.setEqualizerEnabled(wasEqEnabled);
           _musicForcedEqEnabled = false;
-        } catch (_) {}
+        } catch (rollbackError, rollbackSt) {
+          ErrorLogger.log(
+            'Failed to rollback equalizer enabled state during codec compensation error',
+            error: rollbackError,
+            stackTrace: rollbackSt,
+            category: 'PlayerDspController',
+          );
+        }
       }
       ErrorLogger.log('Codec-aware music EQ compensation failed',
           error: e, stackTrace: st, category: 'PlayerDspController');

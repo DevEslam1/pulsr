@@ -73,6 +73,7 @@ class SpotifyImporterService {
   final http.Client _httpClient;
   final bool _ownsHttpClient;
   final YtmService? _ytmService;
+  YtmService? _fallbackYtmService;
   final PlaylistUseCases? _playlistUseCases;
   final AppDatabase? _db;
 
@@ -91,11 +92,15 @@ class SpotifyImporterService {
     if (_ownsHttpClient) {
       _httpClient.close();
     }
+    _fallbackYtmService?.dispose();
+    _fallbackYtmService = null;
   }
 
-  YtmService get _effectiveYtmService =>
-      _ytmService ??
-      (getIt.isRegistered<YtmService>() ? getIt<YtmService>() : YtmService());
+  YtmService get _effectiveYtmService {
+    if (_ytmService != null) return _ytmService!;
+    if (getIt.isRegistered<YtmService>()) return getIt<YtmService>();
+    return _fallbackYtmService ??= YtmService();
+  }
 
   PlaylistUseCases get _effectivePlaylistUseCases =>
       _playlistUseCases ?? getIt<PlaylistUseCases>();
@@ -143,6 +148,9 @@ class SpotifyImporterService {
   /// Fetches track listing and metadata from Spotify's public embed page and oEmbed.
   Future<({String title, List<SpotifyImportTrack> tracks, bool truncated})>
       fetchPlaylistTracks(String playlistId) async {
+    if (!_playlistIdRegex.hasMatch(playlistId)) {
+      throw const FormatException('Invalid Spotify playlist ID.');
+    }
     if (await NetworkAccessGuard.isBlocked(category: 'SpotifyImporter')) {
       throw Exception('Network access is disabled in Pure / Offline-only mode.');
     }
@@ -293,6 +301,10 @@ class SpotifyImporterService {
     var truncated = false;
 
     while (pages < maxPages && out.length < maxTracks) {
+      if (await NetworkAccessGuard.isBlocked(category: 'SpotifyImporter')) {
+        truncated = true;
+        break;
+      }
       pages++;
       final variables = jsonEncode({
         'uri': 'spotify:playlist:$playlistId',
@@ -606,14 +618,35 @@ class SpotifyImporterService {
         return id;
       }
 
-      for (final track in matchResult.resolved) {
-        final existing = await (db.select(db.songsTable)
-              ..where((t) => t.remoteId.equals(track.videoId))
-              ..limit(1))
-            .getSingleOrNull();
+      final existingByRemoteId = <String, int>{};
+      final remoteIds = matchResult.resolved
+          .map((t) => t.videoId)
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+      for (var i = 0; i < remoteIds.length; i += chunkSize) {
+        final chunk = remoteIds.sublist(
+          i,
+          (i + chunkSize).clamp(0, remoteIds.length),
+        );
+        final rows = await (db.selectOnly(db.songsTable)
+              ..addColumns([db.songsTable.id, db.songsTable.remoteId])
+              ..where(db.songsTable.remoteId.isIn(chunk)))
+            .get();
+        for (final row in rows) {
+          final id = row.read(db.songsTable.id);
+          final remoteId = row.read(db.songsTable.remoteId);
+          if (id != null && remoteId != null) {
+            existingByRemoteId[remoteId] = id;
+          }
+        }
+      }
 
-        if (existing != null) {
-          songIds.add(existing.id);
+      for (final track in matchResult.resolved) {
+        final existingId = existingByRemoteId[track.videoId];
+
+        if (existingId != null) {
+          songIds.add(existingId);
         } else {
           final songData = track.toSongData();
           final id = allocateFreeSongId(songData.id);
@@ -640,9 +673,11 @@ class SpotifyImporterService {
                   ..limit(1))
                 .getSingleOrNull();
             if (reQueried != null) {
+              existingByRemoteId[track.videoId] = reQueried.id;
               songIds.add(reQueried.id);
             }
           } else {
+            existingByRemoteId[track.videoId] = id;
             songIds.add(id);
           }
         }

@@ -139,7 +139,14 @@ extension PlayerQueueRadio on PlayerQueueController {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(PrefsKeys.autoplayEnabled, enabled);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to persist autoplay enabled preference',
+        error: e,
+        stackTrace: st,
+        category: 'PlayerQueueRadio',
+      );
+    }
     if (enabled) {
       unawaited(checkAndTriggerAutoplay());
     }
@@ -163,7 +170,15 @@ extension PlayerQueueRadio on PlayerQueueController {
             (getIt.isRegistered<YtmService>() ? getIt<YtmService>() : null);
         if (ytm == null || !await ytm.isWifiConnected()) return;
       }
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to verify Wi-Fi-only mode before autoplay; skipping',
+        error: e,
+        stackTrace: st,
+        category: 'PlayerQueueRadio',
+      );
+      return;
+    }
 
     // Only skip purely local queues; downloaded YTM tracks still have a remoteId and can seed radio when online.
     final isLocalQueue = s.queue.every((track) =>

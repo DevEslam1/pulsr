@@ -229,8 +229,11 @@ class RadioCubit extends Cubit<RadioState> {
           sortAscending: RadioStationStore.radioSortAsc.value,
         ));
 
+  int _loadGen = 0;
+
   /// Loads stations from the underlying [RadioStationStore] and updates error state.
   Future<void> loadStations() async {
+    final gen = ++_loadGen;
     emit(state.copyWith(
       isLoading: true,
       loadFailed: false,
@@ -238,7 +241,7 @@ class RadioCubit extends Cubit<RadioState> {
     ));
     try {
       await _store.ready;
-      if (isClosed) return;
+      if (isClosed || gen != _loadGen) return;
       final failed = _store.loadFailed;
       emit(state.copyWith(
         stations: List<RadioStation>.unmodifiable(_store.list),
@@ -255,7 +258,7 @@ class RadioCubit extends Cubit<RadioState> {
         stackTrace: st,
         category: 'RadioCubit',
       );
-      if (isClosed) return;
+      if (isClosed || gen != _loadGen) return;
       emit(state.copyWith(
         isLoading: false,
         loadFailed: true,

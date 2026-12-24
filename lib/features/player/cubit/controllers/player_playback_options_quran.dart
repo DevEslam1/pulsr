@@ -111,7 +111,14 @@ extension PlayerPlaybackOptionsQuran on PlayerPlaybackOptionsController {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(PrefsKeys.quranRestoreSnapshot);
-    } catch (_) {}
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to clear Quran Mode restore snapshot',
+        error: e,
+        stackTrace: st,
+        category: 'PlayerPlaybackOptionsController',
+      );
+    }
   }
 
   Future<EqPreset> _resolveSavedMusicPreset(PlayerState s) async {

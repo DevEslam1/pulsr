@@ -326,7 +326,7 @@ class AvTransportClient {
   }) {
     return buildSoapEnvelope(
       action: 'SetAVTransportURI',
-      arguments: '<InstanceID>$instanceId</InstanceID>'
+      arguments: '<InstanceID>${escapeXml(instanceId)}</InstanceID>'
           '<CurrentURI>${escapeXml(uri)}</CurrentURI>'
           '<CurrentURIMetaData>${escapeXml(didlMetadata)}'
           '</CurrentURIMetaData>',
@@ -341,7 +341,7 @@ class AvTransportClient {
   }) {
     return buildSoapEnvelope(
       action: 'SetNextAVTransportURI',
-      arguments: '<InstanceID>$instanceId</InstanceID>'
+      arguments: '<InstanceID>${escapeXml(instanceId)}</InstanceID>'
           '<NextURI>${escapeXml(nextUri)}</NextURI>'
           '<NextURIMetaData>${escapeXml(nextDidlMetadata)}'
           '</NextURIMetaData>',
@@ -354,7 +354,7 @@ class AvTransportClient {
   }) {
     return buildSoapEnvelope(
       action: 'Next',
-      arguments: '<InstanceID>$instanceId</InstanceID>',
+      arguments: '<InstanceID>${escapeXml(instanceId)}</InstanceID>',
     );
   }
 
@@ -364,7 +364,7 @@ class AvTransportClient {
   }) {
     return buildSoapEnvelope(
       action: 'Previous',
-      arguments: '<InstanceID>$instanceId</InstanceID>',
+      arguments: '<InstanceID>${escapeXml(instanceId)}</InstanceID>',
     );
   }
 
@@ -375,7 +375,7 @@ class AvTransportClient {
   }) {
     return buildSoapEnvelope(
       action: 'Play',
-      arguments: '<InstanceID>$instanceId</InstanceID>'
+      arguments: '<InstanceID>${escapeXml(instanceId)}</InstanceID>'
           '<Speed>${escapeXml(speed)}</Speed>',
     );
   }
@@ -386,7 +386,7 @@ class AvTransportClient {
   }) {
     return buildSoapEnvelope(
       action: 'Pause',
-      arguments: '<InstanceID>$instanceId</InstanceID>',
+      arguments: '<InstanceID>${escapeXml(instanceId)}</InstanceID>',
     );
   }
 
@@ -394,7 +394,7 @@ class AvTransportClient {
   static String buildStopEnvelope({String instanceId = defaultInstanceId}) {
     return buildSoapEnvelope(
       action: 'Stop',
-      arguments: '<InstanceID>$instanceId</InstanceID>',
+      arguments: '<InstanceID>${escapeXml(instanceId)}</InstanceID>',
     );
   }
 
@@ -406,7 +406,7 @@ class AvTransportClient {
   }) {
     return buildSoapEnvelope(
       action: 'Seek',
-      arguments: '<InstanceID>$instanceId</InstanceID>'
+      arguments: '<InstanceID>${escapeXml(instanceId)}</InstanceID>'
           '<Unit>${escapeXml(unit)}</Unit>'
           '<Target>${formatUpnpDuration(position)}</Target>',
     );
@@ -418,7 +418,7 @@ class AvTransportClient {
   }) {
     return buildSoapEnvelope(
       action: 'GetTransportInfo',
-      arguments: '<InstanceID>$instanceId</InstanceID>',
+      arguments: '<InstanceID>${escapeXml(instanceId)}</InstanceID>',
     );
   }
 
@@ -428,7 +428,7 @@ class AvTransportClient {
   }) {
     return buildSoapEnvelope(
       action: 'GetPositionInfo',
-      arguments: '<InstanceID>$instanceId</InstanceID>',
+      arguments: '<InstanceID>${escapeXml(instanceId)}</InstanceID>',
     );
   }
 
@@ -438,7 +438,7 @@ class AvTransportClient {
   }) {
     return buildSoapEnvelope(
       action: 'GetMediaInfo',
-      arguments: '<InstanceID>$instanceId</InstanceID>',
+      arguments: '<InstanceID>${escapeXml(instanceId)}</InstanceID>',
     );
   }
 

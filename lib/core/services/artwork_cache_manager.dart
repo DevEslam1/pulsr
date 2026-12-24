@@ -313,9 +313,10 @@ class ArtworkCacheManager {
         final maxBytes = _maxCacheSizeMb * 1024 * 1024;
         final dirPath = _cacheDir!.path;
 
-        await Isolate.run(() {
+        final errors = await Isolate.run(() {
+          final isolateErrors = <String>[];
           final dir = Directory(dirPath);
-          if (!dir.existsSync()) return;
+          if (!dir.existsSync()) return isolateErrors;
           final entities = dir
               .listSync(followLinks: false)
               .whereType<File>()
@@ -333,8 +334,8 @@ class ArtworkCacheManager {
                 size: stat.size,
                 modifiedMs: stat.modified.millisecondsSinceEpoch,
               ));
-            } catch (e, st) {
-              ErrorLogger.log('Failed to stat artwork cache file', error: e, stackTrace: st, category: 'ArtworkCache');
+            } catch (e) {
+              isolateErrors.add('Failed to stat artwork cache file: $e');
             }
           }
 
@@ -348,12 +349,16 @@ class ArtworkCacheManager {
               try {
                 item.file.deleteSync();
                 currentSize -= item.size;
-              } catch (e, st) {
-                ErrorLogger.log('Failed to evict artwork cache file', error: e, stackTrace: st, category: 'ArtworkCache');
+              } catch (e) {
+                isolateErrors.add('Failed to evict artwork cache file: $e');
               }
             }
           }
+          return isolateErrors;
         });
+        for (final message in errors) {
+          ErrorLogger.log(message, category: 'ArtworkCache');
+        }
       } while (_pendingClean);
     } catch (e, st) {
       ErrorLogger.log('Failed to enforce disk limit in background isolate',

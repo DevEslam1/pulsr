@@ -96,6 +96,13 @@ class FtpControlConnection {
   /// commands at all so a `PASS` cannot leak.
   Future<void> send(String command) async {
     if (!isHealthy) throw const FtpClosedError();
+    if (command.contains('\r') ||
+        command.contains('\n') ||
+        command.contains('\u0000')) {
+      throw ArgumentError(
+        'FTP command must not contain CR, LF, or NUL characters.',
+      );
+    }
     try {
       _socket.add(utf8.encode('$command\r\n'));
       await _socket.flush().timeout(_timeout);

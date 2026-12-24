@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../config/app_config.dart';
+import '../network/network_access_guard.dart';
 import '../network/remote_target_policy.dart';
 
 /// Verdict of one cheap pre-flight request against a resolved media URL.
@@ -202,6 +203,10 @@ class StreamUrlVerifier {
       }
     }
 
+    if (await NetworkAccessGuard.isBlocked(category: 'StreamUrlVerifier')) {
+      return const StreamUrlProbe.unknown('offline_mode');
+    }
+
     HttpClientRequest? request;
     try {
       final initialUri = Uri.tryParse(url);
@@ -220,10 +225,12 @@ class StreamUrlVerifier {
         if (userAgent != null && userAgent.isNotEmpty) {
           request.headers.set(HttpHeaders.userAgentHeader, userAgent);
         }
-        if (referer != null && referer.isNotEmpty) {
+        final isHttps = currentUri.scheme.toLowerCase() == 'https';
+        if (isHttps && referer != null && referer.isNotEmpty) {
           request.headers.set(HttpHeaders.refererHeader, referer);
         }
-        if (cookie != null &&
+        if (isHttps &&
+            cookie != null &&
             cookie.isNotEmpty &&
             isProbeable(currentUri.toString())) {
           request.headers.set(HttpHeaders.cookieHeader, cookie);

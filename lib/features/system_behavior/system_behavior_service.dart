@@ -340,6 +340,7 @@ class SystemBehaviorService with WidgetsBindingObserver {
     if (!subscribeInterruptions) return;
     try {
       final AudioSession session = await AudioSession.instance;
+      if (_disposed) return;
       _interruptionSub = session.interruptionEventStream.listen(
         _onInterruptionEvent,
         onError: (Object error, StackTrace stackTrace) {
@@ -426,8 +427,10 @@ class SystemBehaviorService with WidgetsBindingObserver {
               );
     _fade.cancelTimer();
     await _fade.restore();
+    if (_disposed) return false;
     if (_usbReleasedForFocusLoss) {
       await _reclaimUsb();
+      if (_disposed) return false;
     }
     if (decision != InterruptionDecision.resume) return false;
     await _resume();

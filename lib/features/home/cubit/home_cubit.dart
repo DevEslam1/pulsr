@@ -375,10 +375,13 @@ class HomeCubit extends PulsrCubit<HomeState> {
     }
   }
 
-  /// Clears cached category futures, forces a refetch for [category], and bumps
+  /// Evicts the cached future for [category], forces a refetch, and bumps
   /// [HomeState.refreshEpoch] so listeners rebind to the new future.
   Future<List<YtmTrack>> refreshCategory(String category) {
-    clearCache();
+    _categoryTokens[category] = (_categoryTokens[category] ?? 0) + 1;
+    _inFlightCategories.remove(category);
+    _categoryFutures.remove(category);
+    _categoryFetchTimestamps.remove(category);
     final future = categoryFuture(category);
     if (!isClosed) {
       safeEmit(state.copyWith(refreshEpoch: state.refreshEpoch + 1));

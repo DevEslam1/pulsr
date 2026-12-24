@@ -124,6 +124,9 @@ abstract final class RemoteTargetPolicy {
     }
     final zoneIdx = lower.indexOf('%');
     if (zoneIdx != -1) lower = lower.substring(0, zoneIdx);
+    if (lower.endsWith('.')) {
+      lower = lower.substring(0, lower.length - 1);
+    }
     if (lower.isEmpty) return true;
     if (lower == 'localhost' || lower.endsWith('.localhost')) return true;
     if (lower.endsWith('.local')) return true;
@@ -175,6 +178,31 @@ abstract final class RemoteTargetPolicy {
     }
     if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0d && b[3] == 0xb8) {
       return true;
+    }
+
+    // NAT64 local-use prefix (64:ff9b:1::/48, RFC 8215).
+    final isNat64Base =
+        b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b;
+    if (isNat64Base && b[4] == 0x00 && b[5] == 0x01) {
+      return true;
+    }
+
+    // NAT64 well-known prefix (64:ff9b::/96, RFC 6052).
+    if (isNat64Base &&
+        b[4] == 0 &&
+        b[5] == 0 &&
+        b[6] == 0 &&
+        b[7] == 0 &&
+        b[8] == 0 &&
+        b[9] == 0 &&
+        b[10] == 0 &&
+        b[11] == 0) {
+      return isUnsafeIpv4('${b[12]}.${b[13]}.${b[14]}.${b[15]}');
+    }
+
+    // 6to4 prefix (2002::/16, RFC 3056) embeds IPv4 in bytes 2..5.
+    if (b[0] == 0x20 && b[1] == 0x02) {
+      return isUnsafeIpv4('${b[2]}.${b[3]}.${b[4]}.${b[5]}');
     }
 
     // IPv4-mapped (::ffff:a.b.c.d), IPv4-compatible (::a.b.c.d),
@@ -290,15 +318,28 @@ abstract final class RemoteTargetPolicy {
         '${(low >> 8) & 0xff}.${low & 0xff}';
   }
 
+  static final RegExp _numericIpv4Part =
+      RegExp(r'^(?:0[xX][0-9a-fA-F]+|[0-9]+)$');
+
   /// True when [host] is an IPv4 literal in private, loopback, link-local,
-  /// CGNAT or unspecified space.
+  /// CGNAT or unspecified space, or a non-canonical numeric IPv4 form
+  /// (octal leading zero, hex, single integer, or short 2/3-part form).
   static bool isUnsafeIpv4(String host) {
     final parts = host.split('.');
-    if (parts.length != 4) return false;
+    if (parts.isEmpty || parts.length > 4) return false;
+    if (!parts.every(_numericIpv4Part.hasMatch)) return false;
+
+    // Short (127.1, 127.0.1), single-integer (2130706433), or hex (0x7f000001)
+    // literals are non-canonical IPv4 forms that resolvers may still accept.
+    if (parts.length != 4) return true;
+
     final octets = <int>[];
     for (final part in parts) {
+      if (part.startsWith('0x') || part.startsWith('0X')) return true;
+      // Reject leading zeros (octal ambiguity such as 0177.0.0.1).
+      if (part.length > 1 && part.startsWith('0')) return true;
       final value = int.tryParse(part);
-      if (value == null || value < 0 || value > 255) return false;
+      if (value == null || value < 0 || value > 255) return true;
       octets.add(value);
     }
     final a = octets[0];

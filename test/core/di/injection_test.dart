@@ -110,6 +110,7 @@ void main() {
     test('ready when the required singletons resolve synchronously', () {
       getIt.registerSingleton<PulsrAudioHandler>(_MockAudioHandler());
       getIt.registerSingleton<PlayerCubit>(_MockPlayerCubit());
+      getIt.registerSingleton<DownloadsCubit>(_MockDownloadsCubit());
       if (AppConfig.ytmEnabled) {
         getIt.registerSingleton<YtmDownloadCubit>(_MockYtmDownloadCubit());
       }
@@ -127,6 +128,7 @@ void main() {
       final completer = Completer<PulsrAudioHandler>();
       getIt.registerSingletonAsync<PulsrAudioHandler>(() => completer.future);
       getIt.registerSingleton<PlayerCubit>(_MockPlayerCubit());
+      getIt.registerSingleton<DownloadsCubit>(_MockDownloadsCubit());
       if (AppConfig.ytmEnabled) {
         getIt.registerSingleton<YtmDownloadCubit>(_MockYtmDownloadCubit());
       }
@@ -143,6 +145,7 @@ void main() {
       final completer = Completer<PulsrAudioHandler>();
       getIt.registerSingletonAsync<PulsrAudioHandler>(() => completer.future);
       getIt.registerSingleton<PlayerCubit>(_MockPlayerCubit());
+      getIt.registerSingleton<DownloadsCubit>(_MockDownloadsCubit());
 
       if (AppConfig.ytmEnabled) {
         getIt.registerSingleton<YtmDownloadCubit>(_MockYtmDownloadCubit());
@@ -174,6 +177,7 @@ void main() {
         }
         getIt.registerSingleton<PulsrAudioHandler>(_MockAudioHandler());
         getIt.registerSingleton<PlayerCubit>(_MockPlayerCubit());
+      getIt.registerSingleton<DownloadsCubit>(_MockDownloadsCubit());
         if (AppConfig.ytmEnabled) {
           getIt.registerSingleton<YtmDownloadCubit>(_MockYtmDownloadCubit());
         }

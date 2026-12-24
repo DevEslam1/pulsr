@@ -12,12 +12,19 @@ import 'package:pulsr/domain/models/ytm_track.dart';
 import 'package:pulsr/domain/repositories/smart_playlist_engine_interface.dart';
 import 'package:pulsr/domain/usecases/playlist_usecases.dart';
 import 'package:pulsr/data/repositories/music_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MockYtmService extends Mock implements YtmService {}
 
 class MockSmartPlaylistEngine extends Mock implements ISmartPlaylistEngine {}
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   group('SpotifyImporterService URL Parsing', () {
     test('extracts valid 22-char ID from standard web URL', () {
       const url =

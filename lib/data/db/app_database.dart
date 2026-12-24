@@ -254,13 +254,13 @@ class AppDatabase extends _$AppDatabase {
   static Future<void> _createV11Constraints(
       Future<void> Function(String) executeSql,
       {AppDatabase? db}) async {
-    // Add index on lower(path) first to make dedup queries orders of magnitude faster
-    await executeSql(
-      "CREATE INDEX IF NOT EXISTS idx_songs_lower_path ON songs (lower(path)) WHERE source = 'local' AND path != '';",
-    );
-
     try {
       await executeSql('SAVEPOINT v11_migration;');
+
+      // Add index on lower(path) first to make dedup queries orders of magnitude faster
+      await executeSql(
+        "CREATE INDEX IF NOT EXISTS idx_songs_lower_path ON songs (lower(path)) WHERE source = 'local' AND path != '';",
+      );
 
       // Collapse duplicate local rows for the exact (path, cue window) the
       // UNIQUE index below covers. Grouping by lower(path) also dedups

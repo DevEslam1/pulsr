@@ -384,23 +384,19 @@ class RemoteCacheStore {
   Future<void> clear() async {
     await ensureInitialized();
     _clearGeneration++;
-    while (_activeSinks.isNotEmpty ||
-        _inFlight.isNotEmpty ||
-        _commitQueues.isNotEmpty) {
-      for (final sink in _activeSinks.toList(growable: false)) {
-        await sink.abort();
-        _activeSinks.remove(sink);
-      }
-      for (final future in _inFlight.values.toList(growable: false)) {
-        try {
-          await future;
-        } catch (_) {}
-      }
-      for (final future in _commitQueues.values.toList(growable: false)) {
-        try {
-          await future;
-        } catch (_) {}
-      }
+    for (final sink in _activeSinks.toList(growable: false)) {
+      await sink.abort();
+      _activeSinks.remove(sink);
+    }
+    for (final future in _inFlight.values.toList(growable: false)) {
+      try {
+        await future;
+      } catch (_) {}
+    }
+    for (final future in _commitQueues.values.toList(growable: false)) {
+      try {
+        await future;
+      } catch (_) {}
     }
     await _index?.waitForIdle();
     _pinnedKeys.clear();

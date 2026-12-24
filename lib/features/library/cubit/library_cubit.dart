@@ -353,6 +353,7 @@ class LibraryCubit extends PulsrCubit<LibraryState> {
           );
         }
       }).catchError((_) {
+        if (isClosed || token != _songsToken) return;
         if (snapshotPage != null) {
           LibraryCacheManager().saveSnapshot(
             songs: snapshotPage,
@@ -819,7 +820,9 @@ class LibraryCubit extends PulsrCubit<LibraryState> {
         }
       } finally {
         for (final id in targetIds) {
-          _pendingFavoriteTargets.remove(id);
+          if (_pendingFavoriteTargets[id] == targetFavorite) {
+            _pendingFavoriteTargets.remove(id);
+          }
         }
       }
       return;
@@ -894,7 +897,10 @@ class LibraryCubit extends PulsrCubit<LibraryState> {
     }
     try {
       final excludedRes = await _folderUseCases.getExcludedFolders();
-      final excluded = excludedRes.fold((_) => <String>[], (r) => r);
+      final excluded = excludedRes.fold(
+        (_) => _lastExcludedFolders,
+        (r) => r,
+      );
       if (isClosed) return;
       final res = await repo
           .watchAllSongs(limit: selectAllCap, excludedFolders: excluded)

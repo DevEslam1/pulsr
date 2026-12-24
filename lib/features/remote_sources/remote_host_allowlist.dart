@@ -48,6 +48,42 @@ class RemoteHostAllowlist {
   bool allowHost(String host) {
     final normalized = host.trim().toLowerCase();
     if (normalized.isEmpty) return false;
+    final bare = (normalized.startsWith('[') && normalized.endsWith(']'))
+        ? normalized.substring(1, normalized.length - 1).trim()
+        : normalized;
+    if (bare.isEmpty) return false;
+    if (bare == 'localhost' || bare.endsWith('.localhost')) return false;
+
+    if (bare.contains(':')) {
+      final zoneIdx = bare.indexOf('%');
+      final ipv6 = zoneIdx == -1 ? bare : bare.substring(0, zoneIdx);
+      final List<int> bytes;
+      try {
+        bytes = Uri.parseIPv6Address(ipv6);
+      } on FormatException {
+        return false;
+      }
+      final allZeroPrefix = bytes.sublist(0, 15).every((b) => b == 0);
+      if (allZeroPrefix && (bytes[15] == 0 || bytes[15] == 1)) return false;
+      if (bytes[0] == 0xfe && (bytes[1] & 0xc0) == 0x80) return false;
+      _hostsBySource['host:$normalized'] = normalized;
+      return true;
+    }
+
+    if (bare.startsWith('.') || bare.endsWith('.') || bare.contains('..')) {
+      return false;
+    }
+    final labels = bare.split('.');
+    if (labels.length < 2 || labels.any((l) => l.isEmpty)) return false;
+
+    if (RemoteTargetPolicy.isIpLiteral(bare)) {
+      final octets = labels.map(int.parse).toList(growable: false);
+      if (octets[0] == 127) return false; // 127.0.0.0/8 loopback
+      if (octets[0] == 169 && octets[1] == 254) {
+        return false; // 169.254.0.0/16 link-local / metadata
+      }
+    }
+
     _hostsBySource['host:$normalized'] = normalized;
     return true;
   }

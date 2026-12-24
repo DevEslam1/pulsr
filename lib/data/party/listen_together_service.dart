@@ -11,6 +11,7 @@ import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../core/constants/prefs_keys.dart';
 import '../../core/di/injection.dart';
+import '../../core/network/network_access_guard.dart';
 import '../../core/network/remote_target_policy.dart';
 import '../../core/services/ytm_account_service.dart';
 import '../../core/utils/error_logger.dart';
@@ -181,7 +182,9 @@ class ListenTogetherService {
       _activeCode = savedCode;
       _activeToken = savedToken;
       _activeServerBase = serverBase;
-      unawaited(_connectWebSocket());
+      if (!await NetworkAccessGuard.isBlocked(category: 'PARTY')) {
+        unawaited(_connectWebSocket());
+      }
     }
 
     _bindPlayerCubitEvents();
@@ -212,10 +215,50 @@ class ListenTogetherService {
     return 'https://$url';
   }
 
+  static bool _isAllowedLocalDevHost(String rawHost) {
+    var host = rawHost.trim().toLowerCase();
+    if (host.startsWith('[') && host.endsWith(']')) {
+      host = host.substring(1, host.length - 1).trim();
+    }
+    if (host.endsWith('.')) {
+      host = host.substring(0, host.length - 1);
+    }
+    if (host == 'localhost' || host == '127.0.0.1' || host == '::1') {
+      return true;
+    }
+    final parts = host.split('.');
+    if (parts.length != 4) return false;
+    final octets = <int>[];
+    for (final part in parts) {
+      if (part.isEmpty || (part.length > 1 && part.startsWith('0'))) {
+        return false;
+      }
+      final val = int.tryParse(part);
+      if (val == null || val < 0 || val > 255) return false;
+      octets.add(val);
+    }
+    final a = octets[0];
+    final b = octets[1];
+    // Explicitly reject link-local (169.254.0.0/16), unspecified (0.0.0.0/8),
+    // and multicast/reserved (224.0.0.0/4+).
+    if (a == 0 || (a == 169 && b == 254) || a >= 224) return false;
+    // Allow RFC-1918 LAN only: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16.
+    if (a == 10) return true;
+    if (a == 172 && b >= 16 && b <= 31) return true;
+    if (a == 192 && b == 168) return true;
+    return false;
+  }
+
+  static String _sanitizeErrorBody(String body) {
+    final compact = body.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (compact.isEmpty) return 'Unknown error';
+    return compact.length > 160 ? '${compact.substring(0, 160)}...' : compact;
+  }
+
   /// Validates a candidate server URL against [RemoteTargetPolicy].
   ///
   /// Rejects insecure `http://` targets unless they target an explicit local or
-  /// LAN address (such as localhost or private RFC-1918 space for local dev).
+  /// RFC-1918 LAN address (localhost, 127.0.0.1, ::1, 10/8, 172.16/12, 192.168/16).
   static bool isValidServerUrl(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return false;
@@ -224,11 +267,12 @@ class ListenTogetherService {
     if (uri == null || uri.host.isEmpty) return false;
     final scheme = uri.scheme.toLowerCase();
     if (scheme != 'http' && scheme != 'https') return false;
-    final isLocal = RemoteTargetPolicy.isUnsafeHost(uri.host);
+    final isLocalDev = _isAllowedLocalDevHost(uri.host);
+    if (scheme == 'http' && !isLocalDev) return false;
     final verdict = RemoteTargetPolicy.classify(
       normalized,
-      requireHttps: !isLocal,
-      allowedHostSuffixes: isLocal ? {uri.host} : const {},
+      requireHttps: !isLocalDev,
+      allowedHostSuffixes: isLocalDev ? {uri.host} : const {},
     );
     return verdict == RemoteTargetVerdict.allowed;
   }
@@ -309,6 +353,11 @@ class ListenTogetherService {
   /// Create a new party on the party server.
   Future<String> createParty({String? nickname, int maxMembers = 5}) async {
     lastError.value = null;
+    if (await NetworkAccessGuard.isBlocked(category: 'PARTY')) {
+      const err = 'Listen Together is unavailable in offline-only mode.';
+      lastError.value = err;
+      throw Exception(err);
+    }
     final serverBase = await getServerUrl();
     final identity = await _buildIdentity(nickname);
 
@@ -329,7 +378,8 @@ class ListenTogetherService {
 
     final respBody = utf8.decode(resp.bodyBytes, allowMalformed: true);
     if (resp.statusCode != 200 && resp.statusCode != 201) {
-      final err = 'Failed to create party (${resp.statusCode}): $respBody';
+      final err =
+          'Failed to create party (${resp.statusCode}): ${_sanitizeErrorBody(respBody)}';
       lastError.value = err;
       throw Exception(err);
     }
@@ -347,6 +397,11 @@ class ListenTogetherService {
   /// Join an existing party with a 6-character room code.
   Future<String> joinParty(String code, {String? nickname}) async {
     lastError.value = null;
+    if (await NetworkAccessGuard.isBlocked(category: 'PARTY')) {
+      const err = 'Listen Together is unavailable in offline-only mode.';
+      lastError.value = err;
+      throw Exception(err);
+    }
     final cleanedCode =
         code.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
     if (cleanedCode.length != 6) {
@@ -375,7 +430,8 @@ class ListenTogetherService {
 
     final respBody = utf8.decode(resp.bodyBytes, allowMalformed: true);
     if (resp.statusCode != 200) {
-      final err = 'Failed to join party (${resp.statusCode}): $respBody';
+      final err =
+          'Failed to join party (${resp.statusCode}): ${_sanitizeErrorBody(respBody)}';
       lastError.value = err;
       throw Exception(err);
     }
@@ -432,7 +488,10 @@ class ListenTogetherService {
           error: e, stackTrace: st, category: 'PARTY');
     }
 
-    if (notifyServer && code != null && token != null) {
+    if (notifyServer &&
+        code != null &&
+        token != null &&
+        !await NetworkAccessGuard.isBlocked(category: 'PARTY')) {
       try {
         final url = Uri.parse('$serverBase/api/parties/$code/leave');
         await _httpClient.post(

@@ -59,6 +59,7 @@ extension PulsrAudioQueueCrossfade on PulsrAudioQueueEngine {
       _crossfadeStartInFlight = false;
       return;
     }
+    bool claimReleased = false;
     try {
       return await _crossfadeManager.protect(() async {
         if (_crossfadeManager.isCrossfading) return;
@@ -184,6 +185,7 @@ extension PulsrAudioQueueCrossfade on PulsrAudioQueueEngine {
                 'Inactive player not ready for crossfade (state: $ps); falling back to direct transition',
                 category: 'AudioHandler');
             await _cleanupSelfAbortedCrossfade(initialActiveVolume);
+            _preCrossfadeVolume = null;
             await playSongAt(nextIndex);
             return;
           }
@@ -199,6 +201,7 @@ extension PulsrAudioQueueCrossfade on PulsrAudioQueueEngine {
                   'Inactive player under-buffered for crossfade; falling back to direct transition',
                   category: 'AudioHandler');
               await _cleanupSelfAbortedCrossfade(initialActiveVolume);
+              _preCrossfadeVolume = null;
               await playSongAt(nextIndex);
               return;
             }
@@ -241,6 +244,7 @@ extension PulsrAudioQueueCrossfade on PulsrAudioQueueEngine {
                 'Crossfade arbitration chose a hard transition: ${decision.reason}',
                 category: 'AudioHandler');
             await _cleanupSelfAbortedCrossfade(initialActiveVolume);
+            _preCrossfadeVolume = null;
             await playSongAt(nextIndex);
             return;
           }
@@ -434,6 +438,7 @@ extension PulsrAudioQueueCrossfade on PulsrAudioQueueEngine {
           // Release the crossfade claim before scheduling lookahead preload so
           // preloadNext() can acquire PlayerClaim.prefetch on the newly-inactive player.
           _tripleBufferPipeline.releaseInactive(PlayerClaim.crossfade);
+          claimReleased = true;
           _scheduleLookaheadPreload(resolvedIndex);
         } catch (e, st) {
           ErrorLogger.log('Error during crossfade playback',
@@ -446,6 +451,7 @@ extension PulsrAudioQueueCrossfade on PulsrAudioQueueEngine {
             }
             await _crossfadeManager.cancel(_inactivePlayer, _activePlayer,
                 restoreVolume: _volume);
+            _preCrossfadeVolume = null;
             if (nextIndex >= 0 && nextIndex < _songs.length) {
               try {
                 await playSongAt(nextIndex);
@@ -476,7 +482,9 @@ extension PulsrAudioQueueCrossfade on PulsrAudioQueueEngine {
       });
     } finally {
       _crossfadeStartInFlight = false;
-      _tripleBufferPipeline.releaseInactive(PlayerClaim.crossfade);
+      if (!claimReleased) {
+        _tripleBufferPipeline.releaseInactive(PlayerClaim.crossfade);
+      }
     }
   }
 }

@@ -1,7 +1,7 @@
 // lib/data/audio/network_quality_indicator.dart
 import 'dart:async';
 
-/// Samples download speed every 5s and provides 1-4 signal strength bars.
+/// Tracks download speed and provides 1-4 signal strength bars.
 class NetworkQualityIndicator {
   int _currentBars = 4; // 1 to 4
   int get currentBars => _currentBars;
@@ -13,13 +13,7 @@ class NetworkQualityIndicator {
       StreamController<int>.broadcast();
   Stream<int> get barsStream => _barsController.stream;
 
-  Timer? _timer;
-
-  NetworkQualityIndicator() {
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
-      _evaluateQuality();
-    });
-  }
+  NetworkQualityIndicator();
 
   void reportBytesDownloaded(int bytes, Duration elapsed) {
     if (elapsed.inMilliseconds <= 0) return;
@@ -48,7 +42,6 @@ class NetworkQualityIndicator {
   }
 
   void dispose() {
-    _timer?.cancel();
     _barsController.close();
   }
 }

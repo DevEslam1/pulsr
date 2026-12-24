@@ -153,6 +153,7 @@ Future<void> _configureDependenciesImpl({
       ErrorLogger.log('PulsrAudioHandler DI warm-up timed out or failed',
           error: e, stackTrace: st, category: 'DI');
     }
+    if (!identical(_initializationReady, readyCompleter)) return;
 
     if (audioHandlerReady) {
       try {
@@ -161,6 +162,7 @@ Future<void> _configureDependenciesImpl({
         ErrorLogger.log('PlayerCubit DI warm-up timed out or failed',
             error: e, stackTrace: st, category: 'DI');
       }
+      if (!identical(_initializationReady, readyCompleter)) return;
 
       // Run post-player warm-up concurrently to reduce cold-start latency.
       await Future.wait<void>([
@@ -169,6 +171,7 @@ Future<void> _configureDependenciesImpl({
         _warmUpAsync<FileIntentHandler>('FileIntentHandler'),
         _warmUpOverrideStores(),
       ]);
+      if (!identical(_initializationReady, readyCompleter)) return;
 
       try {
         await getIt.allReady().timeout(const Duration(seconds: 5));
@@ -176,10 +179,13 @@ Future<void> _configureDependenciesImpl({
         ErrorLogger.log('getIt.allReady() warm-up timed out or failed',
             error: e, stackTrace: st, category: 'DI');
       }
+      if (!identical(_initializationReady, readyCompleter)) return;
     } else {
       // Audio handler failed; skip dependent warm-ups to prevent a 27s stall.
       await _warmUpOverrideStores();
+      if (!identical(_initializationReady, readyCompleter)) return;
     }
+    if (!identical(_initializationReady, readyCompleter)) return;
     validateDependencies(getIt);
     if (!getIt.isRegistered<_DiConfiguredMarker>()) {
       getIt.registerSingleton<_DiConfiguredMarker>(const _DiConfiguredMarker());
@@ -264,6 +270,7 @@ Future<void> _awaitDependency<T extends Object>() async {
 bool get appDependenciesReady =>
     _isSingletonReady<PulsrAudioHandler>() &&
     _isSingletonReady<PlayerCubit>() &&
+    _isSingletonReady<DownloadsCubit>() &&
     (!AppConfig.ytmEnabled || _isSingletonReady<YtmDownloadCubit>());
 
 /// Awaits the app-shell singletons that [PulsrApp] looks up synchronously.

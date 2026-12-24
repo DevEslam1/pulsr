@@ -618,6 +618,7 @@ class DlnaRendererService extends ChangeNotifier {
 
   Future<void> _preQueueNextTrack() async {
     if (_disposed || _queue.isEmpty || _queueIndex + 1 >= _queue.length) return;
+    final op = _opSequence;
     final client = _avTransport;
     final device = _selectedDevice;
     if (client == null || device == null) return;
@@ -632,7 +633,9 @@ class DlnaRendererService extends ChangeNotifier {
           _mediaServer.isRunning) {
         final file = File(upcoming.path!);
         if (!await file.exists()) return;
+        if (_disposed || op != _opSequence) return;
         size = await file.length();
+        if (_disposed || op != _opSequence) return;
         final nextToken = MediaHttpServer.newToken();
         _mediaServer.register(nextToken, MediaSource.file(upcoming.path!));
         if (_nextToken != null) _mediaServer.unregister(_nextToken!);
@@ -646,6 +649,7 @@ class DlnaRendererService extends ChangeNotifier {
               !await _isAllowedMediaUrl(nextUrl, device: device))) {
         return;
       }
+      if (_disposed || op != _opSequence) return;
       final metadata = AvTransportClient.buildDidlLiteMetadata(
         url: nextUrl,
         title: upcoming.title ?? nextUrl,
@@ -737,8 +741,14 @@ class DlnaRendererService extends ChangeNotifier {
     final client = _avTransport;
     if (_disposed || client == null) return;
     if (_queue.isNotEmpty && _queueIndex + 1 < _queue.length) {
-      _queueIndex++;
-      await _playQueueTrack(_queue[_queueIndex]);
+      if (_advancingQueue) return;
+      _advancingQueue = true;
+      try {
+        _queueIndex++;
+        await _playQueueTrack(_queue[_queueIndex]);
+      } finally {
+        _advancingQueue = false;
+      }
       return;
     }
     final callback = onNextRequested;
@@ -780,14 +790,16 @@ class DlnaRendererService extends ChangeNotifier {
     final client = _avTransport;
     if (_disposed || client == null) return;
     if (_state != DlnaState.playing && _state != DlnaState.buffering) return;
+    final op = _opSequence;
     try {
       await client.pause();
-      if (_disposed) return;
+      if (_disposed || op != _opSequence) return;
       _state = DlnaState.paused;
       _consecutiveStoppedPolls = 0;
       notifyListeners();
       if (_pollTimer == null) _startPolling();
     } catch (error, stackTrace) {
+      if (_disposed || op != _opSequence) return;
       _fail(error, stackTrace, 'DLNA pause failed');
     }
   }
@@ -797,15 +809,17 @@ class DlnaRendererService extends ChangeNotifier {
     final client = _avTransport;
     if (_disposed || client == null) return;
     if (_state != DlnaState.paused && _state != DlnaState.buffering) return;
+    final op = _opSequence;
     try {
       await client.play();
-      if (_disposed) return;
+      if (_disposed || op != _opSequence) return;
       _state = DlnaState.playing;
       _pollFailures = 0;
       _consecutiveStoppedPolls = 0;
       notifyListeners();
       _startPolling();
     } catch (error, stackTrace) {
+      if (_disposed || op != _opSequence) return;
       _fail(error, stackTrace, 'DLNA resume failed');
     }
   }
@@ -842,13 +856,15 @@ class DlnaRendererService extends ChangeNotifier {
   Future<void> seek(Duration target) async {
     final client = _avTransport;
     if (_disposed || client == null) return;
+    final op = _opSequence;
     final clamped = target.isNegative ? Duration.zero : target;
     try {
       await client.seek(clamped);
-      if (_disposed) return;
+      if (_disposed || op != _opSequence) return;
       _position = clamped;
       notifyListeners();
     } catch (error, stackTrace) {
+      if (_disposed || op != _opSequence) return;
       _fail(error, stackTrace, 'DLNA seek failed');
     }
   }
@@ -981,6 +997,7 @@ class DlnaRendererService extends ChangeNotifier {
       }
       notifyListeners();
     } catch (error, stackTrace) {
+      if (_disposed || op != _opSequence) return;
       _pollFailures += 1;
       ErrorLogger.log(
         'DLNA position poll failed',

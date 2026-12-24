@@ -350,9 +350,11 @@ class SettingsCubit extends PulsrCubit<SettingsState>
       ErrorLogger.log('Failed to reload SharedPreferences from disk',
           error: e, stackTrace: st, category: 'SettingsCubit');
     }
-    _proxyPasswordLoaded = false;
-    _proxyPassword = '';
-    _dirtyFields.clear();
+    await _loadMutex.protect(() async {
+      _proxyPasswordLoaded = false;
+      _proxyPassword = '';
+      _dirtyFields.clear();
+    });
     await _loadPreferences();
     if (!isClosed && getIt.isRegistered<PulsrAudioHandler>()) {
       final handler = getIt<PulsrAudioHandler>();
@@ -480,12 +482,20 @@ class SettingsCubit extends PulsrCubit<SettingsState>
 
   @override
   Future<void> setCrossfade(double seconds) async {
+    final previousState = state;
     final result = _applyCrossfadePreview(seconds);
     if (result.blocked) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(_keyCrossfade, result.clamped);
-    if (result.clearedGapless) {
-      await prefs.setBool(_keyGapless, false);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(_keyCrossfade, result.clamped);
+      if (result.clearedGapless) {
+        await prefs.setBool(_keyGapless, false);
+      }
+    } catch (e, st) {
+      ErrorLogger.log('Failed to persist crossfade setting',
+          error: e, stackTrace: st, category: 'SettingsCubit');
+      safeEmit(previousState.copyWith(
+          error: uiError('Failed to persist settings: $e')));
     }
   }
 

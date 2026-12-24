@@ -42,6 +42,8 @@ class BpmDetector {
   final Map<String, TrackAnalysis> _cache = {};
   late final Future<void> ready;
   Future<void> _persistChain = Future<void>.value();
+  Timer? _persistTimer;
+  static const Duration persistDebounce = Duration(seconds: 3);
 
   BpmDetector() {
     ready = _load();
@@ -50,14 +52,15 @@ class BpmDetector {
   /// Gets cached [TrackAnalysis] for a given track id or key.
   TrackAnalysis? getCachedAnalysis(String trackId) => _cache[trackId];
 
-  /// Stores or updates [TrackAnalysis] in memory and persists to local storage.
+  /// Stores or updates [TrackAnalysis] in memory and schedules a debounced
+  /// persist to local storage.
   Future<void> cacheAnalysis(String trackId, TrackAnalysis analysis) async {
     await ready;
     if (trackId.isEmpty) return;
     _cache.remove(trackId);
     _cache[trackId] = analysis;
     _trimCache();
-    await _persist();
+    _schedulePersist();
   }
 
   /// Estimates or derives a [TrackAnalysis] using provided metadata or waveform heuristics.
@@ -247,6 +250,14 @@ class BpmDetector {
       ErrorLogger.log('Failed to load BPM detector analysis cache',
           error: e, stackTrace: st, category: 'BpmDetector');
     }
+  }
+
+  void _schedulePersist() {
+    _persistTimer?.cancel();
+    _persistTimer = Timer(persistDebounce, () {
+      _persistTimer = null;
+      unawaited(_persist());
+    });
   }
 
   Future<void> _persist() {

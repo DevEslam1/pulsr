@@ -23,6 +23,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import '../network/network_access_guard.dart';
 import '../utils/ytm_rate_limiter.dart';
 import '../utils/error_logger.dart';
 
@@ -101,6 +102,7 @@ class YtmOAuthService {
   );
 
   http.Client? _client;
+  bool _usingDebugClient = false;
   http.Client get _httpClient => _client ??= http.Client();
   final AsyncMutex _storageMutex = AsyncMutex();
 
@@ -110,6 +112,7 @@ class YtmOAuthService {
       _client?.close();
     }
     _client = client;
+    _usingDebugClient = true;
   }
 
   @visibleForTesting
@@ -200,6 +203,11 @@ class YtmOAuthService {
 
   /// Requests a device + user code. [scope] defaults to the YouTube scope.
   Future<OAuthDeviceCode> requestDeviceCode() async {
+    if (!_usingDebugClient &&
+        await NetworkAccessGuard.isBlocked(category: 'YtmOAuth')) {
+      throw const OAuthException(
+          'offline_mode', 'Network access is disabled in offline-only mode.');
+    }
     final res = await _httpClient
         .post(
           _deviceCodeEndpoint,
@@ -245,6 +253,10 @@ class YtmOAuthService {
     void Function()? onTick,
     bool Function()? isCancelled,
   }) async {
+    if (!_usingDebugClient &&
+        await NetworkAccessGuard.isBlocked(category: 'YtmOAuth')) {
+      return false;
+    }
     final generation = _authGeneration;
     var interval = code.intervalSeconds.clamp(1, 60);
     final deadline = code.requestedAt
@@ -255,6 +267,10 @@ class YtmOAuthService {
       }
       await Future.delayed(Duration(seconds: interval));
       if ((isCancelled?.call() ?? false) || generation != _authGeneration) {
+        return false;
+      }
+      if (!_usingDebugClient &&
+          await NetworkAccessGuard.isBlocked(category: 'YtmOAuth')) {
         return false;
       }
       onTick?.call();
