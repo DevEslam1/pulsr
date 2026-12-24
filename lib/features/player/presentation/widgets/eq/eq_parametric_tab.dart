@@ -98,24 +98,27 @@ extension _EqParametricTab on _EqualizerSheetState {
             child: BlocSelector<PlayerCubit, PlayerState, List<double>>(
               selector: (s) => s.eqPreset.gains,
               builder: (context, gains) => RepaintBoundary(
-                child: EqCurveVisualizer(
-                  gains: gains,
-                  activeColor: effectiveEnabled ? p.accent : p.textTertiary,
-                  height: 52,
-                  selectedBandIndex: _activeDraggedBandIndex,
-                  onGainChanged: effectiveEnabled
-                      ? (idx, gain) {
-                          context.read<PlayerCubit>().setBandGain(idx, gain);
-                          if (_autoPreampEnabled) {
-                            final updatedGains = List<double>.from(gains);
-                            if (idx >= 0 && idx < updatedGains.length) {
-                              updatedGains[idx] = gain;
+                child: ValueListenableBuilder<int?>(
+                  valueListenable: _activeDraggedBandIndex,
+                  builder: (context, selectedBandIndex, _) => EqCurveVisualizer(
+                    gains: gains,
+                    activeColor: effectiveEnabled ? p.accent : p.textTertiary,
+                    height: 52,
+                    selectedBandIndex: selectedBandIndex,
+                    onGainChanged: effectiveEnabled
+                        ? (idx, gain) {
+                            context.read<PlayerCubit>().setBandGain(idx, gain);
+                            if (_autoPreampEnabled) {
+                              final updatedGains = List<double>.from(gains);
+                              if (idx >= 0 && idx < updatedGains.length) {
+                                updatedGains[idx] = gain;
+                              }
+                              context.read<PlayerCubit>().setPreamp(
+                                  EqSheetMath.autoPreampFor(updatedGains));
                             }
-                            context.read<PlayerCubit>().setPreamp(
-                                EqSheetMath.autoPreampFor(updatedGains));
                           }
-                        }
-                      : null,
+                        : null,
+                  ),
                 ),
               ),
             ),

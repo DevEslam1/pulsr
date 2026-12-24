@@ -101,9 +101,31 @@ class _ShortcutMaterialPage<T> extends MaterialPage<T> {
 
   @override
   Route<T> createRoute(BuildContext context) {
+    // Disable ZoomPageTransitionsBuilder GPU snapshotting (allowSnapshotting:
+    // false) to prevent Impeller Vulkan offscreen-texture tile corruption on
+    // Android while keeping Android 14+ predictive-back intact.
     return _ShortcutMaterialPageRoute<T>(
       page: this,
-      allowSnapshotting: allowSnapshotting,
+      allowSnapshotting: false,
+    );
+  }
+}
+
+class _NoSnapshotMaterialPage<T> extends MaterialPage<T> {
+  const _NoSnapshotMaterialPage({
+    required super.child,
+    super.key,
+    super.restorationId,
+  });
+
+  @override
+  Route<T> createRoute(BuildContext context) {
+    return MaterialPageRoute<T>(
+      settings: this,
+      builder: (_) => child,
+      maintainState: maintainState,
+      fullscreenDialog: fullscreenDialog,
+      allowSnapshotting: false,
     );
   }
 }
@@ -190,7 +212,7 @@ Page<dynamic> _buildPulsrPageRoute({
       restorationId: restorationId,
     );
   }
-  return MaterialPage<void>(
+  return _NoSnapshotMaterialPage<void>(
     key: key,
     child: child,
     restorationId: restorationId,
@@ -204,7 +226,7 @@ Page<dynamic> _buildTabPage({
   required LocalKey key,
   required Widget child,
 }) {
-  return MaterialPage<void>(
+  return _NoSnapshotMaterialPage<void>(
     key: key,
     child: child,
     restorationId: key is ValueKey<String> ? key.value : null,
@@ -508,10 +530,9 @@ GoRouter createRouter(MediaScannerService scannerService,
       GoRoute(
         path: '/splash',
         name: 'splash',
-        pageBuilder: (context, state) => _buildPulsrPageRoute(
+        pageBuilder: (context, state) => NoTransitionPage<void>(
           key: state.pageKey,
           child: const SplashScreen(),
-          wrapShortcuts: false,
         ),
       ),
       GoRoute(
@@ -533,9 +554,23 @@ GoRouter createRouter(MediaScannerService scannerService,
           currentIndex: navigationShell.currentIndex,
           children: children,
         ),
-        builder: (context, state, navigationShell) {
-          return AppShell(navigationShell: navigationShell);
-        },
+        pageBuilder: (context, state, navigationShell) =>
+            CustomTransitionPage<void>(
+          key: state.pageKey,
+          child: AppShell(navigationShell: navigationShell),
+          transitionDuration: const Duration(milliseconds: 200),
+          reverseTransitionDuration: const Duration(milliseconds: 160),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            if (!context.motionEnabled) return child;
+            return FadeTransition(
+              opacity: CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOut,
+              ),
+              child: child,
+            );
+          },
+        ),
         branches: [
           // Tab 1: Home
           StatefulShellBranch(

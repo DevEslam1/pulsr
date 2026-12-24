@@ -1,6 +1,7 @@
 import 'package:injectable/injectable.dart';
 // lib/data/audio/headphone_profiles_repository.dart
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/prefs_keys.dart';
@@ -16,21 +17,28 @@ class HeadphoneProfilesRepository {
 
   List<HeadphoneProfile> _profiles = [];
   bool _isLoaded = false;
+  Future<List<HeadphoneProfile>>? _inFlightLoad;
 
   List<HeadphoneProfile> get profiles => List.unmodifiable(_profiles);
   bool get isLoaded => _isLoaded;
 
-  Future<List<HeadphoneProfile>> loadProfiles() async {
+  Future<List<HeadphoneProfile>> loadProfiles() {
+    if (_isLoaded) return Future<List<HeadphoneProfile>>.value(_profiles);
+    return _inFlightLoad ??= _loadProfilesInternal().whenComplete(() {
+      _inFlightLoad = null;
+    });
+  }
+
+  Future<List<HeadphoneProfile>> _loadProfilesInternal() async {
     if (_isLoaded) return _profiles;
 
     try {
       final jsonString = await rootBundle
           .loadString('assets/eq_profiles/headphone_profiles.json');
-      final List<dynamic> jsonList = json.decode(jsonString) as List<dynamic>;
-      final bundled = jsonList
-          .map(
-              (item) => HeadphoneProfile.fromJson(item as Map<String, dynamic>))
-          .toList();
+      // Parse the ~915 KB AutoEq JSON off the main UI isolate so opening
+      // EqualizerSheet does not drop frames during its entrance animation.
+      final bundled =
+          await compute(_parseBundledHeadphoneProfiles, jsonString);
 
       // Load custom user profiles from SharedPreferences
       final prefs = await SharedPreferences.getInstance();
@@ -144,4 +152,11 @@ class HeadphoneProfilesRepository {
       return tokens.every((token) => searchable.contains(token));
     }).toList();
   }
+}
+
+List<HeadphoneProfile> _parseBundledHeadphoneProfiles(String jsonString) {
+  final List<dynamic> jsonList = json.decode(jsonString) as List<dynamic>;
+  return jsonList
+      .map((item) => HeadphoneProfile.fromJson(item as Map<String, dynamic>))
+      .toList(growable: false);
 }

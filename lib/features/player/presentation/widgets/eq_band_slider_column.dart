@@ -129,10 +129,12 @@ extension _EqBandSliderColumn on _EqualizerSheetState {
                 cubit.setBandGain(index, val);
               },
               onDragStart: () {
-                _setStateSafe(() => _activeDraggedBandIndex = index);
+                _activeDraggedBandIndex.value = index;
               },
               onDragEnd: () {
-                _setStateSafe(() => _activeDraggedBandIndex = null);
+                if (_activeDraggedBandIndex.value == index) {
+                  _activeDraggedBandIndex.value = null;
+                }
               },
             ),
           ),
@@ -647,14 +649,13 @@ class _VerticalSliderPainter extends CustomPainter {
       canvas.drawCircle(Offset(centerX, thumbY), 16.0, haloPaint);
     }
 
-    // Thumb Outer Shadow
+    // Thumb Outer Shadow (soft translucent ring without MaskFilter.blur so
+    // 10/32/64 band sliders never trigger per-slider blur render passes).
     final shadowPaint = Paint()
-      ..color = AppColors.scrimAt(0.25)
-      ..maskFilter = GpuBudget.isGpuSaverActive
-          ? null
-          : const MaskFilter.blur(BlurStyle.normal, 2.0);
+      ..color = AppColors.scrimAt(0.20)
+      ..style = PaintingStyle.fill;
     canvas.drawCircle(
-        Offset(centerX, thumbY + 1), isDragging ? 9.0 : 8.0, shadowPaint);
+        Offset(centerX, thumbY + 1.2), isDragging ? 10.2 : 9.2, shadowPaint);
 
     // Thumb Main Circle
     final thumbPaint = Paint()

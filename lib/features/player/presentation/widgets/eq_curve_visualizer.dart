@@ -449,14 +449,9 @@ class _CatmullRomEqPainter extends CustomPainter {
   static final Path _curvePath = Path();
   static final Path _fillPath = Path();
 
-  static const MaskFilter _glowBlurFilter =
-      MaskFilter.blur(BlurStyle.normal, 3.0);
-  static const MaskFilter _outerGlowBlurFilter =
-      MaskFilter.blur(BlurStyle.normal, 5.0);
-
   static final Paint _fillPaint = Paint();
   static final Paint _glowPaint = Paint()
-    ..strokeWidth = 3.6
+    ..strokeWidth = 6.0
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.round
     ..strokeJoin = StrokeJoin.round;
@@ -640,11 +635,12 @@ class _CatmullRomEqPainter extends CustomPainter {
     final fillPaint = _fillPaint..shader = _cachedFillShader;
     canvas.drawPath(fillPath, fillPaint);
 
-    // 6. Draw Curve Glow & Stroke
-    final glowPaint = _glowPaint
-      ..color = color.withValues(alpha: 0.45)
-      ..maskFilter = GpuBudget.isGpuSaverActive ? null : _glowBlurFilter;
-    canvas.drawPath(curvePath, glowPaint);
+    // 6. Draw Curve Glow & Stroke (layered translucent stroke instead of
+    // MaskFilter.blur to avoid Impeller offscreen blur passes on drag frames).
+    if (!GpuBudget.isGpuSaverActive) {
+      final glowPaint = _glowPaint..color = color.withValues(alpha: 0.18);
+      canvas.drawPath(curvePath, glowPaint);
+    }
 
     final strokePaint = _strokePaint..color = color;
     canvas.drawPath(curvePath, strokePaint);
@@ -848,12 +844,12 @@ class _CatmullRomEqPainter extends CustomPainter {
           cursorPaint,
         );
 
-        // Highlighted node outer soft glow
-        final outerGlowPaint = _outerGlowPaint
-          ..color = color.withValues(alpha: 0.22)
-          ..maskFilter =
-              GpuBudget.isGpuSaverActive ? null : _outerGlowBlurFilter;
-        canvas.drawCircle(pt, 14.0, outerGlowPaint);
+        // Highlighted node outer soft glow (no MaskFilter.blur pass)
+        if (!GpuBudget.isGpuSaverActive) {
+          final outerGlowPaint = _outerGlowPaint
+            ..color = color.withValues(alpha: 0.14);
+          canvas.drawCircle(pt, 14.5, outerGlowPaint);
+        }
 
         canvas.drawCircle(pt, 9.0, haloPaint);
         canvas.drawCircle(pt, 4.5, dotPaint);

@@ -381,6 +381,42 @@ extension _EqParametricToolbar on _EqualizerSheetState {
           }
 
           if (fitsWithoutScroll) return buildSliders();
+          if (bandCount > 10) {
+            final isTabletLandscape = Adaptive.isTabletLandscape(context);
+            final extraTextHeight = math.max(
+              0.0,
+              MediaQuery.textScalerOf(context).scale(24.0) - 24.0,
+            );
+            final bankHeight =
+                (isTabletLandscape ? 384.0 : 324.0) + extraTextHeight;
+            return SizedBox(
+              height: bankHeight,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                itemExtent: minBandWidth + 4.0,
+                addAutomaticKeepAlives: false,
+                itemCount: bandCount,
+                itemBuilder: (context, index) => Align(
+                  alignment: Alignment.topCenter,
+                  child: _buildBandControl(
+                    index: index,
+                    label: index < frequencies.length
+                        ? _formatHz(frequencies[index])
+                        : '',
+                    isEnabled: effectiveEnabled,
+                    accentColor: p.accent,
+                    trackColor: p.hairline,
+                    surfaceColor: p.surface,
+                    textColor: p.textPrimary,
+                    errorColor: p.error,
+                    state: state,
+                    cubit: cubit,
+                  ),
+                ),
+              ),
+            );
+          }
           return SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),

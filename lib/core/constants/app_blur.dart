@@ -71,6 +71,10 @@ abstract class AppBlur {
         isBlurDisabled) {
       return false;
     }
+    // Suspend live BackdropFilter / ImageFilter.blur passes on routes covered
+    // by a modal sheet or another full-screen route (TickerMode disabled),
+    // preventing multi-layer blur recompositing behind heavy sheets like EQ.
+    if (!TickerMode.valuesOf(context).enabled) return false;
     // Read only the high-contrast aspect so glass surfaces are not rebuilt by
     // unrelated MediaQuery changes (keyboard insets, padding, text scale...).
     if (MediaQuery.maybeHighContrastOf(context) ?? false) return false;

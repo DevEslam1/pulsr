@@ -8,7 +8,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../core/constants/app_radii.dart';
 import '../../../../core/motion/pulsr_motion.dart';
-import '../../../../core/performance/gpu_budget.dart';
 import '../../../../core/responsive/pulsr_layout_metrics.dart';
 import '../../../../core/services/coach_mark_service.dart';
 import '../../../../core/errors/error_message_resolver.dart';
@@ -164,7 +163,7 @@ class _EqualizerSheetState extends State<EqualizerSheet>
   /// switch because the indices then refer to a different frequency plan.
   final Set<int> _mutedBands = <int>{};
   final Set<int> _soloedBands = <int>{};
-  int? _activeDraggedBandIndex;
+  final ValueNotifier<int?> _activeDraggedBandIndex = ValueNotifier<int?>(null);
   bool _autoPreampFallback = false;
 
   bool get _autoPreampEnabled {
@@ -253,6 +252,7 @@ class _EqualizerSheetState extends State<EqualizerSheet>
     _preampDebounce?.cancel();
     _preampDebounce = null;
     _degradedSessionSub?.cancel();
+    _activeDraggedBandIndex.dispose();
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();

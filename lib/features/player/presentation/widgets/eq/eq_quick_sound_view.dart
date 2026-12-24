@@ -93,28 +93,31 @@ extension _EqQuickSoundView on _EqualizerSheetState {
             child: BlocSelector<PlayerCubit, PlayerState, List<double>>(
               selector: (s) => s.eqPreset.gains,
               builder: (context, gains) => RepaintBoundary(
-                child: EqCurveVisualizer(
-                  gains: gains,
-                  activeColor: effectiveEnabled ? p.accent : p.textTertiary,
-                  height: 72,
-                  showLabels: true,
-                  selectedBandIndex: _activeDraggedBandIndex,
-                  onGainChanged: dspBlocked == null
-                      ? (idx, gain) {
-                          if (!state.isEqEnabled) {
-                            cubit.setEqualizerEnabled(true);
-                          }
-                          cubit.setBandGain(idx, gain);
-                          if (_autoPreampEnabled) {
-                            final updatedGains = List<double>.from(gains);
-                            if (idx >= 0 && idx < updatedGains.length) {
-                              updatedGains[idx] = gain;
+                child: ValueListenableBuilder<int?>(
+                  valueListenable: _activeDraggedBandIndex,
+                  builder: (context, selectedBandIndex, _) => EqCurveVisualizer(
+                    gains: gains,
+                    activeColor: effectiveEnabled ? p.accent : p.textTertiary,
+                    height: 72,
+                    showLabels: true,
+                    selectedBandIndex: selectedBandIndex,
+                    onGainChanged: dspBlocked == null
+                        ? (idx, gain) {
+                            if (!state.isEqEnabled) {
+                              cubit.setEqualizerEnabled(true);
                             }
-                            cubit.setPreamp(
-                                EqSheetMath.autoPreampFor(updatedGains));
+                            cubit.setBandGain(idx, gain);
+                            if (_autoPreampEnabled) {
+                              final updatedGains = List<double>.from(gains);
+                              if (idx >= 0 && idx < updatedGains.length) {
+                                updatedGains[idx] = gain;
+                              }
+                              cubit.setPreamp(
+                                  EqSheetMath.autoPreampFor(updatedGains));
+                            }
                           }
-                        }
-                      : null,
+                        : null,
+                  ),
                 ),
               ),
             ),
@@ -445,27 +448,30 @@ extension _EqQuickSoundView on _EqualizerSheetState {
             child: BlocSelector<PlayerCubit, PlayerState, List<double>>(
               selector: (s) => s.eqPreset.gains,
               builder: (context, gains) => RepaintBoundary(
-                child: EqCurveVisualizer(
-                  gains: gains,
-                  activeColor: effectiveEnabled ? p.accent : p.textTertiary,
-                  height: 64,
-                  selectedBandIndex: _activeDraggedBandIndex,
-                  onGainChanged: dspBlocked == null
-                      ? (idx, gain) {
-                          if (!state.isEqEnabled) {
-                            cubit.setEqualizerEnabled(true);
-                          }
-                          cubit.setBandGain(idx, gain);
-                          if (_autoPreampEnabled) {
-                            final updatedGains = List<double>.from(gains);
-                            if (idx >= 0 && idx < updatedGains.length) {
-                              updatedGains[idx] = gain;
+                child: ValueListenableBuilder<int?>(
+                  valueListenable: _activeDraggedBandIndex,
+                  builder: (context, selectedBandIndex, _) => EqCurveVisualizer(
+                    gains: gains,
+                    activeColor: effectiveEnabled ? p.accent : p.textTertiary,
+                    height: 64,
+                    selectedBandIndex: selectedBandIndex,
+                    onGainChanged: dspBlocked == null
+                        ? (idx, gain) {
+                            if (!state.isEqEnabled) {
+                              cubit.setEqualizerEnabled(true);
                             }
-                            cubit.setPreamp(
-                                EqSheetMath.autoPreampFor(updatedGains));
+                            cubit.setBandGain(idx, gain);
+                            if (_autoPreampEnabled) {
+                              final updatedGains = List<double>.from(gains);
+                              if (idx >= 0 && idx < updatedGains.length) {
+                                updatedGains[idx] = gain;
+                              }
+                              cubit.setPreamp(
+                                  EqSheetMath.autoPreampFor(updatedGains));
+                            }
                           }
-                        }
-                      : null,
+                        : null,
+                  ),
                 ),
               ),
             ),

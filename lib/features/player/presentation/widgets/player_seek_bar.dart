@@ -761,9 +761,15 @@ class _PlayerPositionScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final active = TickerMode.valuesOf(context).enabled;
     Duration position;
     try {
-      position = context.select<PlayerCubit, Duration>((c) => c.state.position);
+      // When NowPlayingScreen is covered by a modal sheet (TickerMode off),
+      // avoid subscribing to 10Hz position ticks so the cached RepaintBoundary
+      // behind the sheet stays static instead of invalidating every 100ms.
+      position = active
+          ? context.select<PlayerCubit, Duration>((c) => c.state.position)
+          : context.read<PlayerCubit>().state.position;
     } on ProviderNotFoundException {
       // M-2: Only catch missing-provider failures, not all exceptions.
       final fallback =
