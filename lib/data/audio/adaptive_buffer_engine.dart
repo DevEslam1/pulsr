@@ -29,16 +29,25 @@ enum BufferBucket {
     }
   }
 
-  Duration get bufferForPlaybackDuration => const Duration(milliseconds: 250);
-
-  Duration get bufferForPlaybackAfterRebufferDuration {
+  Duration get bufferForPlaybackDuration {
     switch (this) {
       case BufferBucket.minimal:
         return const Duration(milliseconds: 500);
       case BufferBucket.standard:
-        return const Duration(milliseconds: 800);
+        return const Duration(milliseconds: 1000);
       case BufferBucket.generous:
         return const Duration(milliseconds: 1500);
+    }
+  }
+
+  Duration get bufferForPlaybackAfterRebufferDuration {
+    switch (this) {
+      case BufferBucket.minimal:
+        return const Duration(milliseconds: 1500);
+      case BufferBucket.standard:
+        return const Duration(milliseconds: 2500);
+      case BufferBucket.generous:
+        return const Duration(milliseconds: 4000);
     }
   }
 }

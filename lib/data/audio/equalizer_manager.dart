@@ -426,7 +426,7 @@ class EqualizerManager with _EqualizerEffectsMixin {
   @override
   bool isDitherEnabled = true;
   @override
-  int ditherTargetBitDepth = 16;
+  int ditherTargetBitDepth = 24;
 
   /// Whether the current output route is Bluetooth. Updated from the existing
   /// route-change hook so dither pushes stop claiming a wired route while a BT

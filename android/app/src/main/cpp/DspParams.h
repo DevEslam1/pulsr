@@ -75,7 +75,7 @@ struct CrossfeedParamSet {
 
 struct LimiterParamSet {
     double lookaheadMs = 5.0;
-    double thresholdDb = -0.2;
+    double thresholdDb = -0.5;
     double releaseMs = 50.0;
     bool truePeakMode = true;
     bool enabled = true;
@@ -280,7 +280,7 @@ struct ReplayGainParamSet {
 
 struct DitherParamSet {
     bool enabled = false;
-    int targetBitDepth = 16;  // 16, 24, 32
+    int targetBitDepth = 24;  // 16, 24, 32
     bool isBluetooth = false;
     // Opt-in: permit the dither stage on a Bluetooth route. Default false keeps
     // the historical behaviour (dither skipped on BT, since the lossy codec

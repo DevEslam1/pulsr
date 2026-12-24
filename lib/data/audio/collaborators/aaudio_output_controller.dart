@@ -1,4 +1,5 @@
 import 'package:just_audio/just_audio.dart';
+import '../../../core/utils/error_logger.dart';
 import '../output_format_negotiation.dart';
 
 /// Pushes the opt-in AAudio "Direct" output preference to every playback
@@ -47,8 +48,14 @@ Future<bool> pushAaudioOutputToPlayers(
         targetBufferMs: bufferMs,
       );
       applied = accepted && applied;
-    } catch (_) {
+    } catch (e, st) {
       applied = false;
+      ErrorLogger.log(
+        'Failed to push AAudio output ($enabled, ${bufferMs}ms) to player',
+        error: e,
+        stackTrace: st,
+        category: 'AaudioOutputController',
+      );
     }
   }
   return applied;

@@ -410,11 +410,11 @@ extension EqualizerRestoreOps on EqualizerManager {
       final bypassDsp = prefs.getBool(PrefsKeys.bypassDspOnBitPerfect) ?? true;
       isBitPerfectBypass = bitPerfect && bypassDsp;
       isDitherEnabled = prefs.getBool(PrefsKeys.ditherEnabled) ?? true;
-      ditherTargetBitDepth = prefs.getInt(PrefsKeys.ditherTargetBitDepth) ?? 16;
+      ditherTargetBitDepth = prefs.getInt(PrefsKeys.ditherTargetBitDepth) ?? 24;
       if (ditherTargetBitDepth != 16 &&
           ditherTargetBitDepth != 24 &&
           ditherTargetBitDepth != 32) {
-        ditherTargetBitDepth = 16;
+        ditherTargetBitDepth = 24;
       }
       // Bluetooth Hi-Res mirrors into the dither-on-BT permission so a restored
       // session keeps dithering on BT. ON by default (best-effort Hi-Res), so

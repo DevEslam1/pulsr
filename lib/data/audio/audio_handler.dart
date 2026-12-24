@@ -170,7 +170,7 @@ class PulsrAudioHandler extends BaseAudioHandler
           androidNotificationChannelId: 'com.pulsr.music.audio',
           androidNotificationChannelName: channelName,
           androidNotificationChannelDescription: channelDesc,
-          androidNotificationOngoing: false,
+          androidNotificationOngoing: true,
           androidNotificationClickStartsActivity: true,
           androidStopForegroundOnPause: !keepOnPause,
           androidResumeOnClick: true,
@@ -2515,7 +2515,7 @@ class PulsrAudioHandler extends BaseAudioHandler
         bufferForPlaybackDuration: bucket.bufferForPlaybackDuration,
         bufferForPlaybackAfterRebufferDuration:
             bucket.bufferForPlaybackAfterRebufferDuration,
-        prioritizeTimeOverSizeThresholds: false,
+        prioritizeTimeOverSizeThresholds: true,
       ),
     );
   }

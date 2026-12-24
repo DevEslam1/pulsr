@@ -32,7 +32,7 @@ extension _PulsrAudioInitExt on PulsrAudioHandler {
         preferExclusive:
             _cachedPrefs?.getBool(PrefsKeys.aaudioPreferExclusive) ?? true,
         targetBufferMs:
-            _cachedPrefs?.getInt(PrefsKeys.aaudioTargetBufferMs) ?? 120,
+            _cachedPrefs?.getInt(PrefsKeys.aaudioTargetBufferMs) ?? 150,
       );
     } catch (e, st) {
       ErrorLogger.log('Failed to restore AAudio output setting',

@@ -275,9 +275,9 @@ void main() {
           .setMockMethodCallHandler(channel, null);
     });
 
-    test('default dither depth is 16-bit on both sides of the bridge', () {
+    test('default dither depth is 24-bit on both sides of the bridge', () {
       final manager = EqualizerManager();
-      expect(manager.ditherTargetBitDepth, 16);
+      expect(manager.ditherTargetBitDepth, 24);
     });
 
     test('setDither pushes enable + depth + Bluetooth route to native',

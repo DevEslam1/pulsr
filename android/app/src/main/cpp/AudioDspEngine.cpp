@@ -1,5 +1,6 @@
 // android/app/src/main/cpp/AudioDspEngine.cpp
 #include "AudioDspEngine.h"
+#include "DenormalFlushGuard.h"
 #include "DspParamRanges.h"
 #include <algorithm>
 #include <cmath>
@@ -1491,6 +1492,7 @@ static bool applySmoothedBlockGain(float* buffer, int frames, int channels,
 int AudioDspEngine::processInterleaved(float* buffer, int frames, int channels,
                                        const float* transportGains) {
     if (!buffer || frames <= 0 || channels <= 0) return frames;
+    const pulsr::DenormalFlushGuard ftzGuard;
 
     const auto blockStart = std::chrono::steady_clock::now();
 

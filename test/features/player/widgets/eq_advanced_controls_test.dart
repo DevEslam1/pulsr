@@ -176,7 +176,7 @@ void main() {
       'reverbWetDry': () => _diff((d) => d.copyWith(reverbWetDry: 0.3)),
       'stereoBalance': () => _diff((d) => d.copyWith(stereoBalance: 1.0)),
       'ditherTargetBitDepth': () =>
-          _diff((d) => d.copyWith(ditherTargetBitDepth: 24)),
+          _diff((d) => d.copyWith(ditherTargetBitDepth: 16)),
       'saturationDrive': () => _diff((d) => d.copyWith(saturationDrive: 0.4)),
       'saturationMix': () => _diff((d) => d.copyWith(saturationMix: 0.6)),
       'saturationTilt': () => _diff((d) => d.copyWith(saturationTilt: 0.4)),

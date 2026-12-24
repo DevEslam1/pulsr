@@ -445,7 +445,7 @@ void main() {
     // Custom reverb with an unreadable IR falls back to the default room.
     expect(manager.reverbPreset, ReverbPreset.studio.wireValue);
     expect(manager.dspPreference, 'native'); // bogus normalised
-    expect(manager.ditherTargetBitDepth, 16); // 7 normalised
+    expect(manager.ditherTargetBitDepth, 24); // 7 normalised
     expect(manager.customFrequencies, isNot(equals(thirtyTwo)));
     expect(manager.custom32Frequencies, thirtyTwo);
   });
@@ -499,7 +499,7 @@ void main() {
     final manager = await newManager();
     manager.isBluetoothRoute = true;
     await manager.setDither(true, targetBitDepth: 7);
-    expect(manager.ditherTargetBitDepth, 16);
+    expect(manager.ditherTargetBitDepth, 24);
     expect(manager.isDitherEnabled, isTrue);
   });
 

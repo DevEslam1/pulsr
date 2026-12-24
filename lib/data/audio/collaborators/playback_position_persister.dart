@@ -202,7 +202,7 @@ class PlaybackPositionPersister {
       // Atomic commit: write to a sibling .tmp then rename, so a crash during
       // the write cannot leave a truncated recovery file.
       final tmpFile = File('${recoveryFile.path}.tmp');
-      await tmpFile.writeAsString(payload, flush: true);
+      await tmpFile.writeAsString(payload);
       try {
         await tmpFile.rename(recoveryFile.path);
       } on FileSystemException {

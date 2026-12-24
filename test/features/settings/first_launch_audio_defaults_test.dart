@@ -70,10 +70,10 @@ void main() {
     });
   });
 
-  group('Smart Audio is ON (auto) by default', () {
-    test('a missing stored mode resolves to auto', () {
-      expect(SmartAudioMode.fromName(null), SmartAudioMode.auto);
-      expect(SmartAudioMode.fromName('bogus'), SmartAudioMode.auto);
+  group('Smart Audio is OFF (manual) by default', () {
+    test('a missing stored mode resolves to manual', () {
+      expect(SmartAudioMode.fromName(null), SmartAudioMode.manual);
+      expect(SmartAudioMode.fromName('bogus'), SmartAudioMode.manual);
     });
   });
 
@@ -134,7 +134,7 @@ void main() {
         () {
       final eq = EqualizerManager();
       expect(eq.isDitherEnabled, isTrue);
-      expect(eq.ditherTargetBitDepth, 16);
+      expect(eq.ditherTargetBitDepth, 24);
       expect(eq.isSincResamplerEnabled, isFalse);
       expect(eq.isBitPerfectBypass, isFalse);
       expect(eq.dspPreference, 'native');

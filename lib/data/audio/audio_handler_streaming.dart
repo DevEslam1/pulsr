@@ -710,12 +710,15 @@ mixin PulsrAudioStreaming on BaseAudioHandler {
         await _playerB.setSkipSilenceEnabled(true);
       }
       final prefs = _cachedPrefs ?? await SharedPreferences.getInstance();
-      final normEnabled =
-          prefs.getBool(PrefsKeys.audioNormalizationEnabled) ?? false;
       final savedBoost = prefs.getDouble(PrefsKeys.eqVolumeBoost);
-      if (normEnabled && (savedBoost == null || _isNear(savedBoost, 0.0))) {
-        // Apply mild loudness normalization for streams without ReplayGain tags only if user hasn't set custom boost
-        await _equalizerManager.setVolumeBoost(_kNormalizationBoost);
+      // Clean up legacy hidden +3.5 dB LoudnessEnhancer boost previously
+      // written by audioNormalizationEnabled so audio stays uncolored.
+      if (savedBoost != null && _isNear(savedBoost, _kNormalizationBoost)) {
+        final normEnabled =
+            prefs.getBool(PrefsKeys.audioNormalizationEnabled) ?? false;
+        if (normEnabled) {
+          await _equalizerManager.setVolumeBoost(0.0);
+        }
       }
     } catch (e, st) {
       ErrorLogger.log('Failed to apply fallback stream normalization boost',
@@ -727,14 +730,10 @@ mixin PulsrAudioStreaming on BaseAudioHandler {
     try {
       final prefs = _cachedPrefs ?? await SharedPreferences.getInstance();
       await prefs.setBool(PrefsKeys.audioNormalizationEnabled, enabled);
-      if (enabled) {
-        if (_isNear(_equalizerManager.volumeBoost, 0.0)) {
-          await _equalizerManager.setVolumeBoost(_kNormalizationBoost);
-        }
-      } else {
-        if (_isNear(_equalizerManager.volumeBoost, _kNormalizationBoost)) {
-          await _equalizerManager.setVolumeBoost(0.0);
-        }
+      // Never hijack LoudnessEnhancer/volumeBoost for loudness normalization;
+      // clear any legacy auto-applied normalization boost if present.
+      if (_isNear(_equalizerManager.volumeBoost, _kNormalizationBoost)) {
+        await _equalizerManager.setVolumeBoost(0.0);
       }
     } catch (e, st) {
       ErrorLogger.log('Failed to set normalization',

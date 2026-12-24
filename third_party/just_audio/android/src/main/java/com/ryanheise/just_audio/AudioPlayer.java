@@ -1467,6 +1467,9 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
             };
             ExoPlayer.Builder builder = new ExoPlayer.Builder(context, renderersFactory);
             builder.setUseLazyPreparation(useLazyPreparation);
+            // Hold PARTIAL_WAKE_LOCK + WIFI_LOCK during active playback to prevent
+            // Doze/idle CPU throttling dropouts after ~5-7 minutes.
+            builder.setWakeMode(C.WAKE_MODE_NETWORK);
             if (loadControl != null) {
                 builder.setLoadControl(loadControl);
             }

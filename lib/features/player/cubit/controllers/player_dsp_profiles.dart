@@ -62,6 +62,25 @@ extension PlayerDspProfilesExtension on PlayerDspController {
       }
       try {
         final key = DeviceProfileService.deviceKeyFromInfo(device);
+        // Engage tap-side high-quality SRC ahead of the native DSP chain so
+        // Android AudioFlinger receives the mixer's native rate 1:1 (bypassed
+        // automatically when Bit-Perfect or Bluetooth is active).
+        final tapSrcRate = decideTapSrcTargetRate(
+          enabled: true,
+          nativeSampleRate: device.nativeSampleRate ?? 0,
+          bitPerfectActive: device.isBitPerfectActive ||
+              (_settingsCubit?.state.bitPerfectOutput ?? false),
+          isBluetooth: device.isBluetooth,
+          deviceSampleRates: device.supportedSampleRates,
+        );
+        try {
+          await _audioHandler.setTapSrcRate(tapSrcRate);
+        } catch (e, st) {
+          ErrorLogger.log('Failed to push tap-side SRC target rate',
+              error: e, stackTrace: st, category: 'PlayerDspController');
+        }
+        if (_isClosed()) return;
+
         await service.rememberDevice(key, device.deviceName);
         if (_isClosed()) return;
         if (_lastAutoAppliedDeviceKey == key) return;

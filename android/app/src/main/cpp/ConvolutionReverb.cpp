@@ -643,6 +643,7 @@ std::shared_ptr<const ConvolutionReverb::TrueStereoIr> ConvolutionReverb::create
 }
 
 ConvolutionReverb::ConvolutionReverb() {
+    retiredOverflow_.reserve(64);
     // Pre-allocate minimal working buffers (predelay, single partition, fftWork)
     predelayRingL_.assign(MAX_PREDELAY_SAMPLES, 0.0f);
     predelayRingR_.assign(MAX_PREDELAY_SAMPLES, 0.0f);
@@ -1186,7 +1187,7 @@ void ConvolutionReverb::retireIr(std::shared_ptr<const PreparedIr> ir) {
     // try_lock only.
     {
         std::unique_lock<std::mutex> lock(overflowMutex_, std::try_to_lock);
-        if (lock.owns_lock()) {
+        if (lock.owns_lock() && retiredOverflow_.size() < retiredOverflow_.capacity()) {
             retiredOverflow_.push_back(std::move(ir));
             return;
         }
@@ -1213,7 +1214,7 @@ void ConvolutionReverb::retireIr(std::shared_ptr<const PreparedIr> ir) {
     // emergency slots (it drains on every telemetry block).
     {
         std::unique_lock<std::mutex> lock(overflowMutex_, std::try_to_lock);
-        if (lock.owns_lock()) {
+        if (lock.owns_lock() && retiredOverflow_.size() < retiredOverflow_.capacity()) {
             retiredOverflow_.push_back(std::move(ir));
             return;
         }

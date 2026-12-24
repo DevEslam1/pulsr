@@ -3567,7 +3567,7 @@ class _DspSlice extends DspSlice {
       this.monoMix = false,
       this.isSincResamplerEnabled = true,
       this.isDitherEnabled = false,
-      this.ditherTargetBitDepth = 16,
+      this.ditherTargetBitDepth = 24,
       this.isSaturationEnabled = false,
       this.saturationDrive = 0.3,
       this.saturationMix = 0.5,

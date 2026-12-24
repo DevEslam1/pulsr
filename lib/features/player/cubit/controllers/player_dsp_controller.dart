@@ -25,6 +25,7 @@ import '../../../../data/audio/gain_staging_budget.dart';
 import '../../../../data/audio/headphone_profiles_repository.dart';
 import '../../../../data/audio/ir_file_parser.dart';
 import '../../../../data/audio/output_format_negotiation.dart';
+import '../../../../data/audio/tap_src_policy.dart';
 import '../../../../data/db/app_database.dart';
 import '../../../../domain/models/audio_effects_config.dart';
 import '../../../../domain/models/audio_output_info.dart';

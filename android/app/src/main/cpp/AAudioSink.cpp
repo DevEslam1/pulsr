@@ -330,7 +330,7 @@ void AAudioSink::ErrorCallback(AAudioStream* stream, void* userData, aaudio_resu
     (void)stream;
     auto* sink = reinterpret_cast<AAudioSink*>(userData);
     if (!sink) return;
-    LOGW("AAudio stream error callback: %s (%d)", AAudio_convertResultToText(error), error);
+    // Avoid __android_log_print on the real-time AAudio error callback thread.
     if (error == AAUDIO_ERROR_DISCONNECTED) {
         sink->recovery_.markDisconnected();
     }
@@ -908,11 +908,12 @@ void AAudioSink::UpdateBufferGovernor(AAudioStream* st) const {
         lastXRunTimestampMs_.store(nowMs, std::memory_order_release);
         CheckAndAdaptBuffer(st);
     } else {
-        // Slow shrink-back: after 30 s with no underruns, give back two
-        // bursts, at most once per 30 s, never below the initial size.
+        // Conservative shrink-back: wait 5 minutes with zero underruns before
+        // giving back one burst, keeping a safety margin above initialBufferFrames_
+        // so contended devices/emulators do not oscillate back into XRuns.
         const int64_t lastXRun = lastXRunTimestampMs_.load(std::memory_order_acquire);
         const int64_t lastShrink = lastShrinkTimestampMs_.load(std::memory_order_acquire);
-        if (lastXRun > 0 && nowMs - lastXRun >= 30000 && nowMs - lastShrink >= 30000) {
+        if (lastXRun > 0 && nowMs - lastXRun >= 300000 && nowMs - lastShrink >= 300000) {
             lastShrinkTimestampMs_.store(nowMs, std::memory_order_release);
             ShrinkBufferIfStable(st);
         }
@@ -937,8 +938,9 @@ void AAudioSink::ShrinkBufferIfStable(AAudioStream* st) const {
     const int32_t currentSize = AAudioStream_getBufferSizeInFrames(st);
     const int32_t burst = AAudioStream_getFramesPerBurst(st);
     const int32_t initial = initialBufferFrames_.load(std::memory_order_acquire);
-    if (burst <= 0 || currentSize <= initial) return;
-    const int32_t newSize = std::max(initial, currentSize - burst * 2);
+    const int32_t floorFrames = initial + burst;
+    if (burst <= 0 || currentSize <= floorFrames) return;
+    const int32_t newSize = std::max(floorFrames, currentSize - burst);
     if (newSize >= currentSize) return;
     (void)AAudioStream_setBufferSizeInFrames(st, newSize);
 }

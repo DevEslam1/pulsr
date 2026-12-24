@@ -198,7 +198,7 @@ abstract class DspSlice with _$DspSlice {
     @Default(false) bool monoMix,
     @Default(true) bool isSincResamplerEnabled,
     @Default(false) bool isDitherEnabled,
-    @Default(16) int ditherTargetBitDepth,
+    @Default(24) int ditherTargetBitDepth,
     @Default(false) bool isSaturationEnabled,
     @Default(0.3) double saturationDrive,
     @Default(0.5) double saturationMix,

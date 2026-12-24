@@ -26,7 +26,7 @@ class AudioMemoryManager {
 
   /// BUG-29: entries older than this are treated as stale and evicted, so the
   /// head cache cannot serve indefinitely-old data.
-  static const Duration headEntryTtl = Duration(minutes: 5);
+  static const Duration headEntryTtl = Duration(minutes: 15);
 
   /// Adapts the preload budget from actual system physical RAM tiers
   /// (<=4GB -> 16MB, <=8GB -> 24MB, >8GB -> 32MB) with fallback to core count.

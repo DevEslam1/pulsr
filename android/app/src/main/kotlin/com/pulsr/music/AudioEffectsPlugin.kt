@@ -423,7 +423,7 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
     // depth the always-on path can actually honour. Must match DspParams.h and
     // the Dart state default (PlayerState.ditherTargetBitDepth / EqualizerManager).
     @Volatile private var isDitherEnabled = false
-    @Volatile private var ditherTargetBitDepth = 16
+    @Volatile private var ditherTargetBitDepth = 24
     @Volatile private var isBluetoothRoute = false
     // Bluetooth Hi-Res opt-in: when true the dither stage is permitted on a BT
     // route (otherwise it is skipped, since the lossy codec re-quantises).
