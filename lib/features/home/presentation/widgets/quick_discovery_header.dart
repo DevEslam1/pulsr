@@ -222,8 +222,10 @@ class ActiveAudioOutputPill extends StatelessWidget {
               color: isHighContrast
                   ? (accent ?? p.borderStrong)
                   : (accent != null
-                      ? accent.withValues(alpha: 0.34)
-                      : p.borderSubtle),
+                      ? accent.withValues(alpha: 0.28)
+                      : (p.isDark
+                          ? Colors.white.withValues(alpha: 0.07)
+                          : p.hairline)),
               width: isHighContrast ? 1.25 : 1.0,
             ),
             boxShadow: flat ? null : PulsrElevation.level1(p),
@@ -327,38 +329,31 @@ class CompactSourceScopeSwitcher extends StatelessWidget {
     required bool isHighContrast,
   }) {
     final flat = p.isCalmDensity || isHighContrast;
-    final highlightTint = p.isDark ? p.textPrimary : p.surface;
+    final pillSurface = p.isDark
+        ? Color.alphaBlend(
+            p.accent.withValues(alpha: 0.16),
+            p.surfaceElevated,
+          )
+        : p.surface;
     return BoxDecoration(
-      color: p.accent,
+      color: pillSurface,
       borderRadius: AppRadii.full,
-      gradient: flat
-          ? null
-          : LinearGradient(
-              begin: AlignmentDirectional.topCenter,
-              end: AlignmentDirectional.bottomCenter,
-              colors: [
-                Color.lerp(p.accent, highlightTint, p.isDark ? 0.10 : 0.12)!,
-                p.accent,
-              ],
-            ),
       border: isHighContrast
           ? Border.all(color: p.borderStrong, width: 1.25)
           : (flat
               ? null
               : Border.all(
-                  color: p.onAccent.withValues(
-                    alpha: (p.isDark ? 0.20 : 0.24) * p.specularScale,
-                  ),
-                  width: 1.0,
+                  color: p.isDark
+                      ? Colors.white.withValues(alpha: 0.10)
+                      : p.hairline,
+                  width: 0.8,
                 )),
       boxShadow: flat
           ? null
           : [
               BoxShadow(
-                color: p.accent.withValues(
-                  alpha: (p.isDark ? 0.30 : 0.22) * p.chromeGlowScale,
-                ),
-                blurRadius: 10,
+                color: Colors.black.withValues(alpha: p.isDark ? 0.28 : 0.08),
+                blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
             ],
@@ -382,7 +377,9 @@ class CompactSourceScopeSwitcher extends StatelessWidget {
     final trackBorder = BoxDecoration(
       borderRadius: AppRadii.full,
       border: Border.all(
-        color: isHighContrast ? p.borderStrong : p.borderSubtle,
+        color: isHighContrast
+            ? p.borderStrong
+            : (p.isDark ? Colors.white.withValues(alpha: 0.06) : p.hairline),
         width: 1.0,
       ),
     );
@@ -532,7 +529,8 @@ class _CompactScopeSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final foregroundColor = isSelected ? p.onAccent : p.textSecondary;
+    final foregroundColor = isSelected ? p.textPrimary : p.textSecondary;
+    final iconColor = isSelected ? p.accent : p.textSecondary;
     final horizontalPad = expanded ? AppSpacing.s12 : AppSpacing.md;
     final minSegmentHeight =
         expanded ? AppSpacing.minTouchTarget : AppSpacing.s40;
@@ -544,7 +542,7 @@ class _CompactScopeSegment extends StatelessWidget {
         Icon(
           icon,
           size: 18,
-          color: foregroundColor,
+          color: iconColor,
         ),
         const SizedBox(width: AppSpacing.s8),
         AnimatedDefaultTextStyle(

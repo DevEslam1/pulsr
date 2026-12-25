@@ -48,8 +48,8 @@ class QuickTile extends StatelessWidget {
     final specularBorder = isHighContrast
         ? p.borderStrong
         : Color.alphaBlend(
-            color.withValues(alpha: p.isDark ? 0.20 : 0.18),
-            p.borderSubtle,
+            color.withValues(alpha: p.isDark ? 0.10 : 0.12),
+            p.isDark ? Colors.white.withValues(alpha: 0.05) : p.hairline,
           );
     final isPlayableAction = trailingIcon == Icons.play_arrow_rounded;
 
@@ -146,13 +146,28 @@ class QuickTile extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.xxs),
               ExcludeSemantics(
-                child: Icon(
-                  trailingIcon,
-                  size: trailingIconSize,
-                  color: isPlayableAction
-                      ? color.withValues(alpha: 0.88)
-                      : p.textTertiary.withValues(alpha: 0.72),
-                ),
+                child: isPlayableAction
+                    ? Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: color.withValues(
+                            alpha: p.isDark ? 0.16 : 0.12,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          trailingIcon,
+                          size: 18,
+                          color: color,
+                        ),
+                      )
+                    : Icon(
+                        trailingIcon,
+                        size: trailingIconSize,
+                        color: p.textTertiary.withValues(alpha: 0.72),
+                      ),
               ),
             ],
           ),

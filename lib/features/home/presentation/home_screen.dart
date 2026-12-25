@@ -985,7 +985,7 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
                   Adaptive.pagePadding(context),
                   0,
                   Adaptive.pagePadding(context),
-                  AppSpacing.md),
+                  AppSpacing.s10),
               child: Builder(
                 builder: (context) {
                   Future<void> onFocusFlowTap() async {
@@ -1049,7 +1049,7 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
                                   Expanded(
                                     flex: 11,
                                     child: QuranRadioHeroCarousel(
-                                      height: 158,
+                                      height: 168,
                                       playerCubit: playerCubit,
                                     ),
                                   ),
@@ -1074,7 +1074,7 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
                           return Column(
                             children: [
                               QuranRadioHeroCarousel(
-                                height: 152,
+                                height: 162,
                                 playerCubit: playerCubit,
                               ),
                               const SizedBox(height: AppSpacing.s10),
@@ -1104,7 +1104,7 @@ class _HomeScreenContentState extends State<_HomeScreenContent>
               ),
             ),
 
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.s10),
           ],
         ),
       ),

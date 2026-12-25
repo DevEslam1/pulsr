@@ -16,6 +16,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/router/safe_navigation.dart';
 import '../../../core/services/settings_cache.dart';
 import '../../../core/services/system_ui_controller.dart';
+import '../../../core/theme/aura_theme.dart';
 import '../../../core/utils/error_logger.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/a11y_live_announcer.dart';
@@ -371,6 +372,8 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }) {
     // Phone / Compact Layout (bottom dock)
     if (!useRail) {
+      final p = context.palette;
+      final bottomInset = MediaQuery.paddingOf(context).bottom;
       return Scaffold(
         resizeToAvoidBottomInset: false,
         body: Stack(
@@ -385,6 +388,42 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   child: KeyedSubtree(
                     key: _branchShellKey,
                     child: widget.navigationShell,
+                  ),
+                ),
+              ),
+            ),
+            // Smooth bottom fade scrim behind the floating dock so scrolled
+            // content never bleeds visibly beneath or between the floating bars.
+            PositionedDirectional(
+              start: 0,
+              end: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: PulsrDockTracker.dockHeight,
+                    builder: (context, dockHeight, _) {
+                      final scrimHeight =
+                          (dockHeight > 0 ? dockHeight : 76.0) +
+                              bottomInset +
+                              28.0;
+                      return Container(
+                        height: scrimHeight,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.0, 0.35, 0.72, 1.0],
+                            colors: [
+                              p.bg.withValues(alpha: 0.0),
+                              p.bg.withValues(alpha: 0.72),
+                              p.bg.withValues(alpha: 0.96),
+                              p.bg,
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),

@@ -68,7 +68,11 @@ class DiscoveryChip extends StatelessWidget {
                 color: tintedSurface,
                 borderRadius: AppRadii.full,
                 border: Border.all(
-                  color: isHighContrast ? p.borderStrong : p.borderSubtle,
+                  color: isHighContrast
+                      ? p.borderStrong
+                      : (p.isDark
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : p.hairline),
                   width: isHighContrast ? 1.25 : 1.0,
                 ),
                 boxShadow: (p.isCalmDensity || isHighContrast)

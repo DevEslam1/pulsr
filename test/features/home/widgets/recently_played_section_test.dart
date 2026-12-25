@@ -165,7 +165,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n = lookupAppLocalizations(const Locale('en'));
-      expect(find.text(l10n.recentlyPlayed.toUpperCase()), findsOneWidget);
+      expect(find.text(l10n.recentlyPlayed), findsOneWidget);
       expect(find.text('Recent 1'), findsOneWidget);
     });
 

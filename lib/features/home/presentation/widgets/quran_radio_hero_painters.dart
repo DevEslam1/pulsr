@@ -5,20 +5,9 @@ part of 'quran_radio_hero_carousel.dart';
 // so ornamentation stays coherent across all ten Pulsr themes.
 // ─────────────────────────────────────────────────────────────────────────────
 
-Color _giltOf(BuildContext context) {
-  final p = context.palette;
-  return Color.lerp(
-    p.accent,
-    AppColors.giltGold,
-    p.isDark ? 0.66 : 0.56,
-  )!;
-}
+Color _giltOf(BuildContext context) => context.palette.accent;
 
-Color _onGilt(Color gilt) {
-  return gilt.computeLuminance() > 0.198
-      ? AppColors.onGiltDark
-      : AppColors.onGiltLight;
-}
+Color _onGilt(Color gilt) => AppColors.textOnAccent(gilt);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Geometry: eight-pointed khatam star + pointed mihrab arch path.
@@ -125,38 +114,6 @@ class _MihrabRimPainter extends CustomPainter {
       oldDelegate.color != color ||
       oldDelegate.glow != glow ||
       oldDelegate.textDirection != textDirection;
-}
-
-/// Faint eight-fold star lattice etched across the card surface — painted once
-/// inside a [RepaintBoundary], never per scroll frame.
-class _KhatamLatticePainter extends CustomPainter {
-  static const double cell = 46.0;
-  final Color color;
-
-  const _KhatamLatticePainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final star = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8
-      ..color = color;
-    final dot = Paint()..color = color;
-    for (double y = cell / 2; y < size.height + cell; y += cell) {
-      for (double x = cell / 2; x < size.width + cell; x += cell) {
-        canvas.drawPath(_eightPointStarPath(Offset(x, y), cell * 0.30), star);
-      }
-    }
-    for (double y = 0; y <= size.height + cell; y += cell) {
-      for (double x = 0; x <= size.width + cell; x += cell) {
-        canvas.drawCircle(Offset(x, y), 0.9, dot);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _KhatamLatticePainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 /// Small filled eight-point star used as a station seal / ornamental glyph.

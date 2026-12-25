@@ -32,7 +32,7 @@ class StudioToolsRail extends StatelessWidget {
     final p = context.palette;
     final textScale =
         MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0);
-    final railHeight = math.max(48.0, (48.0 * textScale).roundToDouble());
+    final railHeight = math.max(42.0, (42.0 * textScale).roundToDouble());
 
     final items =
         <({IconData icon, String label, Color color, VoidCallback onTap})>[
@@ -132,9 +132,15 @@ class StudioToolsRail extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         PulsrSectionHeader(
-          title: context.l10n.browseMoreTools,
+          title: context.l10n.sidebarBrowse,
           actionLabel: context.l10n.browseSeeAll,
           onAction: onMore,
+          padding: EdgeInsetsDirectional.fromSTEB(
+            Adaptive.pagePadding(context),
+            AppSpacing.s2,
+            Adaptive.pagePadding(context),
+            AppSpacing.s4,
+          ),
         ),
         SizedBox(
           height: railHeight,

@@ -268,7 +268,9 @@ class _PulsrBottomNavBarState extends State<PulsrBottomNavBar> {
                                         : p.accent.withValues(alpha: 0.35))
                                     : (isHighContrast
                                         ? p.borderStrong
-                                        : p.hairline),
+                                        : (p.isDark
+                                            ? AppColors.specularAt(0.07)
+                                            : p.hairline)),
                                 width: isHighContrast
                                     ? 1.5
                                     : AppStrokes.hairline *
@@ -469,32 +471,15 @@ class _NavTabItem extends StatelessWidget {
                 vertical: embedded ? 2.0 : AppSpacing.xxs,
               ),
               decoration: BoxDecoration(
-                gradient: isSelected
-                    ? LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          p.accent.withValues(alpha: p.isDark ? 0.24 : 0.18),
-                          p.accent.withValues(alpha: p.isDark ? 0.08 : 0.05),
-                        ],
-                      )
+                color: isSelected
+                    ? p.accent.withValues(alpha: p.isDark ? 0.16 : 0.12)
                     : null,
                 borderRadius: itemRadius,
-                border: Border.all(
-                  color: isSelected
-                      ? p.accent.withValues(alpha: 0.38)
-                      : Colors.transparent,
-                  width: p.isHighContrast ? 1.5 : (1.1 * personality.borderWidth),
-                ),
-                boxShadow: isSelected && !isCalm
-                    ? [
-                        BoxShadow(
-                          color: p.accent.withValues(alpha: 0.20),
-                          blurRadius: 10,
-                          spreadRadius: -2,
-                          offset: const Offset(0, 2),
-                        ),
-                      ]
+                border: p.isHighContrast && isSelected
+                    ? Border.all(
+                        color: p.accent,
+                        width: 1.5,
+                      )
                     : null,
               ),
               child: iconOnly

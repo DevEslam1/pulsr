@@ -51,13 +51,13 @@ class _QuranHeroCard extends StatelessWidget {
         final badgeText = item.getBadgeText(isArabic);
         final defaultBadge = context.l10n.holyQuranRadio;
 
-        // Cool accent wash on the editorial side, warm gilt wash toward the niche.
+        // Deep surface canvas subtly tinted with the active song's Aura accent.
         final surfaceStart = Color.alphaBlend(
-          p.accent.withValues(alpha: p.isDark ? 0.085 : 0.055),
+          gilt.withValues(alpha: p.isDark ? 0.08 : 0.06),
           p.surfaceContainerHigh,
         );
         final surfaceEnd = Color.alphaBlend(
-          gilt.withValues(alpha: p.isDark ? 0.08 : 0.05),
+          gilt.withValues(alpha: p.isDark ? 0.04 : 0.02),
           p.surfaceContainer,
         );
         final isHomeCard = item.artworkAsset.contains('home card') ||
@@ -93,7 +93,7 @@ class _QuranHeroCard extends StatelessWidget {
                       : (isPlaying
                           ? [
                               BoxShadow(
-                                color: p.accent.withValues(alpha: 0.24),
+                                color: gilt.withValues(alpha: 0.22),
                                 blurRadius: 22,
                                 spreadRadius: -2,
                                 offset: const Offset(0, 6),
@@ -106,197 +106,121 @@ class _QuranHeroCard extends StatelessWidget {
                   builder: (context, constraints) {
                     final isWide = constraints.maxWidth >= 500;
                     final isCompact = constraints.maxWidth < 310;
-                    final archFraction =
-                        isWide ? 0.33 : (isCompact ? 0.34 : 0.35);
-                    final archWidth = (constraints.maxWidth * archFraction)
-                        .clamp(104.0, 168.0)
+                    // Text column gets generous width while staying clear of
+                    // the focal subject on the trailing side.
+                    final trailingReserved = (constraints.maxWidth *
+                            (isWide ? 0.34 : (isCompact ? 0.34 : 0.37)))
+                        .clamp(100.0, 180.0)
                         .toDouble();
-                    const archEndInset = 8.0;
-                    const textArchGap = 14.0;
-                    final trailingReserved =
-                        archWidth + archEndInset + textArchGap;
-                    final leadingPadding = isCompact ? 14.0 : 16.0;
-                    final textDir = Directionality.of(context);
+                    final leadingPadding = isCompact ? 16.0 : 18.0;
+                    // Deep neutral scrim subtly harmonized with the active Aura accent.
+                    final scrimBase = p.isDark
+                        ? Color.alphaBlend(
+                            gilt.withValues(alpha: 0.05),
+                            const Color(0xFF0E1015),
+                          )
+                        : p.surfaceContainerHigh;
 
                     return Stack(
                       fit: StackFit.expand,
                       children: [
-                        // Etched khatam lattice — static, repaint-bounded.
+                        // ── 100% Full-bleed panoramic artwork across the card ──
                         Positioned.fill(
-                          child: IgnorePointer(
-                            child: ExcludeSemantics(
-                              child: RepaintBoundary(
-                                child: CustomPaint(
-                                  painter: _KhatamLatticePainter(
-                                    color: gilt.withValues(
-                                      alpha: p.isDark ? 0.05 : 0.045,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        // Warm ambient aura behind the niche.
-                        if (!p.isCalmDensity)
-                          PositionedDirectional(
-                            end: -16,
-                            top: -16,
-                            bottom: -16,
-                            width: archWidth + 36,
-                            child: IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: RadialGradient(
-                                    colors: [
-                                      gilt.withValues(
-                                        alpha: isPlaying ? 0.24 : 0.13,
+                          child: isNetwork
+                              ? CachedArtwork(
+                                  id: 0,
+                                  remoteUrl: item.artworkAsset,
+                                  size: constraints.maxWidth,
+                                  fallbackIcon: Icons.radio_rounded,
+                                )
+                              : AnimatedBuilder(
+                                  animation: pageController,
+                                  builder: (context, _) {
+                                    double v = 0.0;
+                                    if (PulsrMotion.shouldAnimate(context) &&
+                                        pageController.hasClients &&
+                                        pageController
+                                            .position.haveDimensions) {
+                                      v = ((pageController.page ??
+                                                  pageController.initialPage
+                                                      .toDouble()) -
+                                              pageIndex)
+                                          .clamp(-1.0, 1.0)
+                                          .toDouble();
+                                    }
+                                    final ax = isHomeCard
+                                        ? (0.85 - v * 0.22)
+                                            .clamp(-1.0, 1.0)
+                                            .toDouble()
+                                        : (v * -0.22)
+                                            .clamp(-1.0, 1.0)
+                                            .toDouble();
+                                    return Image.asset(
+                                      item.artworkAsset,
+                                      fit: BoxFit.cover,
+                                      alignment: Alignment(
+                                        ax,
+                                        isHomeCard ? -0.12 : -0.15,
                                       ),
-                                      AppColors.fadeStopTransparent,
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        // ── Mihrab niche: arch-clipped artwork + gilt rim ────
-                        PositionedDirectional(
-                          end: archEndInset,
-                          top: 8,
-                          bottom: 8,
-                          width: archWidth,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              ClipPath(
-                                clipper: _MihrabClipper(),
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    if (isNetwork)
-                                      CachedArtwork(
-                                        id: 0,
-                                        remoteUrl: item.artworkAsset,
-                                        size: archWidth,
-                                        fallbackIcon: Icons.radio_rounded,
-                                      )
-                                    else
-                                      // Parallax framing: the panoramic scene
-                                      // drifts gently against the swipe.
-                                      AnimatedBuilder(
-                                        animation: pageController,
-                                        builder: (context, _) {
-                                          double v = 0.0;
-                                          if (PulsrMotion.shouldAnimate(
-                                                  context) &&
-                                              pageController.hasClients &&
-                                              pageController
-                                                  .position.haveDimensions) {
-                                            v = ((pageController.page ??
-                                                        pageController
-                                                            .initialPage
-                                                            .toDouble()) -
-                                                    pageIndex)
-                                                .clamp(-1.0, 1.0)
-                                                .toDouble();
-                                          }
-                                          final ax = isHomeCard
-                                              ? (1.0 - v * 0.30)
-                                                  .clamp(-1.0, 1.0)
-                                                  .toDouble()
-                                              : (v * -0.25)
-                                                  .clamp(-1.0, 1.0)
-                                                  .toDouble();
-                                          return Image.asset(
-                                            item.artworkAsset,
-                                            fit: BoxFit.cover,
-                                            alignment: Alignment(
-                                              ax,
-                                              isHomeCard ? 0.0 : -0.15,
-                                            ),
-                                            errorBuilder: (_, __, ___) =>
-                                                Container(
-                                              color: p.accentContainer
-                                                  .withValues(alpha: 0.2),
-                                              child: Icon(
-                                                Icons.radio_rounded,
-                                                size: 44,
-                                                color: p.accent
-                                                    .withValues(alpha: 0.3),
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                    // Directional leading-edge fade blends the
-                                    // arched artwork organically into the canvas
-                                    // (mirrors automatically in RTL).
-                                    DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin:
-                                              AlignmentDirectional.centerStart,
-                                          end: AlignmentDirectional.centerEnd,
-                                          colors: [
-                                            surfaceEnd.withValues(
-                                              alpha: p.isDark ? 0.60 : 0.38,
-                                            ),
-                                            surfaceEnd.withValues(
-                                              alpha: p.isDark ? 0.20 : 0.10,
-                                            ),
-                                            AppColors.fadeStopTransparent,
-                                          ],
-                                          stops: const [0.0, 0.24, 0.56],
+                                      errorBuilder: (_, __, ___) => Container(
+                                        color: gilt.withValues(alpha: 0.14),
+                                        child: Icon(
+                                          Icons.radio_rounded,
+                                          size: 44,
+                                          color: gilt.withValues(alpha: 0.35),
                                         ),
-                                      ),
-                                    ),
-                                    // Depth scrim toward the niche floor.
-                                    DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: [
-                                            AppColors.fadeStopTransparent,
-                                            surfaceEnd.withValues(
-                                              alpha: p.isDark ? 0.40 : 0.18,
-                                            ),
-                                          ],
-                                          stops: const [0.56, 1.0],
-                                        ),
-                                      ),
-                                    ),
-                                    if (isPlaying)
-                                      DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          color:
-                                              p.accent.withValues(alpha: 0.05),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              // Animated directional gilt rim + broadcast glow.
-                              IgnorePointer(
-                                child: TweenAnimationBuilder<double>(
-                                  tween:
-                                      Tween<double>(end: isPlaying ? 1.0 : 0.0),
-                                  duration: context.motion(PulsrMotion.layout),
-                                  builder: (context, glow, _) {
-                                    return CustomPaint(
-                                      painter: _MihrabRimPainter(
-                                        color: gilt,
-                                        glow: p.isCalmDensity ? 0.0 : glow,
-                                        textDirection: textDir,
                                       ),
                                     );
                                   },
                                 ),
+                        ),
+                        // ── Seamless cinematic directional scrim (zero seam) ──
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: AlignmentDirectional.centerStart,
+                                  end: AlignmentDirectional.centerEnd,
+                                  colors: [
+                                    scrimBase.withValues(
+                                      alpha: p.isDark ? 0.90 : 0.88,
+                                    ),
+                                    scrimBase.withValues(
+                                      alpha: p.isDark ? 0.76 : 0.72,
+                                    ),
+                                    scrimBase.withValues(
+                                      alpha: p.isDark ? 0.34 : 0.24,
+                                    ),
+                                    AppColors.fadeStopTransparent,
+                                  ],
+                                  stops: const [0.0, 0.38, 0.64, 0.92],
+                                ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
-                        // Top specular hairline with a gilt heart.
+                        // Subtle bottom vignette for depth & clean card edge.
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    AppColors.fadeStopTransparent,
+                                    scrimBase.withValues(
+                                      alpha: p.isDark ? 0.45 : 0.18,
+                                    ),
+                                  ],
+                                  stops: const [0.55, 1.0],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Top specular hairline with a warm champagne sheen.
                         PositionedDirectional(
                           top: 0,
                           start: 18,
@@ -309,12 +233,12 @@ class _QuranHeroCard extends StatelessWidget {
                                   colors: [
                                     AppColors.fadeStopTransparent,
                                     p.isDark
-                                        ? AppColors.specularAt(0.11)
+                                        ? AppColors.specularAt(0.10)
                                         : AppColors.scrimAt(0.04),
                                     gilt.withValues(
-                                        alpha: isPlaying ? 0.58 : 0.34),
+                                        alpha: isPlaying ? 0.55 : 0.30),
                                     p.isDark
-                                        ? AppColors.specularAt(0.11)
+                                        ? AppColors.specularAt(0.10)
                                         : AppColors.scrimAt(0.04),
                                     AppColors.fadeStopTransparent,
                                   ],
@@ -323,26 +247,14 @@ class _QuranHeroCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        // Large star seal watermark on the leading floor.
-                        PositionedDirectional(
-                          start: -16,
-                          bottom: -20,
-                          child: ExcludeSemantics(
-                            child: _StarGlyph(
-                              size: 96,
-                              color: p.accent
-                                  .withValues(alpha: isPlaying ? 0.07 : 0.04),
-                            ),
-                          ),
-                        ),
                         // ── Editorial column ─────────────────────────────────
                         ClipRect(
                           child: Padding(
                             padding: EdgeInsetsDirectional.fromSTEB(
                               leadingPadding,
-                              12,
+                              14,
                               trailingReserved,
-                              12,
+                              14,
                             ),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -365,14 +277,15 @@ class _QuranHeroCard extends StatelessWidget {
                                             color: isPlaying
                                                 ? p.accent
                                                     .withValues(alpha: 0.18)
-                                                : p.accent
-                                                    .withValues(alpha: 0.10),
+                                                : gilt.withValues(alpha: 0.12),
                                             borderRadius:
                                                 AppRadii.circular(999),
                                             border: Border.all(
-                                              color: p.accent.withValues(
-                                                alpha: isPlaying ? 0.42 : 0.22,
-                                              ),
+                                              color: isPlaying
+                                                  ? p.accent
+                                                      .withValues(alpha: 0.40)
+                                                  : gilt
+                                                      .withValues(alpha: 0.24),
                                               width: 0.8,
                                             ),
                                           ),
@@ -402,7 +315,7 @@ class _QuranHeroCard extends StatelessWidget {
                                               ] else ...[
                                                 _StarGlyph(
                                                   size: 10,
-                                                  color: p.accent,
+                                                  color: gilt,
                                                 ),
                                                 const SizedBox(width: 4.5),
                                                 Flexible(
@@ -412,7 +325,7 @@ class _QuranHeroCard extends StatelessWidget {
                                                     overflow:
                                                         TextOverflow.ellipsis,
                                                     style: TextStyle(
-                                                      color: p.accent,
+                                                      color: gilt,
                                                       fontSize:
                                                           AppFontSize.caption,
                                                       fontWeight:
@@ -462,9 +375,9 @@ class _QuranHeroCard extends StatelessWidget {
                                       : TextDirection.ltr,
                                   style: TextStyle(
                                     color: p.textPrimary,
-                                    fontSize: AppFontSize.bodyLarge,
+                                    fontSize: AppFontSize.bodyLarge - 1.0,
                                     fontWeight: FontWeight.w800,
-                                    height: 1.18,
+                                    height: 1.2,
                                     letterSpacing: AppTracking.title,
                                   ),
                                 ),

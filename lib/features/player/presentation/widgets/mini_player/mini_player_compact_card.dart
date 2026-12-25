@@ -124,8 +124,12 @@ class MiniPlayerCompactCard extends StatelessWidget {
             opacity: p.isDark ? 0.62 : 0.80,
             borderRadius: playerRadius,
             border: Border.all(
-              color: p.hairline,
-              width: AppStrokes.hairline,
+              color: isHighContrast
+                  ? p.borderStrong
+                  : (p.isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : p.hairline),
+              width: isHighContrast ? 1.25 : AppStrokes.hairline,
             ),
             enableBlur: !isCalm,
             color: isCalm
@@ -276,9 +280,7 @@ class MiniPlayerCompactCard extends StatelessWidget {
                                 height: 40,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: activeAccent.withValues(
-                                    alpha: p.isDark ? 0.14 : 0.10,
-                                  ),
+                                  color: p.isDark ? p.textPrimary : activeAccent,
                                 ),
                                 alignment: Alignment.center,
                                 child: AnimatedSwitcher(
@@ -292,11 +294,11 @@ class MiniPlayerCompactCard extends StatelessWidget {
                                       ? SizedBox(
                                           key: const ValueKey<String>(
                                               'buffering'),
-                                          width: 22,
-                                          height: 22,
+                                          width: 20,
+                                          height: 20,
                                           child: CircularProgressIndicator(
-                                            strokeWidth: 2.3,
-                                            color: activeAccent,
+                                            strokeWidth: 2.2,
+                                            color: p.isDark ? p.bg : p.onAccent,
                                           ),
                                         )
                                       : Icon(
@@ -304,8 +306,8 @@ class MiniPlayerCompactCard extends StatelessWidget {
                                               ? Icons.pause_rounded
                                               : Icons.play_arrow_rounded,
                                           key: ValueKey<bool>(state.isPlaying),
-                                          color: activeAccent,
-                                          size: 28,
+                                          color: p.isDark ? p.bg : p.onAccent,
+                                          size: 26,
                                         ),
                                 ),
                               ),

@@ -331,7 +331,7 @@ class _MiniPlayerProgressBarState extends State<_MiniPlayerProgressBar>
                               Positioned.fill(
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.s10),
+                                      horizontal: AppSpacing.s14),
                                   child: RepaintBoundary(
                                     child: CustomPaint(
                                       painter: _MiniProgressWavePainter(
@@ -459,14 +459,14 @@ class _MiniProgressWavePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final centerY = size.height / 2;
-    final trackHeight = isDragging ? 3.8 : 2.8;
+    final trackHeight = isDragging ? 3.4 : 2.2;
     final endX = (progress * size.width).clamp(0.0, size.width);
 
     if (endX < size.width) {
       final inactivePaint = Paint()
         ..color = inactiveColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = isDragging ? 3.0 : 2.2
+        ..strokeWidth = isDragging ? 2.6 : 1.8
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(
           Offset(endX, centerY), Offset(size.width, centerY), inactivePaint);

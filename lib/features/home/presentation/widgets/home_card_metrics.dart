@@ -112,14 +112,14 @@ class HomeCardPlayBadge extends StatelessWidget {
           ),
       ];
     } else if (isCurrent) {
-      fillColor = AppColors.scrimAt(0.78);
-      borderColor = p.accent.withValues(alpha: 0.90);
-      borderWidth = 1.5;
+      fillColor = AppColors.scrimAt(0.82);
+      borderColor = p.accent.withValues(alpha: 0.85);
+      borderWidth = 1.4;
       shadows = PulsrElevation.level1(context);
     } else {
-      fillColor = AppColors.scrimAt(0.68);
-      borderColor = AppColors.specularAt(0.32);
-      borderWidth = 1.0;
+      fillColor = AppColors.scrimAt(0.64);
+      borderColor = AppColors.specularAt(0.18);
+      borderWidth = 0.8;
       shadows = PulsrElevation.level1(context);
     }
 
@@ -136,7 +136,7 @@ class HomeCardPlayBadge extends StatelessWidget {
           : Icon(
               Icons.play_arrow_rounded,
               key: const ValueKey('play'),
-              color: AppColors.fadeStopOpaque,
+              color: isCurrent ? p.accent : AppColors.fadeStopOpaque,
               size: 20,
             ),
     );

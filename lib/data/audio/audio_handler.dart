@@ -166,32 +166,19 @@ class PulsrAudioHandler extends BaseAudioHandler
     try {
       final initFuture = AudioService.init(
         builder: () => handler,
-        config: AudioServiceConfig(
-          androidNotificationChannelId: 'com.pulsr.music.audio',
-          androidNotificationChannelName: channelName,
-          androidNotificationChannelDescription: channelDesc,
-          androidNotificationOngoing: true,
-          androidNotificationClickStartsActivity: true,
-          androidStopForegroundOnPause: !keepOnPause,
-          androidResumeOnClick: true,
-          androidNotificationIcon: 'drawable/ic_notification',
-          // Declare Android Auto content-style support so the car can choose
-          // list vs grid templates for the browse tree instead of a generic
-          // list. Per-node hints are attached to each MediaItem's extras.
-          androidBrowsableRootExtras: const <String, dynamic>{
-            AndroidContentStyle.supportedKey: true,
-            AndroidContentStyle.browsableHintKey:
-                AndroidContentStyle.gridItemHintValue,
-            AndroidContentStyle.playableHintKey:
-                AndroidContentStyle.listItemHintValue,
-          },
+        config: buildAudioServiceConfig(
+          channelName: channelName,
+          channelDesc: channelDesc,
+          keepOnPause: keepOnPause,
         ),
       );
       initFuture.then((_) {
         handler.platformBridgeDegraded.value = false;
       }).catchError((_) {});
-      return await initFuture.timeout(const Duration(seconds: 10));
+      return await initFuture.timeout(const Duration(seconds: 30));
     } catch (e, st) {
+      // ignore: avoid_print
+      print('[AudioHandler] AudioService.init failed or timed out: $e');
       ErrorLogger.log(
           'AudioService.init failed or timed out: running in degraded audio '
           'mode (playback works, but there is no media notification / '
@@ -202,6 +189,43 @@ class PulsrAudioHandler extends BaseAudioHandler
       handler.platformBridgeDegraded.value = true;
       return handler;
     }
+  }
+
+  /// Builds the [AudioServiceConfig] for [AudioService.init].
+  ///
+  /// `androidNotificationOngoing` MUST remain `false`: `audio_service` asserts
+  /// `!androidNotificationOngoing || androidStopForegroundOnPause`. When
+  /// [keepOnPause] is `true` (default), `androidStopForegroundOnPause` is
+  /// `false` so the foreground service itself keeps the notification ongoing;
+  /// setting `androidNotificationOngoing: true` trips that assertion, drops
+  /// [AudioService.init] into degraded mode with no foreground service, and
+  /// causes Android to kill background playback after a few seconds.
+  @visibleForTesting
+  static AudioServiceConfig buildAudioServiceConfig({
+    required String channelName,
+    required String channelDesc,
+    required bool keepOnPause,
+  }) {
+    return AudioServiceConfig(
+      androidNotificationChannelId: 'com.pulsr.music.audio',
+      androidNotificationChannelName: channelName,
+      androidNotificationChannelDescription: channelDesc,
+      androidNotificationOngoing: false,
+      androidNotificationClickStartsActivity: true,
+      androidStopForegroundOnPause: !keepOnPause,
+      androidResumeOnClick: true,
+      androidNotificationIcon: 'drawable/ic_notification',
+      // Declare Android Auto content-style support so the car can choose
+      // list vs grid templates for the browse tree instead of a generic
+      // list. Per-node hints are attached to each MediaItem's extras.
+      androidBrowsableRootExtras: const <String, dynamic>{
+        AndroidContentStyle.supportedKey: true,
+        AndroidContentStyle.browsableHintKey:
+            AndroidContentStyle.gridItemHintValue,
+        AndroidContentStyle.playableHintKey:
+            AndroidContentStyle.listItemHintValue,
+      },
+    );
   }
 
   // Getters, not finals: the notification is rebuilt on every state change, so
@@ -2754,23 +2778,13 @@ class PulsrAudioHandler extends BaseAudioHandler
 
   @override
   Future<void> onTaskRemoved() async {
-    // Route through the public pause path so it performs the same cleanup as a
-    // user pause: reset the interruption bookkeeping, cancel any crossfade and
-    // bump the play generation so a slow in-flight resolve cannot start
-    // playback after the task is gone (B-3).
-    try {
-      await pause();
-    } catch (e, st) {
-      ErrorLogger.logSwallowed('PulsrAudioHandler.onTaskRemoved.pause', e, st);
-    }
-    // Save AFTER pausing: saving first let the track keep playing during the
-    // DB/file writes, so the stored position was already stale on resume.
+    // Keep playback running in the background when the task is swiped away,
+    // and persist the current position immediately.
     try {
       await saveCurrentPositionImmediate();
     } catch (e, st) {
       ErrorLogger.logSwallowed('PulsrAudioHandler.onTaskRemoved.savePosition', e, st);
     }
-    await super.onTaskRemoved();
   }
 
   /// Android Auto / Bluetooth heart control (`ACTION_SET_RATING`). Pulsr maps

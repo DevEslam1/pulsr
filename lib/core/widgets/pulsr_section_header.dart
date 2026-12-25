@@ -47,9 +47,9 @@ class PulsrSectionHeader extends StatelessWidget {
       padding: padding ??
           EdgeInsetsDirectional.fromSTEB(
             gutter,
-            AppSpacing.sm,
+            AppSpacing.s6,
             gutter,
-            AppSpacing.xs,
+            AppSpacing.s4,
           ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -98,23 +98,19 @@ class PulsrSectionHeader extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        isLargeHeader ? title : title.toUpperCase(),
+                        title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: isLargeHeader
-                            ? TextStyle(
-                                fontFamily: fontFamily,
-                                fontFamilyFallback: fontFallbacks,
-                                fontSize: AppFontSize.bodyLarge,
-                                fontWeight: FontWeight.w800,
-                                color: p.textPrimary,
-                                letterSpacing: AppTracking.title,
-                              )
-                            : Theme.of(context).textTheme.labelSmall?.copyWith(
-                                  color: p.textTertiary,
-                                  letterSpacing: AppTracking.wide,
-                                  fontWeight: FontWeight.w800,
-                                ),
+                        style: TextStyle(
+                          fontFamily: fontFamily,
+                          fontFamilyFallback: fontFallbacks,
+                          fontSize: isLargeHeader
+                              ? AppFontSize.title
+                              : AppFontSize.bodyLarge,
+                          fontWeight: FontWeight.w800,
+                          color: p.textPrimary,
+                          letterSpacing: AppTracking.title,
+                        ),
                       ),
                     ),
                     if (count != null) ...[
@@ -219,7 +215,7 @@ class _SectionActionButtonState extends State<_SectionActionButton> {
         constraints: const BoxConstraints(
           maxWidth: 168,
           minWidth: AppSpacing.minTouchTarget,
-          minHeight: AppSpacing.minTouchTarget,
+          minHeight: 34,
         ),
         child: PulsrPressable(
           pressedScale: 0.96,
@@ -267,8 +263,8 @@ class _SectionActionButtonState extends State<_SectionActionButton> {
                         fontFamilyFallback: fontFallbacks,
                         color: isCapsule
                             ? PulsrCapsuleStyle.foregroundColor(p)
-                            : p.accent,
-                        fontWeight: FontWeight.w700,
+                            : (_hovered ? p.accent : p.textSecondary),
+                        fontWeight: FontWeight.w600,
                         fontSize:
                             isCapsule ? AppFontSize.caption : AppFontSize.label,
                         letterSpacing: AppTracking.label,
@@ -286,7 +282,9 @@ class _SectionActionButtonState extends State<_SectionActionButton> {
                       size: 16,
                       color: isCapsule
                           ? PulsrCapsuleStyle.secondaryForegroundColor(p)
-                          : p.accent.withValues(alpha: 0.85),
+                          : (_hovered
+                              ? p.accent
+                              : p.textTertiary),
                     ),
                   ),
                 ],
