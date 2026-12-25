@@ -98,23 +98,6 @@ internal class ResolutionStrategy(
             baseOpChain
         }
 
-        // 08-2026: VPN datacenter IPs are flagged for BotGuard. WEB_REMIX
-        // (poToken + visitorData) answers LOGIN_REQUIRED/BOT_CHALLENGE there while the
-        // token-free clients still resolve, so on a VPN the token-free clients go first.
-        //
-        // Derived from capabilities instead of a second hard-coded list: the previous
-        // VPN branches were a byte-identical copy of the defaults for stream (so the
-        // documented reordering never happened) and drifted independently for
-        // search/browse. `partition` is stable, so the order inside each group survives.
-        val baseChain = if (isVpn) {
-            val (tokenFree, tokenBound) = winnerPromoted.partition { client ->
-                !ClientCapabilityMatrix.getCapability(client).requiresPoToken
-            }
-            tokenFree + tokenBound
-        } else {
-            winnerPromoted
-        }
-
         // Treat a token that is about to expire as absent: `isReady` only checks
         // "not already expired", so a token with minutes left still put the
         // poToken-dependent clients (WEB_REMIX) at the front, where they fail
@@ -123,6 +106,33 @@ internal class ResolutionStrategy(
         val hasPoToken = !limitedMode && poTokenManager.isReady &&
             !poTokenManager.isExpiringSoon() && !poTokenManager.webViewBroken
         val isLoggedIn = cookieStore.isSessionValid()
+        val hasAccountBoundAuth =
+            isLoggedIn && hasPoToken && poTokenManager.dataSyncId.isNotEmpty()
+
+        // 08-2026: VPN datacenter IPs are flagged for BotGuard ("Sign in to
+        // confirm you're not a bot").
+        // - Logged-in with an account-bound poToken: WEB_REMIX carries the real
+        //   YouTube session and bypasses the guest VPN bot gate, so lead with it
+        //   before falling back to token-free guest clients.
+        // - Logged-out (or unbound): token-free clients go first so guest
+        //   WEB_REMIX does not burn the chain on BotChallenge.
+        val baseChain = if (isVpn) {
+            val (tokenFree, tokenBound) = winnerPromoted.partition { client ->
+                !ClientCapabilityMatrix.getCapability(client).requiresPoToken
+            }
+            if (op == Operation.STREAM_RESOLVE &&
+                hasAccountBoundAuth &&
+                tokenBound.contains(InnertubeClient.ClientType.WEB_REMIX)
+            ) {
+                listOf(InnertubeClient.ClientType.WEB_REMIX) +
+                    tokenFree +
+                    (tokenBound - InnertubeClient.ClientType.WEB_REMIX)
+            } else {
+                tokenFree + tokenBound
+            }
+        } else {
+            winnerPromoted
+        }
         val eligible = baseChain.filter { client ->
             val cap = ClientCapabilityMatrix.getCapability(client)
 

@@ -81,7 +81,7 @@ class YtmExtractorPlugin : MethodChannel.MethodCallHandler {
         private val COUNTRY_REGEX = Regex("^[a-zA-Z]{2}$")
         private val HTTP_429_REGEX = Regex("\\b429\\b")
         private val HTTP_407_REGEX = Regex("\\b407\\b")
-        private val HTTP_403_REGEX = Regex("\\b403\\b")
+        private val HTTP_403_REGEX = Regex("(?:http|status|code|response)[^0-9]{0,12}403\\b")
 
         private val MEDIA_TYPE_LABELS = setOf(
             "song", "video", "canción", "cancion", "vídeo", "música", "musica",
@@ -156,6 +156,7 @@ class YtmExtractorPlugin : MethodChannel.MethodCallHandler {
         if (executor.isShutdown || executor.isTerminated) return
         executor.execute {
             RateLimiter.shared.resetAfterNetworkChange()
+            InnertubeClient.resetEgressBlockBreaker()
             runCatching { YtmHttpClient.TtlDnsCache.instance.clear() }
             runCatching { YtmHttpClient.evictConnections() }
             runCatching { PlayerJavaScript.clearCaches() }
@@ -339,6 +340,7 @@ class YtmExtractorPlugin : MethodChannel.MethodCallHandler {
                         YtmHttpClient.TtlDnsCache.instance.clear()
                         YtmHttpClient.evictConnections()
                         RateLimiter.shared.resetAfterNetworkChange()
+                        InnertubeClient.resetEgressBlockBreaker()
                         PlayerJavaScript.clearCaches()
                         try {
                             val ctx = context?.applicationContext
@@ -526,7 +528,8 @@ class YtmExtractorPlugin : MethodChannel.MethodCallHandler {
                     }
                     val quality = call.argument<String>("quality")?.trim() ?: "high"
                     val preferM4a = call.argument<Boolean>("preferM4a") ?: false
-                    runOffMainThread(result, requireExtractorReady = true) { resolveStreamWithFallback(videoId, quality, preferM4a) }
+                    val forceRefresh = call.argument<Boolean>("forceRefresh") ?: false
+                    runOffMainThread(result, requireExtractorReady = true) { resolveStreamWithFallback(videoId, quality, preferM4a, forceRefresh) }
                 }
                 "resolveAgeGatedStream" -> {
                     // +18 rescue: one authenticated WEB request under the
@@ -694,7 +697,7 @@ class YtmExtractorPlugin : MethodChannel.MethodCallHandler {
             }
             if (msg.contains("not a bot") || msg.contains("login_required") || msg.contains("recaptcha") ||
                 msg.contains("bot_block") || msg.contains("botguard") || msg.contains("sign in to confirm you") ||
-                msg.contains("confirm you're") || msg.contains("confirm you’re") || msg.contains("automated queries") ||
+                msg.contains("confirm you're not a bot") || msg.contains("confirm you’re not a bot") || msg.contains("automated queries") ||
                 msg.contains("unusual traffic") || msg.contains("device check") || msg.contains("verify you're human")
             ) {
                 isBotChallenge = true
@@ -1833,7 +1836,7 @@ class YtmExtractorPlugin : MethodChannel.MethodCallHandler {
      * 1. Native InnertubeClient (fast, multi-client, itag ladder)
      * 2. NewPipeExtractor bridge fallback
      */
-    private fun resolveStreamWithFallback(videoId: String, quality: String, preferM4a: Boolean = false): Map<String, Any?> {
+    private fun resolveStreamWithFallback(videoId: String, quality: String, preferM4a: Boolean = false, forceRefresh: Boolean = false): Map<String, Any?> {
         var innertubeError: Throwable? = null
         val ctx = context?.applicationContext
 
@@ -1841,7 +1844,7 @@ class YtmExtractorPlugin : MethodChannel.MethodCallHandler {
         if (ctx != null) {
             val client = InnertubeClient(ctx)
             try {
-                return client.resolvePlayerStream(videoId, quality, preferM4a)
+                return client.resolvePlayerStream(videoId, quality, preferM4a, forceRefresh = forceRefresh)
             } catch (e: Throwable) {
                 innertubeError = e
                 if (e is InnertubeClient.InnertubeException) {
@@ -1927,14 +1930,12 @@ class YtmExtractorPlugin : MethodChannel.MethodCallHandler {
             throw ExtractionException("Selected audio stream has no URL")
         }
 
-        val ctx = context?.applicationContext
-        val cookieHeader = if (ctx != null) YtmCookieStore.getInstance(ctx).getMergedCookieHeader() else null
+        // Never attach YouTube session cookies to googlevideo.com CDN URLs:
+        // CDN requests are authenticated by URL signature/pot, and leaking
+        // session cookies to media edges triggers 403/bot anomalies on VPNs.
         val headers = mutableMapOf<String, String>(
             "User-Agent" to PulsrDownloader.USER_AGENT
         )
-        if (!cookieHeader.isNullOrBlank()) {
-            headers["Cookie"] = cookieHeader
-        }
 
         val expirySeconds = urlExpiryEpochSeconds(url) ?: (System.currentTimeMillis() / 1000L + DEFAULT_EXPIRY_SECONDS)
 

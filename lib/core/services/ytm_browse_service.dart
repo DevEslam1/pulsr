@@ -333,7 +333,10 @@ class YtmBrowseService {
 
   static bool _shouldShortCircuit(Object error) =>
       error is YtmException &&
-      (error.isOffline || error.isThrottled || error.isBotBlocked);
+      (error.isOffline ||
+          error.isThrottled ||
+          error.isBotBlocked ||
+          error.isIpBlocked);
 
   static List<YtmBrowseItem> _mapTracks(List<YtmTrack> tracks) {
     final seenIds = <String>{};

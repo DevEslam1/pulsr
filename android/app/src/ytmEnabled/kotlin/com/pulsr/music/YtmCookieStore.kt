@@ -163,6 +163,7 @@ internal class YtmCookieStore private constructor(context: Context) {
     fun ingestSetCookieHeaders(headerValues: List<String>?) {
         if (headerValues.isNullOrEmpty()) return
         synchronized(lock) {
+            if (isSignedOut()) return
             var updated = false
             for (header in headerValues) {
                 val parts = header.split(";")
@@ -185,7 +186,7 @@ internal class YtmCookieStore private constructor(context: Context) {
                 if (expiresAttr != null) {
                     val dateStr = expiresAttr.substringAfter("=").trim()
                     val isExpired = try {
-                        val format = java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", java.util.Locale.US)
+                        val format = java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("GMT") }
                         val date = format.parse(dateStr)
                         date != null && date.before(java.util.Date())
                     } catch (_: Exception) {

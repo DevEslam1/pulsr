@@ -1016,6 +1016,9 @@ class _PulsrAppState extends State<PulsrApp> with WidgetsBindingObserver {
       // stint using the scanner's 15-minute delta gate.
       if (_pausedSinceStart) {
         unawaited(_maybeRescanOnResume());
+        if (_isDependencyReady<YtmService>()) {
+          unawaited(getIt<YtmService>().onAppResumed());
+        }
       }
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {

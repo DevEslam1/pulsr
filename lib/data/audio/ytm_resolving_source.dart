@@ -299,6 +299,42 @@ class YtmResolvingSource extends StreamAudioSource {
           // audio handler does not arm a global cooldown for one dead
           // signature.
           final burnedAgain = isUrlBurned(retryErr);
+          if (burnedAgain && !burned) {
+            debugPrint(
+                '[YtmResolvingSource] Transport retry hit burned URL ($retryErr) for $videoId — invalidating cache and re-resolving once…');
+            _discardInner(invalidateUrl: true);
+            try {
+              await _deleteCacheFilesFor(videoId, quality: quality);
+            } catch (e, st) {
+              ErrorLogger.log('Failed to delete cache files for burned videoId',
+                  error: e, stackTrace: st, category: 'YtmResolvingSource');
+            }
+            try {
+              final refreshedInner =
+                  await _raceCancel(_ensureInner(forceRefresh: true));
+              return await _raceCancel(_withPathLockIfUncached(
+                  () => _requestOnce(refreshedInner, start, end)));
+            } catch (refreshErr) {
+              if (_cancelled || refreshErr is _YtmSourceCancelledException) {
+                throw const _YtmSourceCancelledException();
+              }
+              final refreshClassified = YtmErrorClassifier.classify(refreshErr);
+              if (_isFatalSignal(refreshClassified) ||
+                  isUrlBurned(refreshErr)) {
+                final code =
+                    refreshClassified.signal?.wireCode ?? 'YTM_STREAM_EXPIRED';
+                final fatalErr = refreshErr is YtmException
+                    ? refreshErr
+                    : YtmException(code, refreshClassified.message);
+                _permanentFailure = fatalErr;
+                _permanentFailureAt = DateTime.now();
+                onError?.call(fatalErr);
+                throw fatalErr;
+              }
+              onError?.call(refreshErr);
+              rethrow;
+            }
+          }
           if (_isFatalSignal(classified) || burnedAgain) {
             final code = classified.signal?.wireCode ?? 'YTM_STREAM_EXPIRED';
             final fatalErr = retryErr is YtmException
@@ -566,9 +602,8 @@ class YtmResolvingSource extends StreamAudioSource {
       // `_isExpiringSoon()` answers false forever and the proactive re-resolve
       // never fires — the URL simply dies mid-track instead.
       final stamp = YtmStream.expiryFromUrl(url!);
-      if (stamp != null) {
-        _resolvedExpiresAt = DateTime.fromMillisecondsSinceEpoch(stamp);
-      }
+      _resolvedExpiresAt =
+          stamp != null ? DateTime.fromMillisecondsSinceEpoch(stamp) : null;
 
       // Store resolved stream URL in cache
       _effectiveUrlCache?.put(
@@ -750,6 +785,9 @@ class YtmResolvingSource extends StreamAudioSource {
     final isNativeClient = ua != null &&
         (ua.contains('com.google.android') ||
             ua.contains('com.google.ios') ||
+            ua.contains('CFNetwork') ||
+            ua.contains('Darwin') ||
+            (ua.contains('iOS') && !ua.contains('Mozilla')) ||
             (ua.contains('Android') && !ua.contains('Mozilla')));
 
     return <String, String>{

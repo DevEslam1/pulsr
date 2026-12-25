@@ -284,6 +284,7 @@ class YtmAccountService {
                 );
               }
               loginState.value = isLoggedIn;
+              await _deleteSessionWebViewCookies();
               final service = _ytmService;
               if (service != null) {
                 try {

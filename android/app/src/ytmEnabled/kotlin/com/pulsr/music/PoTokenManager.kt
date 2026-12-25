@@ -107,12 +107,14 @@ object PoTokenManager {
     private val hasWarmGenerator: Boolean
         get() = (generator?.isExpired() == false) || (standbyGenerator?.isExpired() == false)
 
+    private val generation = java.util.concurrent.atomic.AtomicLong(0L)
     private val egressRejectionScores = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     fun recordEgressRejection(egressId: String = currentEgressId()) {
         val count = egressRejectionScores.compute(egressId) { _, current -> (current ?: 0) + 1 } ?: 1
         Log.w(TAG, "Egress '$egressId' received rejection (score=$count)")
         if (count >= 3) {
+            egressRejectionScores.remove(egressId)
             Log.w(TAG, "Egress '$egressId' crossed rejection threshold (score=$count) -> early invalidating degraded tokens")
             synchronized(tokenLru) { tokenLru.evictAll() }
             streamingPoToken = ""
@@ -254,10 +256,13 @@ object PoTokenManager {
         val now = Instant.now().epochSecond
         if (pending.token.timestamp + TOKEN_TTL_SECONDS <= now || expiryInstant <= now) {
             streamingPoToken = ""
+            integrityToken = ""
+            expiryInstant = 0L
+            synchronized(tokenLru) { tokenLru.evictAll() }
             return
         }
         val current = currentEgressId()
-        if (pending.egressId.isEmpty() || pending.egressId == current) {
+        if (pending.egressId.isNotEmpty() && pending.egressId == current) {
             streamingPoToken = pending.token.token
             activeEgressId = current
             synchronized(tokenLru) {
@@ -265,8 +270,11 @@ object PoTokenManager {
             }
             Log.i(TAG, "Promoted persisted poToken for egress $current")
         } else {
-            Log.i(TAG, "Discarding persisted poToken minted on ${pending.egressId} (current $current)")
+            Log.i(TAG, "Discarding persisted poToken minted on '${pending.egressId}' (current $current)")
             streamingPoToken = ""
+            integrityToken = ""
+            expiryInstant = 0L
+            synchronized(tokenLru) { tokenLru.evictAll() }
             activeEgressId = current
         }
     }
@@ -567,11 +575,19 @@ object PoTokenManager {
      * succeed, where a wrong-binding token is rejected every time.
      */
     private fun fallbackTokenFor(identifier: String): String {
+        val now = Instant.now().epochSecond
+        val curVisitor = visitorData
         synchronized(tokenLru) {
-            val cached = tokenLru.get(identifier)?.token
-            if (!cached.isNullOrEmpty()) return cached
+            val cached = tokenLru.get(identifier)
+            if (cached != null &&
+                cached.token.isNotEmpty() &&
+                cached.visitorDataBound == curVisitor &&
+                (now - cached.timestamp) < TOKEN_TTL_SECONDS
+            ) {
+                return cached.token
+            }
         }
-        return if (identifier == visitorData) streamingPoToken else ""
+        return if (identifier == curVisitor && !isExpired()) streamingPoToken else ""
     }
 
     suspend fun poTokenFor(identifier: String): String = withContext(Dispatchers.IO) {
@@ -634,6 +650,9 @@ object PoTokenManager {
      * signed-in session to anonymous browsing.
      */
     fun invalidate() {
+        generation.incrementAndGet()
+        refreshInFlight?.cancel()
+        refreshInFlight = null
         val oldGen = generator
         generator = null
         val oldStandby = standbyGenerator
@@ -681,6 +700,8 @@ object PoTokenManager {
 
     private fun refreshInternal() {
         val ctx = appContext ?: throw IllegalStateException("PoTokenManager is not initialized with Context")
+        val startGen = generation.get()
+        val startEgress = currentEgressId()
 
         // 1. Fetch visitorData from Innertube — skip network fetch if we already have
         //    a non-expired visitorData (avoids broken HTML scrape in PulsrDownloader).
@@ -750,10 +771,18 @@ object PoTokenManager {
         val newExpiry = minOf(generatorExpiry, storeExpiry)
         val effectiveTtlSeconds = (newExpiry - now).coerceAtLeast(60L)
 
+        val finishEgress = currentEgressId()
+        if (generation.get() != startGen || finishEgress != startEgress) {
+            Log.i(TAG, "Discarding stale refreshInternal result (gen=${generation.get()} vs $startGen, egress=$finishEgress vs $startEgress)")
+            if (newGenerator !== generator) {
+                Handler(Looper.getMainLooper()).post { newGenerator.close() }
+            }
+            return
+        }
         visitorData = newVisitorData
         streamingPoToken = newStreamingToken
         expiryInstant = newExpiry
-        activeEgressId = currentEgressId()
+        activeEgressId = finishEgress
         synchronized(pendingLock) { pendingStoredToken = null }
         val oldGen = generator
         generator = newGenerator

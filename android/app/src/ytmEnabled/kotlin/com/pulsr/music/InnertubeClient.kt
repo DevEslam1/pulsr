@@ -293,9 +293,14 @@ internal class InnertubeClient(
         }.getOrNull()
     }
 
-    fun resolvePlayerStream(videoId: String, quality: String = "high", preferM4a: Boolean = false): Map<String, Any?> {
+    fun resolvePlayerStream(
+        videoId: String,
+        quality: String = "high",
+        preferM4a: Boolean = false,
+        forceRefresh: Boolean = false,
+    ): Map<String, Any?> {
         try {
-            val result = resolvePlayerStreamInternal(videoId, quality, preferM4a)
+            val result = resolvePlayerStreamInternal(videoId, quality, preferM4a, forceRefresh = forceRefresh)
             PoTokenManager.recordEgressSuccess()
             return result
         } catch (e: InnertubeException) {
@@ -350,18 +355,26 @@ internal class InnertubeClient(
         quality: String = "high",
         preferM4a: Boolean = false,
         forceClient: ClientType? = null,
+        forceRefresh: Boolean = false,
     ): Map<String, Any?> {
         val traceId = UUID.randomUUID().toString()
+        val isVpn = try { CellularFailoverHelper.isVpnActive(context) } catch (_: Throwable) { false }
 
-        // Hard ceiling on the whole native chain. The hedged two-client race is
-        // bounded (HEDGE_RACE_TIMEOUT_MS), but the sequential fallback over the
-        // remaining clients is not: each can burn its full HTTP budget, so a
-        // dead/blocked route walked the entire tail and surfaced as the
-        // 8-15s tap-to-sound. Past the deadline we stop starting new attempts
-        // and surface the best-known signal so the caller can fall back fast.
-        val resolveDeadlineMs = android.os.SystemClock.elapsedRealtime() + RESOLVE_DEADLINE_MS
+        // Hard ceiling on the whole native chain. Direct paths keep the tight
+        // 5s ceiling for snappy tap-to-sound; VPN tunnels get a 12s ceiling so
+        // higher RTT + TLS handshakes do not abort every candidate mid-flight.
+        val chainDeadlineBudgetMs = if (isVpn) VPN_RESOLVE_DEADLINE_MS else RESOLVE_DEADLINE_MS
+        val hedgeRaceBudgetMs = if (isVpn) VPN_HEDGE_RACE_TIMEOUT_MS else HEDGE_RACE_TIMEOUT_MS
+        val resolveDeadlineMs = android.os.SystemClock.elapsedRealtime() + chainDeadlineBudgetMs
         fun deadlineExceeded(): Boolean =
             android.os.SystemClock.elapsedRealtime() >= resolveDeadlineMs
+
+        // Explicit user retry (e.g. after switching VPN country in-place on the
+        // same tun0 interface) clears the stale egress breaker for one fresh probe.
+        if (forceRefresh && egressBlockBreaker.isActive()) {
+            Log.i(TAG, "[$traceId] forceRefresh requested: clearing egress block breaker for fresh probe")
+            resetEgressBlockBreaker()
+        }
 
         // FIX #13 & #16: Shared egress bot/block circuit breaker check
         if (egressBlockBreaker.isActive()) {
@@ -398,8 +411,9 @@ internal class InnertubeClient(
         val blockClients = CopyOnWriteArrayList<String>()
         val shortCircuit = AtomicReference<InnertubeException?>(null)
 
-        // FIX #24: Dynamic short-circuit threshold relative to eligible chain size
-        val shortCircuitThreshold = (clientChain.size * 0.65).toInt().coerceIn(3, 6)
+        // FIX #24: Dynamic short-circuit threshold relative to actual attempted cap
+        val maxAttempts = minOf(clientChain.size, 2 + if (isVpn) 5 else 3)
+        val shortCircuitThreshold = (maxAttempts * 0.65).toInt().coerceIn(2, (maxAttempts - 1).coerceAtLeast(2))
 
         // FIX #11 & #12: Track active okhttp3.Calls per client in thread-safe lists
         val activeCalls = ConcurrentHashMap<ClientType, CopyOnWriteArrayList<okhttp3.Call>>()
@@ -515,7 +529,7 @@ internal class InnertubeClient(
                         parsedSignal == YtmBlockSignal.PoTokenInvalid
 
                     // FIX #15: Applies to any client executing without session auth
-                    val isGuestClient = !client.acceptsSessionAuth || !cookieStore.isSessionValid()
+                    val isGuestClient = guestPass || !client.acceptsSessionAuth || !cookieStore.isSessionValid()
                     val guestSignInAsBlock =
                         parsedSignal == YtmBlockSignal.SignInRequired &&
                             isGuestClient &&
@@ -748,7 +762,7 @@ internal class InnertubeClient(
                     sig == YtmBlockSignal.BotChallenge ||
                     sig == YtmBlockSignal.PoTokenInvalid
 
-                val isGuestClient = !client.acceptsSessionAuth || !cookieStore.isSessionValid()
+                val isGuestClient = guestPass || !client.acceptsSessionAuth || !cookieStore.isSessionValid()
                 val transportGuestSignInAsBlock =
                     sig == YtmBlockSignal.SignInRequired &&
                     isGuestClient &&
@@ -806,7 +820,7 @@ internal class InnertubeClient(
                 when (bootstrapped) {
                     is AttemptResult.Success -> {
                         winnerStore.recordWinningClient(trackType, ClientType.WEB_REMIX)
-                        egressBlockBreaker.onSuccess()
+                        resetEgressBlockBreaker()
                         return bootstrapped.payload
                     }
                     is AttemptResult.Failure -> {
@@ -884,8 +898,28 @@ internal class InnertubeClient(
             val sc = shortCircuit.get()
             val recoverySignal = sc?.signal ?: lastSignalRef.get()
             val tokenStale = PoTokenManager.isExpired() || PoTokenManager.isLimitedMode
+            val vpnEgressBlock = isVpn &&
+                (recoverySignal == YtmBlockSignal.BotChallenge ||
+                 recoverySignal == YtmBlockSignal.IpBlocked)
             if (recoverySignal == YtmBlockSignal.PoTokenInvalid ||
-                (recoverySignal == YtmBlockSignal.BotChallenge && tokenStale)) {
+                (recoverySignal == YtmBlockSignal.BotChallenge && (tokenStale || forceRefresh)) ||
+                vpnEgressBlock) {
+                // On a VPN exit (especially after an in-place country switch on
+                // the same tun0 interface), a non-expired poToken minted on the
+                // previous IP triggers BotChallenge or HTTP 403 IpBlocked.
+                // Invalidate it (throttled to 30s) so ensureReadySync() mints a
+                // fresh token bound to the current VPN exit IP.
+                if (!tokenStale && (vpnEgressBlock || forceRefresh || recoverySignal == YtmBlockSignal.PoTokenInvalid)) {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    val last = lastBotRefreshTriggerMs.get()
+                    if (now - last > 30_000L && lastBotRefreshTriggerMs.compareAndSet(last, now)) {
+                        Log.i(TAG, "[$traceId] Invalidating stale-egress poToken before recovery ($recoverySignal, isVpn=$isVpn)")
+                        PoTokenManager.invalidate()
+                    } else {
+                        Log.d(TAG, "[$traceId] Skipping PoToken recovery retry: invalidation throttled within 30s window")
+                        return null
+                    }
+                }
                 val refreshed = runCatching { PoTokenManager.ensureReadySync() }.getOrDefault(false)
                 if (refreshed && !PoTokenManager.isLimitedMode) {
                     Log.i(TAG, "[$traceId] PoToken refreshed, retrying WEB_REMIX...")
@@ -902,7 +936,7 @@ internal class InnertubeClient(
                     if (webRes is AttemptResult.Success) {
                         shortCircuit.set(null) // clear short-circuit on recovery
                         winnerStore.recordWinningClient(trackType, ClientType.WEB_REMIX)
-                        egressBlockBreaker.onSuccess()
+                        resetEgressBlockBreaker()
                         return webRes.payload
                     }
                     // FIX #10: Skip subsequent recovery attempt if failure is NetworkUnavailable or RateLimited
@@ -927,7 +961,7 @@ internal class InnertubeClient(
                     if (androidRes is AttemptResult.Success) {
                         shortCircuit.set(null) // clear short-circuit on recovery
                         winnerStore.recordWinningClient(trackType, ClientType.ANDROID_MUSIC)
-                        egressBlockBreaker.onSuccess()
+                        resetEgressBlockBreaker()
                         return androidRes.payload
                     }
                 }
@@ -979,7 +1013,7 @@ internal class InnertubeClient(
                             // FIX #5: Cleanly cancel all in-flight calls on success
                             cancelAll()
                             winnerStore.recordWinningClient(trackType, client)
-                            egressBlockBreaker.onSuccess()
+                            resetEgressBlockBreaker()
                             return res.payload
                         }
                         is AttemptResult.Failure -> {
@@ -1036,7 +1070,7 @@ internal class InnertubeClient(
 
         // Race remaining active candidates using completionService.poll with remaining timeout
         val hedgeRaceDeadline = minOf(
-            android.os.SystemClock.elapsedRealtime() + HEDGE_RACE_TIMEOUT_MS,
+            android.os.SystemClock.elapsedRealtime() + hedgeRaceBudgetMs,
             resolveDeadlineMs,
         )
         while (activeFutures.isNotEmpty()) {
@@ -1052,7 +1086,7 @@ internal class InnertubeClient(
                         // FIX #5: Cleanly cancel all in-flight calls on success
                         cancelAll()
                         winnerStore.recordWinningClient(trackType, client)
-                        egressBlockBreaker.onSuccess()
+                        resetEgressBlockBreaker()
                         return res.payload
                     }
                     is AttemptResult.Failure -> {
@@ -1096,7 +1130,9 @@ internal class InnertubeClient(
         cancelAll()
 
         shortCircuit.get()?.let { sc ->
-            if (sc.signal == YtmBlockSignal.BotChallenge || sc.signal == YtmBlockSignal.PoTokenInvalid) {
+            if (sc.signal == YtmBlockSignal.BotChallenge ||
+                sc.signal == YtmBlockSignal.PoTokenInvalid ||
+                (isVpn && sc.signal == YtmBlockSignal.IpBlocked)) {
                 tryPoTokenRecovery()?.let { return it }
             }
             throw sc
@@ -1110,8 +1146,11 @@ internal class InnertubeClient(
             )
         }
 
-        // Fallback: sequential check on remaining candidates in chain (capped at 3)
-        val remainingClients = clientChain.drop(2).take(3)
+        // Fallback: sequential check on remaining candidates in chain.
+        // Direct paths cap at 3; VPN paths allow up to 5 (bounded by the 12s
+        // deadline) so last-resort clients (ANDROID_TESTSUITE, WEB_EMBEDDED)
+        // are not dropped before being tried.
+        val remainingClients = clientChain.drop(2).take(if (isVpn) 5 else 3)
         for (client in remainingClients) {
             if (Thread.currentThread().isInterrupted) {
                 throw InnertubeException(
@@ -1131,7 +1170,7 @@ internal class InnertubeClient(
             when (res) {
                 is AttemptResult.Success -> {
                     winnerStore.recordWinningClient(trackType, client)
-                    egressBlockBreaker.onSuccess()
+                    resetEgressBlockBreaker()
                     return res.payload
                 }
                 is AttemptResult.Failure -> {
@@ -1150,7 +1189,9 @@ internal class InnertubeClient(
             }
 
             shortCircuit.get()?.let { sc ->
-                if (sc.signal == YtmBlockSignal.BotChallenge || sc.signal == YtmBlockSignal.PoTokenInvalid) {
+                if (sc.signal == YtmBlockSignal.BotChallenge ||
+                sc.signal == YtmBlockSignal.PoTokenInvalid ||
+                (isVpn && sc.signal == YtmBlockSignal.IpBlocked)) {
                     tryPoTokenRecovery()?.let { return it }
                 }
                 throw sc
@@ -1329,12 +1370,18 @@ internal class InnertubeClient(
     ): JSONObject {
         val endpoint = "${clientType.endpointHost}/youtubei/v1/player?prettyPrint=false&key=$API_KEY"
         val payload = buildPlayerBody(videoId, clientType, guestPass)
-        // Resolution uses the tighter-call-timeout client so a single hung edge
-        // cannot stall the whole chain for 15s (see YtmHttpClient.resolveOkHttpClient).
+        // Direct paths use the 3s resolve client; VPN paths use the 8s VPN
+        // resolve client so tunnel RTT + TLS handshakes do not time out every call.
+        val isVpn = try { CellularFailoverHelper.isVpnActive(context) } catch (_: Throwable) { false }
+        val resolveClient = if (isVpn) {
+            YtmHttpClient.vpnResolveOkHttpClient
+        } else {
+            YtmHttpClient.resolveOkHttpClient
+        }
         return postWithRetry(
             endpoint, payload, clientType, RateLimiter.Bucket.PLAYER,
             maxAttempts = 2, activeCalls = activeCalls,
-            client = YtmHttpClient.resolveOkHttpClient,
+            client = resolveClient,
             deadlineMs = deadlineMs,
             guestPass = guestPass,
         )
@@ -1984,7 +2031,7 @@ internal class InnertubeClient(
             contextJson.put("thirdParty", thirdParty)
         }
 
-        if (clientType.acceptsSessionAuth && cookieStore.isSessionValid()) {
+        if (!guestPass && clientType.acceptsSessionAuth && cookieStore.isSessionValid()) {
             val user = JSONObject()
             user.put("lockedSafetyMode", false)
             contextJson.put("user", user)
@@ -2003,10 +2050,12 @@ internal class InnertubeClient(
         private const val TAG = "InnertubeClient"
         const val HEDGE_DELAY_MS = 350L
         const val HEDGE_RACE_TIMEOUT_MS = 3000L
+        const val VPN_HEDGE_RACE_TIMEOUT_MS = 6000L
         // Absolute ceiling for one native resolve chain (race + sequential
-        // fallback + PoToken recovery). Keeps a dead route from turning into an
-        // 8-15s tap-to-sound; the Dart caller also has a 15s hard timeout.
+        // fallback + PoToken recovery). Direct paths stay at 5s; VPN tunnels get
+        // 12s to accommodate higher RTT and TLS handshakes.
         const val RESOLVE_DEADLINE_MS = 5000L
+        const val VPN_RESOLVE_DEADLINE_MS = 12000L
         private const val DATASYNC_BOOTSTRAP_INTERVAL_MS = 300_000L
 
         /**
@@ -2065,6 +2114,15 @@ internal class InnertubeClient(
         // set this to BotChallenge, which let a concurrent fast-fail label an IP block
         // as a bot challenge.
         private val globalBlockSignal = AtomicReference<YtmBlockSignal?>(null)
+
+        /**
+         * Clears any active egress-level block cooldown (called on network/VPN
+         * switches and explicit forceRefresh retries).
+         */
+        fun resetEgressBlockBreaker() {
+            egressBlockBreaker.onSuccess()
+            globalBlockSignal.set(null)
+        }
 
         private val threadCounter = AtomicInteger(0)
 

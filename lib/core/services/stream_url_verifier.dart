@@ -229,9 +229,16 @@ class StreamUrlVerifier {
         if (isHttps && referer != null && referer.isNotEmpty) {
           request.headers.set(HttpHeaders.refererHeader, referer);
         }
+        // Never attach YouTube session cookies to googlevideo.com / media CDN
+        // probe URLs; media edges authenticate solely via URL signature/pot.
+        final host = currentUri.host.toLowerCase();
+        final isMediaCdn = host.endsWith('.googlevideo.com') ||
+            host == 'googlevideo.com' ||
+            host.endsWith('.c.youtube.com');
         if (isHttps &&
             cookie != null &&
             cookie.isNotEmpty &&
+            !isMediaCdn &&
             isProbeable(currentUri.toString())) {
           request.headers.set(HttpHeaders.cookieHeader, cookie);
         }

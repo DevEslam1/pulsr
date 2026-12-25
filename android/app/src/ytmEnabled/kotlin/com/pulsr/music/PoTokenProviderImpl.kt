@@ -25,11 +25,11 @@ internal class PoTokenProviderImpl(context: Context) : PoTokenProvider {
     override fun getWebClientPoToken(videoId: String): PoTokenResult? {
         return try {
             PoTokenManager.ensureReadySync()
-            val visitorData = PoTokenManager.visitorData
             val playerPoToken = PoTokenManager.poTokenForSync(videoId)
+            val visitorData = PoTokenManager.visitorData
             val streamingPoToken = PoTokenManager.streamingPoToken
 
-            if (visitorData.isEmpty() || playerPoToken.isEmpty()) {
+            if (visitorData.isEmpty() || playerPoToken.isEmpty() || streamingPoToken.isEmpty()) {
                 Log.w(TAG, "Empty poToken result generated for videoId: $videoId")
                 return null
             }

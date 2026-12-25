@@ -47,8 +47,7 @@ internal object YtmHttpClient {
             Regex("^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|:((:[0-9a-fA-F]{1,4}){1,7}|:)|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6}))$")
         private val DOH_ENDPOINTS = listOf(
             "https://8.8.8.8/resolve",
-            "https://1.1.1.1/dns-query",
-            "https://dns.google/resolve"
+            "https://1.1.1.1/dns-query"
         )
     }
 
@@ -102,8 +101,11 @@ internal object YtmHttpClient {
 
         private fun queryDoH(endpoint: String, hostname: String): List<InetAddress> {
             return try {
-                val dohUrl = "$endpoint?name=$hostname&type=A"
-                val conn = (java.net.URL(dohUrl).openConnection(java.net.Proxy.NO_PROXY) as java.net.HttpURLConnection).apply {
+                if (ProxyManager.isBlocked()) return emptyList()
+                val encodedHost = java.net.URLEncoder.encode(hostname, "UTF-8")
+                val dohUrl = "$endpoint?name=$encodedHost&type=A"
+                val proxy = ProxyManager.getProxy(dohUrl) ?: java.net.Proxy.NO_PROXY
+                val conn = (java.net.URL(dohUrl).openConnection(proxy) as java.net.HttpURLConnection).apply {
                     connectTimeout = 3000
                     readTimeout = 3000
                     setRequestProperty("Accept", "application/dns-json")
@@ -211,6 +213,18 @@ internal object YtmHttpClient {
     val resolveOkHttpClient: OkHttpClient by lazy {
         okHttpClient.newBuilder()
             .callTimeout(3000, TimeUnit.MILLISECONDS)
+            .build()
+    }
+
+    /**
+     * VPN-aware `/player` resolution client with a wider per-call ceiling.
+     *
+     * Over a VPN tunnel, DNS + TLS handshake + Innertube POST routinely exceed
+     * 3s; using the 3s direct client aborts every candidate mid-flight.
+     */
+    val vpnResolveOkHttpClient: OkHttpClient by lazy {
+        okHttpClient.newBuilder()
+            .callTimeout(8000, TimeUnit.MILLISECONDS)
             .build()
     }
 

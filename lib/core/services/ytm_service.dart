@@ -20,6 +20,7 @@ import 'ytm_browse_service.dart';
 import 'ytm_client_version_resolver.dart';
 import 'ytm_oauth_service.dart';
 import 'ytm_url_cache.dart';
+import 'stream_url_verifier.dart';
 import '../../data/audio/hedged_stream_resolver.dart';
 import '../../domain/models/ytm_track.dart';
 import '../telemetry/playback_latency_tracker.dart';
@@ -40,7 +41,7 @@ part 'ytm_service_dart_resolve.dart';
 class YtmService {
   static const String channelName = PulsrChannels.ytm;
   static const Duration _defaultSearchTimeout = Duration(seconds: 25);
-  static const Duration _defaultResolveTimeout = Duration(seconds: 15);
+  static const Duration _defaultResolveTimeout = Duration(seconds: 20);
 
   /// How long the native multi-client chain runs alone before the Dart account
   /// tier is started alongside it as a hedge.
@@ -614,6 +615,8 @@ class YtmService {
   Future<void> handleNetworkChange() async {
     _egressEpoch++;
     debugClearBotCooldown();
+    breaker.reset();
+    StreamUrlVerifier.resetClient();
     // Futures already running cannot be cancelled, but no new caller should
     // attach to a resolve bound to the old egress.
     _inFlightStreamResolves.clear();
@@ -641,6 +644,24 @@ class YtmService {
     } catch (e, st) {
       ErrorLogger.log('Non-critical YTM operation failed',
           error: e, stackTrace: st, category: 'YTM');
+    }
+  }
+
+  /// Called when the app returns to the foreground after being backgrounded.
+  ///
+  /// Switching countries inside a VPN app often keeps the same `tun0` interface
+  /// so Android emits no connectivity change event. If the previous VPN exit
+  /// left a bot/IP cooldown or open circuit breaker, clear stale caches,
+  /// breakers, and native poToken/egress state so the new exit is probed
+  /// immediately on the next play or download.
+  Future<void> onAppResumed() async {
+    final hasBlockState = isBotCoolingDown ||
+        _videoCooldownUntil.isNotEmpty ||
+        !breaker.shouldAllow(YtmBlockSignal.botChallenge) ||
+        !breaker.shouldAllow(YtmBlockSignal.ipBlocked);
+    if (!hasBlockState) return;
+    if (await isVpnConnected()) {
+      await handleNetworkChange();
     }
   }
 
@@ -1148,6 +1169,25 @@ class YtmService {
 
     // FIX-C01: Check per-video cooldown separately from global IP cooldown so
     // non-bot track failures do not misreport as a BOT_CHALLENGE.
+    // On an explicit forceRefresh (e.g. user switched VPN country in-place on
+    // the same tun0 interface where Android emits no connectivity change), lift
+    // any stale bot/IP cooldown and reset native/Dart egress caches so the new
+    // VPN exit is probed immediately instead of staying locked for minutes.
+    if (forceRefresh && (isBotCoolingDown || isVideoCoolingDown(videoId))) {
+      debugClearBotCooldown();
+      breaker.reset();
+      StreamUrlVerifier.resetClient();
+      _videoCooldownUntil.remove(videoId);
+      _videoFailures.remove(videoId);
+      try {
+        await _channel
+            .invokeMethod<bool>('clearNetworkCaches')
+            .timeout(const Duration(seconds: 2));
+      } catch (e, st) {
+        ErrorLogger.log('Non-critical YTM operation failed',
+            error: e, stackTrace: st, category: 'YTM');
+      }
+    }
     var inBotCooldown = isBotCoolingDown;
     final videoCoolingDown = isVideoCoolingDown(videoId);
     if (inBotCooldown) {
@@ -1338,6 +1378,7 @@ class YtmService {
             'videoId': videoId,
             'quality': quality,
             if (preferM4a) 'preferM4a': true,
+            if (forceRefresh) 'forceRefresh': true,
           }),
           timeout: _defaultResolveTimeout,
           maxRetries: 0,

@@ -371,28 +371,16 @@ class YtmWriteSyncService {
 
     final cookies = _account.cookies;
     if (cookies == null || cookies.isEmpty) return null;
-    final sapisid = _extractCookie(cookies, '__Secure-3PAPISID') ??
-        _extractCookie(cookies, 'SAPISID');
-    if (sapisid == null || sapisid.isEmpty) return null;
+    final auth = YtmAccountService.buildAuthorizationHeader(
+      cookies,
+      origin: _ytmOrigin,
+    );
+    if (auth == null || auth.isEmpty) return null;
 
-    final epochSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final digest =
-        sha1.convert(utf8.encode('$epochSeconds $sapisid $_ytmOrigin')).toString();
     base['Cookie'] = cookies;
-    base['Authorization'] = 'SAPISIDHASH ${epochSeconds}_$digest';
+    base['Authorization'] = auth;
     base['X-Goog-AuthUser'] = '0';
     return base;
-  }
-
-  static String? _extractCookie(String cookieHeader, String name) {
-    for (final part in cookieHeader.split(';')) {
-      final idx = part.indexOf('=');
-      if (idx <= 0) continue;
-      if (part.substring(0, idx).trim() == name) {
-        return part.substring(idx + 1).trim();
-      }
-    }
-    return null;
   }
 
   static String _stripVlPrefix(String raw) {

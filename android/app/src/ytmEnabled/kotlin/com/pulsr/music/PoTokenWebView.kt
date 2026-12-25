@@ -76,12 +76,18 @@ internal class PoTokenWebView private constructor(
             override fun onConsoleMessage(m: ConsoleMessage): Boolean {
                 Log.d(TAG, "WebView console [${m.messageLevel()}]: ${m.message()} (${m.sourceId()}:${m.lineNumber()})")
                 if (m.message().contains("Uncaught")) {
-                    // Everything that can legitimately fail is wrapped in try/catch and
-                    // reported through the JS interface, so an uncaught error means the
-                    // WebView could not parse our script — i.e. its JS engine is too old.
                     val detail = "\"${m.message()}\", source: ${m.sourceId()} (${m.lineNumber()})"
-                    Log.e(TAG, "WebView implementation is broken: $detail")
-                    val exception = BadWebViewException(detail)
+                    // Only syntax/parser errors prove the system WebView JS engine is too old;
+                    // generic runtime errors (e.g. transient BotGuard VM failures on flagged
+                    // VPN IPs) must NOT latch a 30-minute webViewBroken lockout.
+                    val isEngineIncompatible = m.message().contains("SyntaxError")
+                    val exception: Throwable = if (isEngineIncompatible) {
+                        Log.e(TAG, "WebView implementation is broken: $detail")
+                        BadWebViewException(detail)
+                    } else {
+                        Log.w(TAG, "Transient WebView JS error (not latching webViewBroken): $detail")
+                        PoTokenException(detail)
+                    }
                     closeAndCancelInitialization(exception)
                     popAllPoTokenFutures().forEach { (_, f) -> f.completeExceptionally(exception) }
                 }
@@ -187,7 +193,7 @@ internal class PoTokenWebView private constructor(
             Log.d(TAG, "onRunBotguardResult: parsing GenerateIT response")
             val (integrityToken, expirationTimeInSeconds) = parseIntegrityTokenData(responseBody)
             // 10 minutes of margin, so a token cannot expire mid-request.
-            expirationInstant = Instant.now().plusSeconds(expirationTimeInSeconds - 600)
+            expirationInstant = Instant.now().plusSeconds((expirationTimeInSeconds - 600).coerceAtLeast(60L))
 
             webView.evaluateJavascript("this.integrityToken = $integrityToken") {
                 Log.i(TAG, "BotGuard generator successfully initialized! Valid until epoch: $expirationInstant")

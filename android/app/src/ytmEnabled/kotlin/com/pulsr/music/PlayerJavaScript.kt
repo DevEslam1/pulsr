@@ -177,6 +177,7 @@ internal object PlayerJavaScript {
             cachedStepsExtracted = false
             cachedJs = null
             cachedSts = null
+            nextFetchAttemptAt = 0L
             rhinoNScope = null
             rhinoNSolverFunc = null
             rhinoSigSolverFunc = null
