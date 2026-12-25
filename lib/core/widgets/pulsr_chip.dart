@@ -64,14 +64,16 @@ class PulsrChip extends StatelessWidget {
     final Color borderColor = selected
         ? (isActionSelected || p.isHighContrast
             ? effectiveAccent
-            : effectiveAccent.withValues(alpha: 0.55))
+            : effectiveAccent.withValues(alpha: 0.38))
         : (p.isHighContrast
             ? p.borderStrong
             : (isCapsule
                 ? (p.isDark
-                    ? Colors.white.withValues(alpha: p.isAmoled ? 0.18 : 0.14)
-                    : AppColors.inkSlateAt(0.14))
-                : (p.isDark ? p.hairline : p.borderSubtle)));
+                    ? Colors.white.withValues(alpha: p.isAmoled ? 0.10 : 0.08)
+                    : AppColors.inkSlateAt(0.10))
+                : (p.isDark
+                    ? Colors.white.withValues(alpha: 0.05)
+                    : p.borderSubtle)));
 
     final Color textColor = selected
         ? (isActionSelected
@@ -167,8 +169,8 @@ class PulsrChip extends StatelessWidget {
                       border: Border.all(
                         color: borderColor,
                         width: selected
-                            ? (p.isHighContrast ? 1.8 : 1.3)
-                            : (p.isHighContrast ? 1.4 : 1.0),
+                            ? (p.isHighContrast ? 1.8 : 1.0)
+                            : (p.isHighContrast ? 1.4 : 0.9),
                       ),
                       boxShadow: selected && p.chromeGlowScale > 0
                           ? [

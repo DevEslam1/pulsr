@@ -201,24 +201,25 @@ class _CleanSeekBarState extends State<_CleanSeekBar> {
                 excludeSemantics: true,
                 child: scrubber,
               ),
-              const SizedBox(height: AppSpacing.s2),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    Formatters.formatDuration(currentDuration),
-                    style: TextStyle(
-                      color: isDragging ? deck.primary : deck.secondary,
-                      fontSize: AppFontSize.label,
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+              SizedBox(
+                height: 36.0,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        Formatters.formatDuration(currentDuration),
+                        style: TextStyle(
+                          color: isDragging ? deck.primary : deck.secondary,
+                          fontSize: AppFontSize.label,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
                     ),
-                  ),
-                  Flexible(
-                    child: Padding(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 56.0),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: _CleanLosslessBadgePill(
@@ -227,42 +228,46 @@ class _CleanSeekBarState extends State<_CleanSeekBar> {
                         ),
                       ),
                     ),
-                  ),
-                  Semantics(
-                    button: true,
-                    label: trailingTimeText,
-                    excludeSemantics: true,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        PulsrHaptics.selectionClick();
-                        setState(
-                          () => _showRemainingTime = !_showRemainingTime,
-                        );
-                      },
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: AppSpacing.minTouchTarget,
-                          minHeight: AppSpacing.minTouchTarget,
-                        ),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: Text(
-                            trailingTimeText,
-                            style: TextStyle(
-                              color: deck.secondary,
-                              fontSize: AppFontSize.label,
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures()
-                              ],
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Semantics(
+                        button: true,
+                        label: trailingTimeText,
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            PulsrHaptics.selectionClick();
+                            setState(
+                              () => _showRemainingTime = !_showRemainingTime,
+                            );
+                          },
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: AppSpacing.minTouchTarget,
+                              minHeight: 34.0,
+                            ),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              widthFactor: 1.0,
+                              child: Text(
+                                trailingTimeText,
+                                style: TextStyle(
+                                  color: deck.secondary,
+                                  fontSize: AppFontSize.label,
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -310,9 +315,9 @@ class _CleanCapsuleScrubber extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final direction = Directionality.of(context);
-    final double hitHeight = isCompact ? 36.0 : AppSpacing.minTouchTarget;
-    final double idleHeight = isCompact ? 5.5 : 7.0;
-    final double dragHeight = isCompact ? 10.5 : 13.0;
+    final double hitHeight = isCompact ? 26.0 : 32.0;
+    final double idleHeight = isCompact ? 5.0 : 6.0;
+    final double dragHeight = isCompact ? 10.0 : 12.0;
     final double barHeight = isDragging ? dragHeight : idleHeight;
 
     return LayoutBuilder(
@@ -422,7 +427,7 @@ class _CleanLosslessBadgePill extends StatelessWidget {
           borderRadius: AppRadii.chipRadius,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              minHeight: AppSpacing.minTouchTarget,
+              minHeight: 34.0,
             ),
             child: Center(
               child: Ink(
@@ -433,7 +438,9 @@ class _CleanLosslessBadgePill extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: deck.chipFill,
                   borderRadius: AppRadii.chipRadius,
-                  border: Border.all(color: deck.chipBorder, width: 0.8),
+                  border: deck.chipBorder == Colors.transparent
+                      ? null
+                      : Border.all(color: deck.chipBorder, width: 0.8),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

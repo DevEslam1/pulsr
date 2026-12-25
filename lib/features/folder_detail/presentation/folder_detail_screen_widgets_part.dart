@@ -7,25 +7,33 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
     PulsrPalette p,
   ) {
     PulsrHaptics.lightImpact();
+    final displayPath = widget.folder.path
+        .replaceAll('\\', '/')
+        .replaceFirst(RegExp(r'^/storage/emulated/\d+/'), '');
+
     PulsrSheetHelper.showPulsrSheet(
       context: context,
       builder: (ctx) => PulsrBottomSheet(
         title: Text(
           widget.folder.name,
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         subtitle: Text(
-          widget.folder.path,
+          displayPath.isNotEmpty ? displayPath : widget.folder.path,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const SizedBox(height: AppSpacing.s6),
             if (songs.isNotEmpty) ...[
-              ListTile(
-                leading: const Icon(Icons.playlist_play_rounded),
-                title: Text(context.l10n.playNext),
+              PulsrSheetActionTile(
+                icon: Icons.playlist_play_rounded,
+                iconColor: p.accent,
+                title: context.l10n.playNext,
                 onTap: () async {
                   final cubit = context.read<PlayerCubit>();
                   Navigator.pop(ctx);
@@ -34,44 +42,49 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
                   }
                 },
               ),
-              ListTile(
-                leading: const Icon(Icons.queue_music_rounded),
-                title: Text(context.l10n.addToQueue),
+              PulsrSheetActionTile(
+                icon: Icons.queue_music_rounded,
+                iconColor: p.accent,
+                title: context.l10n.addToQueue,
                 onTap: () {
                   final cubit = context.read<PlayerCubit>();
                   Navigator.pop(ctx);
                   cubit.addAllToQueue(songs);
                 },
               ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s20,
+                  vertical: AppSpacing.s6,
+                ),
+                child: Divider(
+                  height: 1,
+                  color: p.isDark
+                      ? Colors.white.withValues(alpha: 0.06)
+                      : p.hairline,
+                ),
+              ),
             ],
-            ListTile(
-              leading: Icon(
-                _isExcluded
-                    ? Icons.visibility_rounded
-                    : Icons.visibility_off_rounded,
-                color: _isExcluded ? p.accent : p.error,
-              ),
-              title: Text(
-                _isExcluded
-                    ? context.l10n.browseIncludeInScan
-                    : context.l10n.browseExcludeFromScan,
-              ),
-              onTap: () {
-                Navigator.pop(ctx);
-                _toggleExclusion();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.copy_rounded),
-              title: Text(context.l10n.browseCopy),
-              subtitle: Text(
-                widget.folder.path,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+            PulsrSheetActionTile(
+              icon: Icons.copy_rounded,
+              title: context.l10n.browseCopy,
               onTap: () {
                 Navigator.pop(ctx);
                 _copyFolderPath();
+              },
+            ),
+            PulsrSheetActionTile(
+              icon: _isExcluded
+                  ? Icons.visibility_rounded
+                  : Icons.visibility_off_rounded,
+              iconColor: _isExcluded ? p.accent : null,
+              isDestructive: !_isExcluded,
+              title: _isExcluded
+                  ? context.l10n.browseIncludeInScan
+                  : context.l10n.browseExcludeFromScan,
+              onTap: () {
+                Navigator.pop(ctx);
+                _toggleExclusion();
               },
             ),
             const SizedBox(height: AppSpacing.md),
@@ -119,7 +132,11 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
             style: FilledButton.styleFrom(
               backgroundColor: p.surfaceContainerHigh,
               foregroundColor: p.textPrimary,
-              side: BorderSide(color: p.hairline),
+              side: BorderSide(
+                color: p.isDark
+                    ? Colors.white.withValues(alpha: 0.07)
+                    : p.hairline,
+              ),
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.s12),
               shape: RoundedRectangleBorder(
                 borderRadius: AppRadii.r14All,
@@ -153,7 +170,11 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
           style: IconButton.styleFrom(
             backgroundColor: p.surfaceContainerHigh,
             foregroundColor: allFavorited ? p.favorite : p.textPrimary,
-            side: BorderSide(color: p.hairline),
+            side: BorderSide(
+              color: p.isDark
+                  ? Colors.white.withValues(alpha: 0.07)
+                  : p.hairline,
+            ),
             shape: RoundedRectangleBorder(
               borderRadius: AppRadii.r14All,
             ),
@@ -179,7 +200,11 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
           style: IconButton.styleFrom(
             backgroundColor: p.surfaceContainerHigh,
             foregroundColor: p.textPrimary,
-            side: BorderSide(color: p.hairline),
+            side: BorderSide(
+              color: p.isDark
+                  ? Colors.white.withValues(alpha: 0.07)
+                  : p.hairline,
+            ),
             shape: RoundedRectangleBorder(
               borderRadius: AppRadii.r14All,
             ),
@@ -209,72 +234,6 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
       }
     }
     return distinctArts;
-  }
-
-  Widget _buildImmersiveCover(
-    BuildContext context,
-    List<SongsTableData> songs,
-    PulsrPalette p,
-  ) {
-    Widget backgroundArt;
-
-    if (songs.isNotEmpty) {
-      final featuredSong = songs.firstWhere(
-        (s) =>
-            s.artworkUri != null ||
-            s.remoteArtworkUrl != null ||
-            s.albumId != null,
-        orElse: () => songs.first,
-      );
-
-      backgroundArt = SizedBox.expand(
-        child: FittedBox(
-          fit: BoxFit.cover,
-          child: CachedArtwork(
-            id: featuredSong.id,
-            albumId: featuredSong.albumId,
-            remoteUrl: featuredSong.remoteArtworkUrl ?? featuredSong.artworkUri,
-            size: 600,
-            borderRadius: 0,
-            highQuality: true,
-          ),
-        ),
-      );
-    } else {
-      backgroundArt = Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              p.accentContainer,
-              p.surfaceContainer,
-              p.bg,
-            ],
-          ),
-        ),
-        child: Center(
-          child: Icon(
-            Icons.folder_rounded,
-            size: 100,
-            color: p.accent.withValues(alpha: 0.35),
-          ),
-        ),
-      );
-    }
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        backgroundArt,
-        if (_isExcluded)
-          PositionedDirectional(
-            top: MediaQuery.paddingOf(context).top + 12,
-            end: AppSpacing.md,
-            child: _buildExcludedBadge(context, p),
-          ),
-      ],
-    );
   }
 
   Widget _buildExcludedBadge(BuildContext context, PulsrPalette p) {
@@ -463,120 +422,22 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
     );
   }
 
-  Widget _buildFeaturedCard(
+  String _heroSubtitle(
     BuildContext context,
     List<SongsTableData> songs,
-    PulsrPalette p,
-    int totalDurationMs, {
-    bool compact = false,
-  }) {
-    if (songs.isEmpty) return const SizedBox.shrink();
-
-    final featuredSong = songs.firstWhere(
-      (s) =>
-          s.artworkUri != null ||
-          s.remoteArtworkUrl != null ||
-          s.albumId != null,
-      orElse: () => songs.first,
-    );
-
-    final artSize = compact ? 44.0 : 50.0;
-
-    return Container(
-      margin: EdgeInsets.symmetric(
-        horizontal: compact ? AppSpacing.sm : Adaptive.pagePadding(context),
-        vertical: compact ? AppSpacing.xxs : AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: p.surfaceContainer.withValues(alpha: 0.65),
-        borderRadius: AppRadii.r16All,
-        border: Border.all(color: p.hairline, width: 1),
-      ),
-      child: Material(
-        color: AppColors.fadeStopTransparent,
-        child: InkWell(
-          borderRadius: AppRadii.r16All,
-          onTap: () {
-            PulsrHaptics.selectionClick();
-            context.read<PlayerCubit>().playSong(featuredSong, queue: songs);
-          },
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: compact ? AppSpacing.xs : AppSpacing.s10,
-            ),
-            child: Row(
-              children: [
-                CachedArtwork(
-                  id: featuredSong.id,
-                  albumId: featuredSong.albumId,
-                  remoteUrl:
-                      featuredSong.remoteArtworkUrl ?? featuredSong.artworkUri,
-                  size: artSize,
-                  borderRadius: AppRadii.r12,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.auto_awesome_mosaic_rounded,
-                            size: 12,
-                            color: p.accent,
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              '${context.l10n.tracksCount(songs.length).toUpperCase()} • ${_formatTotalDuration(totalDurationMs).toUpperCase()}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: AppFontSize.caption,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.6,
-                                color: p.accent,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        featuredSong.album.isNotEmpty
-                            ? featuredSong.album
-                            : featuredSong.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: AppFontSize.body,
-                          fontWeight: FontWeight.w700,
-                          color: p.textPrimary,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        featuredSong.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: AppFontSize.label,
-                          color: p.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    int totalDurationMs,
+  ) {
+    final stats =
+        '${context.l10n.tracksCount(songs.length)} • ${_formatTotalDuration(totalDurationMs)}';
+    if (songs.isEmpty) return stats;
+    final artists = songs
+        .map((s) => s.artist.trim())
+        .where((a) => a.isNotEmpty)
+        .toSet();
+    if (artists.length == 1) {
+      return '${artists.first} • $stats';
+    }
+    return stats;
   }
 
   Widget _buildSongRow(
@@ -586,6 +447,17 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
     PulsrPalette p,
   ) {
     final song = songs[index];
+    final folderNameLower = widget.folder.name.trim().toLowerCase();
+    final albumTrimmed = song.album.trim();
+    final showAlbumInSubtitle = albumTrimmed.isNotEmpty &&
+        albumTrimmed.toLowerCase() != folderNameLower;
+    final subtitleText = showAlbumInSubtitle
+        ? '${song.artist} • $albumTrimmed'
+        : song.artist;
+    final hasExplicitArtwork =
+        (song.remoteArtworkUrl != null && song.remoteArtworkUrl!.isNotEmpty) ||
+            (song.artworkUri != null && song.artworkUri!.isNotEmpty);
+
     return BlocSelector<PlayerCubit, PlayerState,
         ({bool isActive, bool isPlaying})>(
       selector: (state) {
@@ -595,26 +467,23 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
       builder: (context, playback) {
         final isActive = playback.isActive;
         final isPlaying = playback.isPlaying;
+        final trackNum = (song.trackNumber != null && song.trackNumber! > 0)
+            ? song.trackNumber!
+            : index + 1;
 
         return Padding(
           padding: EdgeInsets.symmetric(
             horizontal: Adaptive.pagePadding(context),
-            vertical: 2,
+            vertical: 1.5,
           ),
           child: AnimatedContainer(
             duration: context.motion(PulsrMotion.state),
             curve: context.motionCurve(PulsrMotion.enter),
             decoration: BoxDecoration(
               color: isActive
-                  ? p.accent.withValues(alpha: 0.10)
+                  ? p.accent.withValues(alpha: p.isDark ? 0.12 : 0.09)
                   : AppColors.fadeStopTransparent,
               borderRadius: AppRadii.r14All,
-              border: Border.all(
-                color: isActive
-                    ? p.accent.withValues(alpha: 0.32)
-                    : AppColors.fadeStopTransparent,
-                width: 1,
-              ),
             ),
             child: Material(
               color: AppColors.fadeStopTransparent,
@@ -631,41 +500,70 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.xs,
-                    vertical: AppSpacing.s6,
+                    vertical: AppSpacing.s8,
                   ),
                   child: Row(
                     children: [
-                      SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            CachedArtwork(
-                              id: song.id,
-                              albumId: song.albumId,
-                              remoteUrl:
-                                  song.remoteArtworkUrl ?? song.artworkUri,
-                              size: 48,
-                              borderRadius: AppRadii.r10,
-                            ),
-                            if (isActive)
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: AppColors.scrimAt(0.52),
-                                  borderRadius: AppRadii.r10All,
-                                ),
-                                child: Center(
-                                  child: NowPlayingIndicator(
-                                    color: p.accent,
-                                    isPlaying: isPlaying,
+                      if (hasExplicitArtwork)
+                        SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              CachedArtwork(
+                                id: song.id,
+                                albumId: song.albumId,
+                                remoteUrl:
+                                    song.remoteArtworkUrl ?? song.artworkUri,
+                                size: 44,
+                                borderRadius: AppRadii.r10,
+                              ),
+                              if (isActive)
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: AppColors.scrimAt(0.52),
+                                    borderRadius: AppRadii.r10All,
+                                  ),
+                                  child: Center(
+                                    child: NowPlayingIndicator(
+                                      color: p.accent,
+                                      isPlaying: isPlaying,
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
+                        )
+                      else
+                        Container(
+                          width: 34,
+                          height: 34,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isActive
+                                ? p.accent.withValues(alpha: 0.16)
+                                : p.surfaceContainer.withValues(alpha: 0.65),
+                            borderRadius: AppRadii.r10All,
+                          ),
+                          child: isActive
+                              ? NowPlayingIndicator(
+                                  color: p.accent,
+                                  isPlaying: isPlaying,
+                                )
+                              : Text(
+                                  trackNum.toString().padLeft(2, '0'),
+                                  style: TextStyle(
+                                    color: p.textTertiary,
+                                    fontSize: AppFontSize.caption,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
                         ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
+                      const SizedBox(width: AppSpacing.s12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -686,7 +584,7 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${song.artist} • ${song.album.isNotEmpty ? song.album : context.l10n.singleReleaseLabel}',
+                              subtitleText,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -782,7 +680,7 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
         ),
         const SizedBox(height: 2),
         Text(
-          '${context.l10n.tracksCount(songs.length)} • ${_formatTotalDuration(totalDurationMs)}',
+          _heroSubtitle(context, songs, totalDurationMs),
           style: TextStyle(
             color: p.textSecondary,
             fontSize: AppFontSize.caption,
@@ -795,7 +693,6 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
           child: _actionButtons(context, songs),
         ),
         const SizedBox(height: AppSpacing.xs),
-        _buildFeaturedCard(context, songs, p, totalDurationMs, compact: true),
         _buildBreadcrumbs(context, p, widget.folder.path, compact: true),
       ],
     );

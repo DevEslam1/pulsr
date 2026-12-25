@@ -686,7 +686,9 @@ class _CatmullRomEqPainter extends CustomPainter {
       tpPlus.paint(canvas, Offset(6, midY - verticalScale - 1));
 
       final tpZero = _getDbTextPainter('0 dB', color);
-      tpZero.paint(canvas, Offset(6, midY - tpZero.height / 2));
+      // Place 0 dB just above the centerline so the flat EQ curve never cuts
+      // through the label text.
+      tpZero.paint(canvas, Offset(6, midY - tpZero.height - 2.5));
 
       final tpMinus = _getDbTextPainter('-${maxGain.toInt()} dB', color);
       tpMinus.paint(canvas, Offset(6, midY + verticalScale - tpMinus.height));

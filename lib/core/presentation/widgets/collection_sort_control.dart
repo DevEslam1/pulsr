@@ -56,7 +56,11 @@ class CollectionSortControl<T> extends StatelessWidget {
       decoration: BoxDecoration(
         color: p.surfaceContainer,
         borderRadius: AppRadii.r12All,
-        border: Border.all(color: p.hairline),
+        border: Border.all(
+          color: p.isDark
+              ? Colors.white.withValues(alpha: 0.07)
+              : p.hairline,
+        ),
       ),
       child: Material(
         color: Colors.transparent,

@@ -1,4 +1,4 @@
-﻿part of '../equalizer_sheet.dart';
+part of '../equalizer_sheet.dart';
 
 /// 10/32/64-band selector toolbar and vertical band slider bank for Pro Rack Tab 0.
 extension _EqParametricToolbar on _EqualizerSheetState {
@@ -11,8 +11,8 @@ extension _EqParametricToolbar on _EqualizerSheetState {
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 480;
-        final canFitBadge = constraints.maxWidth >= 540;
+        final isWide = constraints.maxWidth >= 600;
+        final canFitBadge = constraints.maxWidth >= 640;
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
@@ -36,7 +36,11 @@ extension _EqParametricToolbar on _EqualizerSheetState {
                       decoration: BoxDecoration(
                         color: p.surfaceContainer,
                         borderRadius: AppRadii.r8All,
-                        border: Border.all(color: p.hairline),
+                        border: Border.all(
+                          color: p.isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : p.hairline,
+                        ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -62,14 +66,14 @@ extension _EqParametricToolbar on _EqualizerSheetState {
                                       },
                                 child: ConstrainedBox(
                                   constraints: const BoxConstraints(
-                                    minWidth: AppSpacing.minTouchTarget,
-                                    minHeight: AppSpacing.minTouchTarget,
+                                    minWidth: 36,
+                                    minHeight: 30,
                                   ),
                                   child: Center(
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: AppSpacing.s10,
-                                          vertical: AppSpacing.xxs),
+                                          vertical: AppSpacing.s4),
                                       decoration: BoxDecoration(
                                         color:
                                             _activeBandCount(state) == bandCount
@@ -138,45 +142,48 @@ extension _EqParametricToolbar on _EqualizerSheetState {
                         message: _autoPreampEnabled
                             ? context.l10n.autoPreampActiveClipping
                             : context.l10n.autoPreampOffHint,
-                        child: InkWell(
-                          borderRadius: AppRadii.r8All,
-                          onTap: dspBlocked != null
-                              ? null
-                              : () {
-                                  PulsrHaptics.selectionClick();
-                                  _setStateSafe(() {
-                                    _autoPreampEnabled = !_autoPreampEnabled;
-                                    if (_autoPreampEnabled) {
-                                      cubit.setPreamp(EqSheetMath.autoPreampFor(
-                                          cubit.state.eqPreset.gains));
-                                    }
-                                  });
-                                },
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minWidth: AppSpacing.minTouchTarget,
-                              minHeight: AppSpacing.minTouchTarget,
+                        child: Material(
+                          color: _autoPreampEnabled
+                              ? p.accent.withValues(alpha: 0.16)
+                              : p.surfaceContainer,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadii.r10All,
+                            side: BorderSide(
+                              color: _autoPreampEnabled
+                                  ? p.accent.withValues(alpha: 0.5)
+                                  : (p.isDark
+                                      ? Colors.white.withValues(alpha: 0.06)
+                                      : p.hairline),
                             ),
-                            child: Center(
-                              child: Container(
+                          ),
+                          child: InkWell(
+                            borderRadius: AppRadii.r10All,
+                            onTap: dspBlocked != null
+                                ? null
+                                : () {
+                                    PulsrHaptics.selectionClick();
+                                    _setStateSafe(() {
+                                      _autoPreampEnabled = !_autoPreampEnabled;
+                                      if (_autoPreampEnabled) {
+                                        cubit.setPreamp(
+                                            EqSheetMath.autoPreampFor(
+                                                cubit.state.eqPreset.gains));
+                                      }
+                                    });
+                                  },
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 36,
+                                minHeight: 36,
+                              ),
+                              child: Padding(
                                 padding: EdgeInsets.symmetric(
                                   horizontal:
-                                      isWide ? AppSpacing.s8 : AppSpacing.s6,
-                                  vertical: AppSpacing.xs,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _autoPreampEnabled
-                                      ? p.accent.withValues(alpha: 0.16)
-                                      : p.surfaceContainer,
-                                  borderRadius: AppRadii.r8All,
-                                  border: Border.all(
-                                    color: _autoPreampEnabled
-                                        ? p.accent
-                                        : p.hairline,
-                                  ),
+                                      isWide ? AppSpacing.s10 : AppSpacing.s8,
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Icon(
                                       _autoPreampEnabled
@@ -208,39 +215,43 @@ extension _EqParametricToolbar on _EqualizerSheetState {
                         ),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.xs),
+                    const SizedBox(width: AppSpacing.s6),
                     Semantics(
                       button: true,
                       label: context.l10n.resetToFlat,
                       child: Tooltip(
                         message: context.l10n.resetToFlat,
-                        child: InkWell(
-                          borderRadius: AppRadii.r8All,
-                          onTap: dspBlocked != null
-                              ? null
-                              : () {
-                                  PulsrHaptics.selectionClick();
-                                  cubit.resetToFlat();
-                                },
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minWidth: AppSpacing.minTouchTarget,
-                              minHeight: AppSpacing.minTouchTarget,
+                        child: Material(
+                          color: p.surfaceContainer,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadii.r10All,
+                            side: BorderSide(
+                              color: p.isDark
+                                  ? Colors.white.withValues(alpha: 0.06)
+                                  : p.hairline,
                             ),
-                            child: Center(
-                              child: Container(
+                          ),
+                          child: InkWell(
+                            borderRadius: AppRadii.r10All,
+                            onTap: dspBlocked != null
+                                ? null
+                                : () {
+                                    PulsrHaptics.selectionClick();
+                                    cubit.resetToFlat();
+                                  },
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 36,
+                                minHeight: 36,
+                              ),
+                              child: Padding(
                                 padding: EdgeInsets.symmetric(
                                   horizontal:
-                                      isWide ? AppSpacing.s8 : AppSpacing.s6,
-                                  vertical: AppSpacing.xs,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: p.surfaceContainer,
-                                  borderRadius: AppRadii.r8All,
-                                  border: Border.all(color: p.hairline),
+                                      isWide ? AppSpacing.s10 : AppSpacing.s8,
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Icon(Icons.restart_alt_rounded,
                                         size: 16, color: p.textSecondary),
@@ -263,40 +274,41 @@ extension _EqParametricToolbar on _EqualizerSheetState {
                         ),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.xs),
+                    const SizedBox(width: AppSpacing.s6),
                     Semantics(
                       button: true,
                       label: context.l10n.frequencies,
                       child: Tooltip(
                         message: context.l10n.frequencies,
-                        child: InkWell(
-                          borderRadius: AppRadii.r8All,
-                          onTap: dspBlocked != null
-                              ? null
-                              : () {
-                                  PulsrHaptics.lightImpact();
-                                  _showCustomFrequencyEditor(cubit, state);
-                                },
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minWidth: AppSpacing.minTouchTarget,
-                              minHeight: AppSpacing.minTouchTarget,
+                        child: Material(
+                          color: p.accent.withValues(alpha: 0.12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadii.r10All,
+                            side: BorderSide(
+                              color: p.accent.withValues(alpha: 0.28),
                             ),
-                            child: Center(
-                              child: Container(
+                          ),
+                          child: InkWell(
+                            borderRadius: AppRadii.r10All,
+                            onTap: dspBlocked != null
+                                ? null
+                                : () {
+                                    PulsrHaptics.lightImpact();
+                                    _showCustomFrequencyEditor(cubit, state);
+                                  },
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 36,
+                                minHeight: 36,
+                              ),
+                              child: Padding(
                                 padding: EdgeInsets.symmetric(
                                   horizontal:
-                                      isWide ? AppSpacing.s8 : AppSpacing.s6,
-                                  vertical: AppSpacing.xs,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: p.accent.withValues(alpha: 0.12),
-                                  borderRadius: AppRadii.r8All,
-                                  border: Border.all(
-                                      color: p.accent.withValues(alpha: 0.3)),
+                                      isWide ? AppSpacing.s10 : AppSpacing.s8,
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Icon(Icons.tune_rounded,
                                         size: 16, color: p.accent),
@@ -342,7 +354,9 @@ extension _EqParametricToolbar on _EqualizerSheetState {
       decoration: BoxDecoration(
         color: p.surfaceContainer,
         borderRadius: AppRadii.cardRadius,
-        border: Border.all(color: p.hairline),
+        border: Border.all(
+          color: p.isDark ? Colors.white.withValues(alpha: 0.06) : p.hairline,
+        ),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -388,7 +402,7 @@ extension _EqParametricToolbar on _EqualizerSheetState {
               MediaQuery.textScalerOf(context).scale(24.0) - 24.0,
             );
             final bankHeight =
-                (isTabletLandscape ? 384.0 : 324.0) + extraTextHeight;
+                (isTabletLandscape ? 288.0 : 228.0) + extraTextHeight;
             return SizedBox(
               height: bankHeight,
               child: ListView.builder(

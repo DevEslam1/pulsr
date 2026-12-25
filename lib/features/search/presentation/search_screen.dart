@@ -19,7 +19,6 @@ import '../../../core/utils/adaptive.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/cached_artwork.dart';
 import '../../../core/widgets/highlighted_text.dart';
-import '../../../core/widgets/pulsr_artwork_header.dart';
 import '../../../core/widgets/pulsr_back_button.dart';
 import '../../../core/widgets/pulsr_bottom_sheet.dart';
 import '../../../core/widgets/pulsr_chip.dart';
@@ -588,20 +587,7 @@ class _SearchViewState extends State<_SearchView> {
                   if (!shouldAnimate || !context.motionEnabled)
                     (compactHeader
                         ? const SizedBox(height: AppSpacing.xs)
-                        : Semantics(
-                            header: true,
-                            child: PulsrArtworkHeader(
-                              height: 92,
-                              title: context.l10n.search,
-                              albumIds: context.select<PlayerCubit, List<int>>(
-                                (c) => [
-                                  for (final song
-                                      in c.state.queueHistory.take(4))
-                                    if (song.albumId != null) song.albumId!,
-                                ],
-                              ),
-                            ),
-                          ))
+                        : _buildEditorialHeader(context, p, pad))
                   else
                     AnimatedSize(
                       duration: context.motion(PulsrMotion.state),
@@ -609,21 +595,7 @@ class _SearchViewState extends State<_SearchView> {
                       alignment: Alignment.topCenter,
                       child: compactHeader
                           ? const SizedBox(height: AppSpacing.xs)
-                          : Semantics(
-                              header: true,
-                              child: PulsrArtworkHeader(
-                                height: 92,
-                                title: context.l10n.search,
-                                albumIds:
-                                    context.select<PlayerCubit, List<int>>(
-                                  (c) => [
-                                    for (final song
-                                        in c.state.queueHistory.take(4))
-                                      if (song.albumId != null) song.albumId!,
-                                  ],
-                                ),
-                              ),
-                            ),
+                          : _buildEditorialHeader(context, p, pad),
                     ),
                 ],
                 const SizedBox(height: AppSpacing.xs),
@@ -673,11 +645,45 @@ class _SearchViewState extends State<_SearchView> {
     );
   }
 
+  Widget _buildEditorialHeader(
+    BuildContext context,
+    PulsrPalette p,
+    double pad,
+  ) {
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(
+          pad,
+          AppSpacing.md,
+          pad,
+          AppSpacing.xs,
+        ),
+        child: Text(
+          context.l10n.search,
+          style: TextStyle(
+            color: p.textPrimary,
+            fontSize: AppFontSize.titleXL,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.6,
+            height: 1.1,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSearchField(BuildContext context, PulsrPalette p, int tab) {
     OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
           borderRadius: AppRadii.r16All,
           borderSide: BorderSide(color: c, width: w),
         );
+    final restingBorderColor = p.isHighContrast
+        ? p.borderStrong
+        : (p.isDark ? Colors.white.withValues(alpha: 0.07) : p.hairline);
+    final focusedBorderColor = p.isHighContrast
+        ? p.accent
+        : p.accent.withValues(alpha: 0.65);
 
     final hint = tab == 2
         ? context.l10n.searchOnline
@@ -728,9 +734,9 @@ class _SearchViewState extends State<_SearchView> {
             filled: true,
             fillColor: p.surfaceContainer,
             contentPadding: const EdgeInsets.symmetric(vertical: 14),
-            border: border(p.hairline),
-            enabledBorder: border(p.hairline),
-            focusedBorder: border(p.accent, 1.5),
+            border: border(restingBorderColor),
+            enabledBorder: border(restingBorderColor),
+            focusedBorder: border(focusedBorderColor, 1.25),
             prefixIcon: Icon(
               Icons.search_rounded,
               color: _hasFocus ? p.accent : p.textTertiary,
@@ -1207,19 +1213,23 @@ Widget _buildRecentSectionHeader({
             child: Row(
               children: [
                 ExcludeSemantics(
-                  child: Icon(icon, size: 14, color: p.textTertiary),
+                  child: Icon(
+                    icon,
+                    size: 16,
+                    color: p.accent.withValues(alpha: 0.85),
+                  ),
                 ),
                 const SizedBox(width: AppSpacing.s6),
                 Flexible(
                   child: Text(
-                    title.toUpperCase(),
+                    _formatSectionTitle(title),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: AppFontSize.caption,
+                      fontSize: AppFontSize.bodyLarge,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: AppTracking.wide,
-                      color: p.textTertiary,
+                      letterSpacing: -0.2,
+                      color: p.textPrimary,
                     ),
                   ),
                 ),
@@ -1233,21 +1243,36 @@ Widget _buildRecentSectionHeader({
               AppSpacing.minTouchTarget,
               AppSpacing.minTouchTarget,
             ),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
             tapTargetSize: MaterialTapTargetSize.padded,
           ),
           onPressed: onClear,
           child: Text(
             context.l10n.clear,
             style: TextStyle(
-              fontSize: AppFontSize.caption,
-              fontWeight: FontWeight.w700,
-              color: p.accent,
+              fontSize: AppFontSize.label,
+              fontWeight: FontWeight.w600,
+              color: p.textSecondary,
             ),
           ),
         ),
       ],
     ),
   );
+}
+
+String _formatSectionTitle(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return raw;
+  final isAllCapsAscii =
+      RegExp(r'^[A-Z0-9\s\-&/]+$').hasMatch(trimmed) &&
+          RegExp(r'[A-Z]').hasMatch(trimmed);
+  if (!isAllCapsAscii) return trimmed;
+  return trimmed
+      .split(RegExp(r'\s+'))
+      .map((w) =>
+          w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+      .join(' ');
 }
 
 String _localizedFilterLabel(BuildContext context, String filter) {

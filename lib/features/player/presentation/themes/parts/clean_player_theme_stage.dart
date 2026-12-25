@@ -224,7 +224,7 @@ class _CleanArtworkStage extends StatelessWidget {
     final Duration motionDuration =
         animateScale ? context.motionMs(320) : Duration.zero;
     final Curve motionCurve = context.motionCurve(Curves.easeOutCubic);
-    final double targetScale = (isPreview || isPlaying) ? 1.0 : 0.90;
+    final double targetScale = (isPreview || isPlaying) ? 1.0 : 0.94;
 
     return KeyedSubtree(
       key: const ValueKey('art_stage'),
@@ -250,14 +250,22 @@ class _CleanArtworkStage extends StatelessWidget {
               return const SizedBox.shrink();
             }
 
+            final artUrl = song?.remoteArtworkUrl ?? song?.artworkUri;
+            final isRadioBanner = song?.source == SongSource.radio &&
+                artUrl != null &&
+                (artUrl.contains('home card') || artUrl.contains('home_card'));
+            final AlignmentGeometry artAlignment =
+                isRadioBanner ? const Alignment(0.72, -0.15) : Alignment.center;
+
             final fallbackArt = CachedArtwork(
               id: song?.id ?? 0,
               albumId: song?.albumId,
-              remoteUrl: song?.remoteArtworkUrl ?? song?.artworkUri,
+              remoteUrl: artUrl,
               type: ArtworkType.AUDIO,
               size: artSize,
               highQuality: true,
               borderRadius: artRadius,
+              alignment: artAlignment,
             );
 
             final Widget mediaChild = (!isPreview &&
@@ -279,21 +287,21 @@ class _CleanArtworkStage extends StatelessWidget {
                     BoxShadow(
                       color: AppColors.scrimAt(
                         isDark
-                            ? (isPlaying ? 0.56 : 0.34)
-                            : (isPlaying ? 0.24 : 0.14),
+                            ? (isPlaying ? 0.58 : 0.42)
+                            : (isPlaying ? 0.24 : 0.16),
                       ),
-                      blurRadius: isPlaying ? 38 : 16,
+                      blurRadius: isPlaying ? 42 : 24,
                       spreadRadius: isPlaying ? -4 : -6,
-                      offset: Offset(0, isPlaying ? 18 : 8),
+                      offset: Offset(0, isPlaying ? 18 : 10),
                     ),
                     if (customGlow || isPlaying)
                       BoxShadow(
                         color: activeColor.withValues(
                           alpha: customGlow
                               ? (isPlaying ? 0.38 : 0.24)
-                              : (isDark ? 0.22 : 0.12),
+                              : (isDark ? 0.24 : 0.12),
                         ),
-                        blurRadius: customGlow ? 42 : 28,
+                        blurRadius: customGlow ? 42 : 30,
                         spreadRadius: customGlow ? -2 : -8,
                         offset: Offset(0, isPlaying ? 10 : 4),
                       ),
@@ -312,8 +320,10 @@ class _CleanArtworkStage extends StatelessWidget {
                   decoration: BoxDecoration(
                     borderRadius: artCorners,
                     border: Border.all(
-                      color: p.hairline,
-                      width: 1.0,
+                      color: isDark
+                          ? AppColors.specularAt(0.08)
+                          : AppColors.scrimAt(0.08),
+                      width: 0.8,
                     ),
                     boxShadow: shadows,
                   ),
@@ -330,6 +340,144 @@ class _CleanArtworkStage extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Edge-to-edge Apple Music-style full-bleed cover art stage starting from
+/// `y = 0` under the status bar and dissolving smoothly into the lower deck.
+class _CleanFullBleedArtworkStage extends StatelessWidget {
+  final PlayerThemeProps props;
+  final bool isAmoled;
+  final bool canvasEnabled;
+  final bool canvasAsBackdrop;
+
+  const _CleanFullBleedArtworkStage({
+    required this.props,
+    required this.isAmoled,
+    required this.canvasEnabled,
+    required this.canvasAsBackdrop,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final state = props.state;
+    final song = state.currentSong;
+    final isPlaying = state.isPlaying;
+    final isDark = p.isDark;
+    final bool animateScale = context.motionEnabled;
+    final Duration motionDuration =
+        animateScale ? context.motionMs(380) : Duration.zero;
+    final Curve motionCurve = context.motionCurve(Curves.easeOutCubic);
+    final double targetScale = isPlaying ? 1.02 : 1.0;
+
+    return KeyedSubtree(
+      key: const ValueKey('art_stage'),
+      child: PlayerGestureScope(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final double coverDim =
+                math.max(constraints.maxWidth, constraints.maxHeight);
+
+            final artUrl = song?.remoteArtworkUrl ?? song?.artworkUri;
+            final isRadioBanner = song?.source == SongSource.radio &&
+                artUrl != null &&
+                (artUrl.contains('home card') || artUrl.contains('home_card'));
+            final AlignmentGeometry artAlignment = isRadioBanner
+                ? const Alignment(0.72, -0.15)
+                : Alignment.topCenter;
+
+            final Widget fallbackArt = SizedBox.expand(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                alignment: artAlignment,
+                child: CachedArtwork(
+                  id: song?.id ?? 0,
+                  albumId: song?.albumId,
+                  remoteUrl: artUrl,
+                  type: ArtworkType.AUDIO,
+                  size: coverDim,
+                  highQuality: true,
+                  borderRadius: 0,
+                  alignment: artAlignment,
+                ),
+              ),
+            );
+
+            final Widget mediaChild =
+                (canvasEnabled && !canvasAsBackdrop && song != null)
+                    ? CanvasBackdrop(
+                        song: song,
+                        isPlaying: isPlaying,
+                        isBackdropMode: false,
+                        borderRadius: BorderRadius.zero,
+                        fallbackArtwork: fallbackArt,
+                      )
+                    : fallbackArt;
+
+            return ClipRect(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Alpha-mask the bottom ~40% of the artwork to true
+                  // transparency so it dissolves smoothly into the pure black
+                  // lower surface with zero hard edge.
+                  ShaderMask(
+                    shaderCallback: (bounds) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: [0.0, 0.54, 0.80, 1.0],
+                      colors: [
+                        Colors.white,
+                        Colors.white,
+                        Color(0x55FFFFFF),
+                        Colors.transparent,
+                      ],
+                    ).createShader(bounds),
+                    blendMode: BlendMode.dstIn,
+                    child: RepaintBoundary(
+                      child: AnimatedScale(
+                        scale: targetScale,
+                        duration: motionDuration,
+                        curve: motionCurve,
+                        child: Hero(
+                          tag: props.heroTag,
+                          child: PlayerArtworkSemantics(
+                            song: song,
+                            child: mediaChild,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Subtle top status-bar & drag-handle legibility scrim
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: 96,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              AppColors.scrimAt(isDark ? 0.38 : 0.18),
+                              AppColors.fadeStopTransparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             );
           },

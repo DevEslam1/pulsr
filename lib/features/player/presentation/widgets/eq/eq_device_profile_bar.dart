@@ -38,7 +38,9 @@ extension _EqDeviceProfileBar on _EqualizerSheetState {
       decoration: BoxDecoration(
         color: p.surfaceContainer,
         borderRadius: AppRadii.r20All,
-        border: Border.all(color: p.hairline),
+        border: Border.all(
+          color: p.isDark ? Colors.white.withValues(alpha: 0.06) : p.hairline,
+        ),
       ),
       child: Row(
         children: [
@@ -129,13 +131,9 @@ extension _EqDeviceProfileBar on _EqualizerSheetState {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: isActive
-                  ? p.accent.withValues(alpha: 0.18)
+                  ? p.accent.withValues(alpha: 0.14)
                   : p.surfaceContainer.withValues(alpha: 0.0),
               borderRadius: AppRadii.r16All,
-              border: Border.all(
-                color: isActive ? p.accent : p.hairline.withValues(alpha: 0.0),
-                width: 1.2,
-              ),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),

@@ -1303,10 +1303,15 @@ class AuraTheme {
       sliderTheme: SliderThemeData(
         activeTrackColor: p.accent,
         inactiveTrackColor: (p.isDark ? Colors.white : Colors.black)
-            .withValues(alpha: isHighContrast ? 0.42 : 0.22),
-        thumbColor: p.accent,
-        overlayColor: p.accent.withValues(alpha: 0.14),
+            .withValues(alpha: isHighContrast ? 0.36 : 0.14),
+        disabledActiveTrackColor: p.accent.withValues(alpha: 0.35),
+        disabledInactiveTrackColor: (p.isDark ? Colors.white : Colors.black)
+            .withValues(alpha: 0.07),
+        thumbColor: Colors.transparent,
+        disabledThumbColor: Colors.transparent,
+        overlayColor: Colors.transparent,
         valueIndicatorColor: p.accent,
+        valueIndicatorShape: const PaddleSliderValueIndicatorShape(),
         valueIndicatorTextStyle: TextStyle(
           color: p.onAccent,
           fontFamily: fontFamily,
@@ -1314,14 +1319,11 @@ class AuraTheme {
           fontSize: AppFontSize.label,
           fontWeight: FontWeight.w700,
         ),
-        trackHeight: 5.0,
-        trackShape: const RoundedRectSliderTrackShape(),
-        thumbShape: const RoundSliderThumbShape(
-          enabledThumbRadius: 7.0,
-          elevation: 3.0,
-          pressedElevation: 6.0,
-        ),
-        overlayShape: const RoundSliderOverlayShape(overlayRadius: 16.0),
+        trackHeight: 8.0,
+        trackShape: const _PulsrAppleCapsuleSliderTrackShape(),
+        thumbShape: SliderComponentShape.noThumb,
+        tickMarkShape: SliderTickMarkShape.noTickMark,
+        overlayShape: SliderComponentShape.noOverlay,
       ),
       dividerTheme: DividerThemeData(
         color: p.hairline,
@@ -1598,4 +1600,85 @@ class AuraThemePreset {
         end: Alignment.bottomRight,
         colors: [primaryColor, secondaryColor],
       );
+}
+
+/// Apple Music-style thumb-less capsule slider track (`8dp` tall) matching
+/// the Now Playing scrub bar, with clean pill clipping and RTL support.
+class _PulsrAppleCapsuleSliderTrackShape extends SliderTrackShape
+    with BaseSliderTrackShape {
+  const _PulsrAppleCapsuleSliderTrackShape();
+
+  @override
+  Rect getPreferredRect({
+    required RenderBox parentBox,
+    Offset offset = Offset.zero,
+    required SliderThemeData sliderTheme,
+    bool isEnabled = false,
+    bool isDiscrete = false,
+  }) {
+    final trackHeight = sliderTheme.trackHeight ?? 8.0;
+    final trackLeft = offset.dx + 4.0;
+    final trackWidth = (parentBox.size.width - 8.0).clamp(0.0, double.infinity);
+    final trackTop = offset.dy + (parentBox.size.height - trackHeight) / 2;
+    return Rect.fromLTWH(trackLeft, trackTop, trackWidth, trackHeight);
+  }
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required TextDirection textDirection,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+    double additionalActiveTrackHeight = 0,
+  }) {
+    final trackHeight = sliderTheme.trackHeight ?? 8.0;
+    if (trackHeight <= 0) return;
+
+    final trackRect = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
+    if (trackRect.width <= 0) return;
+
+    final activeColor = ColorTween(
+      begin: sliderTheme.disabledActiveTrackColor,
+      end: sliderTheme.activeTrackColor,
+    ).evaluate(enableAnimation)!;
+
+    final inactiveColor = ColorTween(
+      begin: sliderTheme.disabledInactiveTrackColor,
+      end: sliderTheme.inactiveTrackColor,
+    ).evaluate(enableAnimation)!;
+
+    final radius = Radius.circular(trackHeight / 2);
+    final capsuleRRect = RRect.fromRectAndRadius(trackRect, radius);
+    final canvas = context.canvas;
+
+    // Clip to the full pill so the active fill inherits crisp rounded caps
+    // even at very small values (1%–5%).
+    canvas.save();
+    canvas.clipRRect(capsuleRRect);
+    canvas.drawRect(trackRect, Paint()..color = inactiveColor);
+
+    final isRtl = textDirection == TextDirection.rtl;
+    final clampedX = thumbCenter.dx.clamp(trackRect.left, trackRect.right);
+    final activeRect = isRtl
+        ? Rect.fromLTRB(clampedX, trackRect.top, trackRect.right, trackRect.bottom)
+        : Rect.fromLTRB(trackRect.left, trackRect.top, clampedX, trackRect.bottom);
+
+    if (activeRect.width > 0.5) {
+      final activeRRect = RRect.fromRectAndRadius(activeRect, radius);
+      canvas.drawRRect(activeRRect, Paint()..color = activeColor);
+    }
+    canvas.restore();
+  }
 }

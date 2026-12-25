@@ -50,7 +50,7 @@ class _CleanTrackHeader extends StatelessWidget {
                   style: TextStyle(
                     color: deck.primary,
                     fontSize: titleFontSize,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     letterSpacing: AppTracking.heading,
                     height: 1.18,
                   ),
@@ -156,10 +156,12 @@ class _CleanActionCircleButton extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: deck.frostedFill,
-                    border: Border.all(
-                      color: deck.frostedBorder,
-                      width: 0.8,
-                    ),
+                    border: deck.frostedBorder == Colors.transparent
+                        ? null
+                        : Border.all(
+                            color: deck.frostedBorder,
+                            width: 0.8,
+                          ),
                   ),
                   child: Center(
                     child: child ??

@@ -217,9 +217,13 @@ class _StartPage extends StatelessWidget {
                     ),
                     Container(
                       decoration: BoxDecoration(
-                        color: p.surfaceContainer.withValues(alpha: 0.45),
+                        color: p.surfaceContainer.withValues(alpha: 0.65),
                         borderRadius: AppRadii.r16All,
-                        border: Border.all(color: p.hairline),
+                        border: Border.all(
+                          color: p.isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : p.hairline,
+                        ),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: Column(
@@ -262,7 +266,7 @@ class _StartPage extends StatelessWidget {
               title: context.l10n.popularSearches,
               p: p,
             ),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: AppSpacing.sm),
             Wrap(
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
@@ -271,11 +275,19 @@ class _StartPage extends StatelessWidget {
                   PulsrChip(
                     icon: Icons.trending_up_rounded,
                     label: _localizedTag(context, tag),
-                    variant: PulsrChipVariant.action,
+                    variant: PulsrChipVariant.suggestion,
                     onTap: () => onTag(tag),
                   ),
               ],
             ),
+            const SizedBox(height: AppSpacing.lg),
+            _sectionTitleRow(
+              icon: Icons.grid_view_rounded,
+              title: context.l10n.sidebarBrowse,
+              p: p,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            _BrowseCategoriesGrid(onSelect: onTag),
           ],
         ],
       ),
@@ -391,9 +403,13 @@ class _StartPage extends StatelessWidget {
         ),
         Container(
           decoration: BoxDecoration(
-            color: p.surfaceContainer.withValues(alpha: 0.45),
+            color: p.surfaceContainer.withValues(alpha: 0.65),
             borderRadius: AppRadii.r16All,
-            border: Border.all(color: p.hairline),
+            border: Border.all(
+              color: p.isDark
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : p.hairline,
+            ),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -425,19 +441,220 @@ class _StartPage extends StatelessWidget {
       header: true,
       child: Row(
         children: [
-          ExcludeSemantics(child: Icon(icon, size: 14, color: p.textTertiary)),
+          ExcludeSemantics(
+            child: Icon(
+              icon,
+              size: 16,
+              color: p.accent.withValues(alpha: 0.85),
+            ),
+          ),
           const SizedBox(width: AppSpacing.s6),
           Text(
-            title.toUpperCase(),
+            _formatSectionTitle(title),
             style: TextStyle(
-              fontSize: AppFontSize.caption,
+              fontSize: AppFontSize.bodyLarge,
               fontWeight: FontWeight.w800,
-              color: p.textTertiary,
-              letterSpacing: AppTracking.wide,
+              color: p.textPrimary,
+              letterSpacing: -0.2,
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _BrowseCategory {
+  final String title;
+  final String query;
+  final IconData icon;
+  final Color tint;
+
+  const _BrowseCategory({
+    required this.title,
+    required this.query,
+    required this.icon,
+    required this.tint,
+  });
+}
+
+const _browseCategories = <_BrowseCategory>[
+  _BrowseCategory(
+    title: 'Arabic Pop',
+    query: 'Arabic Pop',
+    icon: Icons.music_note_rounded,
+    tint: Color(0xFFD97736),
+  ),
+  _BrowseCategory(
+    title: 'Quran & Spiritual',
+    query: 'Quran recitation',
+    icon: Icons.mosque_rounded,
+    tint: Color(0xFF2D9A72),
+  ),
+  _BrowseCategory(
+    title: 'Chill & Lo-Fi',
+    query: 'Lo-Fi Beats',
+    icon: Icons.nightlight_round,
+    tint: Color(0xFF5B6FD6),
+  ),
+  _BrowseCategory(
+    title: 'Hip-Hop & Rap',
+    query: 'Hip-Hop',
+    icon: Icons.mic_external_on_rounded,
+    tint: Color(0xFFC94A5A),
+  ),
+  _BrowseCategory(
+    title: 'Workout Energy',
+    query: 'Workout hits',
+    icon: Icons.bolt_rounded,
+    tint: Color(0xFFD95B38),
+  ),
+  _BrowseCategory(
+    title: 'Rock Classics',
+    query: 'Rock Classics',
+    icon: Icons.album_rounded,
+    tint: Color(0xFF3E84B8),
+  ),
+  _BrowseCategory(
+    title: 'Acoustic',
+    query: 'Acoustic chill',
+    icon: Icons.graphic_eq_rounded,
+    tint: Color(0xFF3C968F),
+  ),
+  _BrowseCategory(
+    title: 'Electronic',
+    query: 'Electronic',
+    icon: Icons.waves_rounded,
+    tint: Color(0xFF8B5CC7),
+  ),
+];
+
+class _BrowseCategoriesGrid extends StatelessWidget {
+  final ValueChanged<String> onSelect;
+
+  const _BrowseCategoriesGrid({required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final columns = context.isTablet ? 3 : 2;
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: _browseCategories.length,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+        mainAxisSpacing: AppSpacing.s10,
+        crossAxisSpacing: AppSpacing.s10,
+        childAspectRatio: 2.25,
+      ),
+      itemBuilder: (context, index) {
+        final cat = _browseCategories[index];
+        return Semantics(
+          button: true,
+          label: cat.title,
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: AppRadii.r16All,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                PulsrHaptics.selectionClick();
+                onSelect(cat.query);
+              },
+              borderRadius: AppRadii.r16All,
+              child: Ink(
+                decoration: BoxDecoration(
+                  borderRadius: AppRadii.r16All,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.alphaBlend(
+                        cat.tint.withValues(alpha: p.isDark ? 0.24 : 0.16),
+                        p.surfaceContainer,
+                      ),
+                      Color.alphaBlend(
+                        cat.tint.withValues(alpha: p.isDark ? 0.08 : 0.05),
+                        p.surfaceContainer,
+                      ),
+                    ],
+                  ),
+                  border: Border.all(
+                    color: p.isDark
+                        ? Colors.white.withValues(alpha: 0.06)
+                        : cat.tint.withValues(alpha: 0.18),
+                    width: 1,
+                  ),
+                ),
+                child: Stack(
+                  clipBehavior: Clip.hardEdge,
+                  children: [
+                    PositionedDirectional(
+                      end: -8,
+                      bottom: -10,
+                      child: ExcludeSemantics(
+                        child: Icon(
+                          cat.icon,
+                          size: 52,
+                          color: cat.tint.withValues(
+                            alpha: p.isDark ? 0.22 : 0.18,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.s10,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              color: cat.tint.withValues(
+                                alpha: p.isDark ? 0.22 : 0.16,
+                              ),
+                              borderRadius: AppRadii.circular(8),
+                            ),
+                            child: ExcludeSemantics(
+                              child: Icon(
+                                cat.icon,
+                                size: 14,
+                                color: p.isDark
+                                    ? Color.lerp(cat.tint, Colors.white, 0.35)
+                                    : cat.tint,
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 28),
+                            child: Text(
+                              cat.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: p.textPrimary,
+                                fontSize: AppFontSize.body,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

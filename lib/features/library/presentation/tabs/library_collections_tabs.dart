@@ -555,38 +555,25 @@ mixin LibraryCollectionsTabs on State<LibraryScreen> {
               flatIcon: Icons.view_list_rounded,
               hierarchyIcon: Icons.account_tree_rounded,
               onChanged: _setFolderTree,
-              leading: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.s10,
-                  vertical: AppSpacing.s6,
-                ),
-                decoration: BoxDecoration(
-                  color: p.surfaceContainer.withValues(alpha: 0.7),
-                  borderRadius: AppRadii.r12All,
-                  border: Border.all(
-                    color: p.hairline,
+              leading: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.folder_outlined,
+                    size: 15,
+                    color: p.textSecondary,
                   ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.folder_rounded,
-                      size: 15,
-                      color: p.accent,
+                  const SizedBox(width: AppSpacing.s6),
+                  Text(
+                    countLabel,
+                    style: TextStyle(
+                      fontSize: AppFontSize.bodySmall,
+                      fontWeight: FontWeight.w600,
+                      color: p.textSecondary,
+                      letterSpacing: -0.1,
                     ),
-                    const SizedBox(width: AppSpacing.s6),
-                    Text(
-                      countLabel,
-                      style: TextStyle(
-                        fontSize: AppFontSize.caption,
-                        fontWeight: FontWeight.w700,
-                        color: p.textPrimary,
-                        letterSpacing: -0.1,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             );
           },

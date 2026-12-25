@@ -105,7 +105,19 @@ class _CleanDownBar extends StatelessWidget {
                   },
                 ),
 
-                // 3. Queue
+                // 3. Equalizer (centered focal dock button)
+                _CleanBottomActionItem(
+                  icon: Icons.graphic_eq_rounded,
+                  isActive: !isPreview && state.isEqEnabled,
+                  activeColor: activeColor,
+                  tooltip: context.l10n.equalizer,
+                  onTap: () {
+                    PulsrHaptics.selection();
+                    EqualizerSheet.show(context);
+                  },
+                ),
+
+                // 4. Queue
                 _CleanBottomActionItem(
                   icon: Icons.format_list_bulleted_rounded,
                   isActive: isQueueActive,
@@ -121,7 +133,7 @@ class _CleanDownBar extends StatelessWidget {
                   },
                 ),
 
-                // 4. Secondary Tools (A/B loop + EQ/Speed/Quran/Ambient/Timer/More)
+                // 5. Secondary Tools (A/B loop + Speed/Quran/Ambient/Timer/More)
                 PlayerToolsTriggerButton(
                   props: props,
                   icon: Icons.tune_rounded,

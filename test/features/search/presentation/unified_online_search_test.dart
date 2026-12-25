@@ -295,8 +295,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Saved searches section header is flagged as a semantic header.
-    final savedHeader =
-        tester.getSemantics(find.text(l10n.savedSearches.toUpperCase()));
+    final savedHeader = tester.getSemantics(find.text(l10n.savedSearches));
     expect(savedHeader.flagsCollection.isHeader, isTrue);
 
     // Saved search remove button meets >= 48x48dp hit target.

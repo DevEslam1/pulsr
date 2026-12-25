@@ -101,7 +101,9 @@ extension _EqAbCompareBar on _EqualizerSheetState {
       decoration: BoxDecoration(
         color: p.surfaceContainer,
         borderRadius: AppRadii.r10All,
-        border: Border.all(color: p.hairline),
+        border: Border.all(
+          color: p.isDark ? Colors.white.withValues(alpha: 0.06) : p.hairline,
+        ),
       ),
       child: Row(
         children: [
@@ -139,14 +141,14 @@ extension _EqAbCompareBar on _EqualizerSheetState {
                   borderRadius: AppRadii.r8All,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
-                      minWidth: AppSpacing.minTouchTarget,
-                      minHeight: AppSpacing.minTouchTarget,
+                      minWidth: 34,
+                      minHeight: 30,
                     ),
                     child: Center(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.s10,
-                            vertical: AppSpacing.xxs),
+                            horizontal: AppSpacing.s8,
+                            vertical: AppSpacing.s4),
                         decoration: BoxDecoration(
                           color: isSelected ? p.accent : Colors.transparent,
                           borderRadius: AppRadii.r8All,

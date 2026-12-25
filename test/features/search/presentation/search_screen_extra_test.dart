@@ -151,7 +151,7 @@ void main() {
     await pumpScreen(tester);
     await emit(tester, const SearchState());
 
-    expect(find.text('SAVED SEARCHES'), findsOneWidget);
+    expect(find.text('Saved Searches'), findsOneWidget);
     // Saved searches render as custom chips, not InputChips.
     await tester.tap(find.text('Rock'));
     await tester.pump();

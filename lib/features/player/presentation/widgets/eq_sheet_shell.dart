@@ -380,7 +380,7 @@ extension _EqSheetShell on _EqualizerSheetState {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             child: LayoutBuilder(
               builder: (context, cardConstraints) {
-                final isWide = cardConstraints.maxWidth >= 440;
+                final isWide = cardConstraints.maxWidth >= 560;
                 final eqCard = _buildEqualizerToggleCard(
                     context, cubit, state, p, dspBlockedGlobal);
                 final dspCard = _buildDspToggleCard(
@@ -394,18 +394,52 @@ extension _EqSheetShell on _EqualizerSheetState {
                     ],
                   );
                 }
-                return Column(
-                  children: [
-                    eqCard,
-                    const SizedBox(height: AppSpacing.s6),
-                    dspCard,
-                  ],
+                return ClipRRect(
+                  borderRadius: AppRadii.r14All,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: p.surfaceContainer,
+                      borderRadius: AppRadii.r14All,
+                      border: Border.all(
+                        color: p.isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : p.hairline,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildEqualizerToggleCard(
+                          context,
+                          cubit,
+                          state,
+                          p,
+                          dspBlockedGlobal,
+                          grouped: true,
+                        ),
+                        Divider(
+                          height: 1,
+                          indent: AppSpacing.sm,
+                          endIndent: AppSpacing.sm,
+                          color: p.isDark
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : p.hairline,
+                        ),
+                        _buildDspToggleCard(
+                          context,
+                          cubit,
+                          state,
+                          p,
+                          dspBlockedGlobal,
+                          grouped: true,
+                        ),
+                      ],
+                    ),
+                  ),
                 );
               },
             ),
           ),
-          const SizedBox(height: AppSpacing.s6),
-          _buildHardwareDeviceProfileBar(context, cubit, state, p),
           const SizedBox(height: AppSpacing.xs),
           Expanded(
             child: _buildProRackWorkspace(context, cubit, state, p),

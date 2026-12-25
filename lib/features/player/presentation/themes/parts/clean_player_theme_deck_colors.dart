@@ -23,13 +23,13 @@ class _CleanDeckColors {
     final wash = p.isDark ? AppColors.onPrimary : p.textPrimary;
     return _CleanDeckColors(
       primary: p.textPrimary,
-      secondary: p.textSecondary,
-      tertiary: p.textTertiary,
-      frostedFill: wash.withValues(alpha: p.isDark ? 0.14 : 0.07),
-      frostedBorder: p.hairline,
-      chipFill: wash.withValues(alpha: p.isDark ? 0.14 : 0.06),
-      chipBorder: p.hairline,
-      sliderActive: p.textPrimary.withValues(alpha: p.isDark ? 0.88 : 0.84),
+      secondary: p.textPrimary.withValues(alpha: p.isDark ? 0.68 : 0.62),
+      tertiary: p.textPrimary.withValues(alpha: p.isDark ? 0.36 : 0.34),
+      frostedFill: wash.withValues(alpha: p.isDark ? 0.11 : 0.07),
+      frostedBorder: Colors.transparent,
+      chipFill: wash.withValues(alpha: p.isDark ? 0.10 : 0.06),
+      chipBorder: Colors.transparent,
+      sliderActive: p.textPrimary.withValues(alpha: p.isDark ? 0.90 : 0.85),
       sliderActiveScrub: p.textPrimary,
       sliderInactive: p.textPrimary.withValues(alpha: p.isDark ? 0.22 : 0.18),
     );

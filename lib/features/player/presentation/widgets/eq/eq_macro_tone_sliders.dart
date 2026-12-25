@@ -1,4 +1,4 @@
-﻿part of '../equalizer_sheet.dart';
+part of '../equalizer_sheet.dart';
 
 /// Three macro tone sliders (Bass, Mid, Treble) for Normal Mode Quick Sound Studio.
 extension _EqMacroToneSliders on _EqualizerSheetState {
@@ -153,7 +153,6 @@ extension _EqMacroToneSliders on _EqualizerSheetState {
                   activeTrackColor: accentColor,
                   thumbColor: surfacePalette.highContrastInk,
                   overlayColor: accentColor.withValues(alpha: 0.18),
-                  trackHeight: 4,
                 ),
                 child: Semantics(
                   slider: true,

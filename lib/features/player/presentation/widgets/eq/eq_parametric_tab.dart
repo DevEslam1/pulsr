@@ -17,7 +17,7 @@ extension _EqParametricTab on _EqualizerSheetState {
 
     return SingleChildScrollView(
       padding: const EdgeInsetsDirectional.fromSTEB(
-          AppSpacing.s20, AppSpacing.xs, AppSpacing.s20, AppSpacing.lg),
+          AppSpacing.md, AppSpacing.xxs, AppSpacing.md, AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -87,13 +87,17 @@ extension _EqParametricTab on _EqualizerSheetState {
 
           // Real-time Frequency Response Curve Visualizer
           Container(
-            height: 64,
+            height: 84,
             padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm, vertical: AppSpacing.s6),
+                horizontal: AppSpacing.sm, vertical: AppSpacing.s8),
             decoration: BoxDecoration(
               color: p.surfaceContainer,
               borderRadius: AppRadii.cardRadius,
-              border: Border.all(color: p.hairline),
+              border: Border.all(
+                color: p.isDark
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : p.hairline,
+              ),
             ),
             child: BlocSelector<PlayerCubit, PlayerState, List<double>>(
               selector: (s) => s.eqPreset.gains,
@@ -103,7 +107,7 @@ extension _EqParametricTab on _EqualizerSheetState {
                   builder: (context, selectedBandIndex, _) => EqCurveVisualizer(
                     gains: gains,
                     activeColor: effectiveEnabled ? p.accent : p.textTertiary,
-                    height: 52,
+                    height: 68,
                     selectedBandIndex: selectedBandIndex,
                     onGainChanged: effectiveEnabled
                         ? (idx, gain) {
@@ -166,11 +170,8 @@ extension _EqParametricTab on _EqualizerSheetState {
     required PulsrPalette p,
     required String? dspBlocked,
   }) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 460;
-        return Row(
-          children: [
+    return Row(
+      children: [
             Expanded(
               child: SizedBox(
                 height: math.max(
@@ -185,6 +186,10 @@ extension _EqParametricTab on _EqualizerSheetState {
                     final defaultCount = EqPreset.defaultPresets.length;
                     return ListView.builder(
                       scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsetsDirectional.only(
+                        end: AppSpacing.xs,
+                      ),
                       addAutomaticKeepAlives: false,
                       addRepaintBoundaries: true,
                       itemCount: defaultCount + customProfiles.length,
@@ -200,13 +205,13 @@ extension _EqParametricTab on _EqualizerSheetState {
                             child: ChoiceChip(
                               label: Text(presetItem.name),
                               selected: isSelected,
-                              selectedColor: p.accent.withValues(alpha: 0.22),
+                              selectedColor: p.accent.withValues(alpha: 0.16),
                               backgroundColor: p.surfaceContainer,
-                              side: BorderSide(
-                                color: isSelected
-                                    ? p.accent.withValues(alpha: 0.5)
-                                    : p.hairline,
-                              ),
+                              side: isSelected
+                                  ? BorderSide(
+                                      color: p.accent.withValues(alpha: 0.35),
+                                    )
+                                  : BorderSide.none,
                               labelStyle: TextStyle(
                                 color: isSelected ? p.accent : p.textSecondary,
                                 fontWeight: FontWeight.w700,
@@ -235,13 +240,13 @@ extension _EqParametricTab on _EqualizerSheetState {
                           child: ChoiceChip(
                             label: Text(customProfile.name),
                             selected: isSelected,
-                            selectedColor: p.accent.withValues(alpha: 0.22),
+                            selectedColor: p.accent.withValues(alpha: 0.16),
                             backgroundColor: p.surfaceContainer,
-                            side: BorderSide(
-                              color: isSelected
-                                  ? p.accent.withValues(alpha: 0.5)
-                                  : p.hairline,
-                            ),
+                            side: isSelected
+                                ? BorderSide(
+                                    color: p.accent.withValues(alpha: 0.35),
+                                  )
+                                : BorderSide.none,
                             labelStyle: TextStyle(
                               color: isSelected ? p.accent : p.textSecondary,
                               fontWeight: FontWeight.w700,
@@ -270,41 +275,8 @@ extension _EqParametricTab on _EqualizerSheetState {
               p: p,
               dspBlocked: dspBlocked,
             ),
-            const SizedBox(width: AppSpacing.xxs),
-            if (isCompact)
-              IconButton(
-                tooltip: context.l10n.saveCustomEqPreset,
-                onPressed: dspBlocked != null
-                    ? null
-                    : () => _showSaveCustomPresetDialog(cubit, state),
-                icon:
-                    Icon(Icons.bookmark_add_rounded, size: 18, color: p.accent),
-                padding: const EdgeInsets.all(AppSpacing.xxs),
-                constraints: const BoxConstraints(
-                    minWidth: AppSpacing.minTouchTarget,
-                    minHeight: AppSpacing.minTouchTarget),
-              )
-            else
-              TextButton.icon(
-                onPressed: dspBlocked != null
-                    ? null
-                    : () => _showSaveCustomPresetDialog(cubit, state),
-                icon:
-                    Icon(Icons.bookmark_add_rounded, size: 16, color: p.accent),
-                label: Text(context.l10n.save,
-                    style: TextStyle(
-                        fontSize: AppFontSize.caption,
-                        color: p.accent,
-                        fontWeight: FontWeight.w700)),
-                style: TextButton.styleFrom(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                ),
-              ),
           ],
         );
-      },
-    );
   }
 
   static final ValueNotifier<bool> _dspToolsExpanded =
@@ -395,7 +367,11 @@ extension _EqParametricTab on _EqualizerSheetState {
                       ? p.accent.withValues(alpha: 0.15)
                       : p.surfaceContainer,
                   side: BorderSide(
-                    color: isExpanded ? p.accent : p.hairline,
+                    color: isExpanded
+                        ? p.accent.withValues(alpha: 0.45)
+                        : (p.isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : p.hairline),
                   ),
                   shape: RoundedRectangleBorder(borderRadius: AppRadii.r10All),
                   onPressed: () =>
@@ -664,34 +640,45 @@ extension _EqParametricTab on _EqualizerSheetState {
   Widget _buildOemDoubleProcessingBanner(
       BuildContext context, PlayerState state, PulsrPalette p) {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s12,
+        vertical: AppSpacing.s8,
+      ),
       decoration: BoxDecoration(
-        color: p.warning.withValues(alpha: 0.12),
-        borderRadius: AppRadii.cardRadius,
-        border: Border.all(color: p.warning.withValues(alpha: 0.4)),
+        color: p.warning.withValues(alpha: 0.10),
+        borderRadius: AppRadii.r12All,
+        border: Border.all(color: p.warning.withValues(alpha: 0.25)),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(Icons.warning_amber_rounded, color: p.warning, size: 20),
-          const SizedBox(width: AppSpacing.s10),
+          Icon(Icons.warning_amber_rounded, color: p.warning, size: 17),
+          const SizedBox(width: AppSpacing.s8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   '${state.detectedOemEngines.join(", ")} ${context.l10n.activeLabel}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: AppFontSize.label,
+                    fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w700,
                     color: p.warning,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.s2),
+                const SizedBox(height: 1),
                 Text(
                   context.l10n.systemFxActive,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: AppFontSize.caption, color: p.textSecondary),
+                    fontSize: AppFontSize.tiny + 1,
+                    color: p.textSecondary,
+                    height: 1.25,
+                  ),
                 ),
               ],
             ),

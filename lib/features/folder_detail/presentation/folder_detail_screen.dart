@@ -343,42 +343,53 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
       padding: padding,
       child: Row(
         children: [
-          Flexible(
-            child: Text(
-              context.l10n.browseTopTracks,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: AppFontSize.title,
-                    letterSpacing: -0.3,
-                    color: p.textPrimary,
+          Expanded(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    context.l10n.songs,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          fontSize: AppFontSize.title,
+                          letterSpacing: -0.3,
+                          color: p.textPrimary,
+                        ),
                   ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.surfaceContainer,
+                    borderRadius: AppRadii.r10All,
+                    border: Border.all(
+                      color: p.isDark
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : p.hairline,
+                    ),
+                  ),
+                  child: Text(
+                    '${songs.length}',
+                    style: TextStyle(
+                      color: p.textSecondary,
+                      fontSize: AppFontSize.caption,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: AppSpacing.xs),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.s8,
-              vertical: 2,
-            ),
-            decoration: BoxDecoration(
-              color: p.surfaceContainer,
-              borderRadius: AppRadii.r10All,
-              border: Border.all(color: p.hairline),
-            ),
-            child: Text(
-              '${songs.length}',
-              style: TextStyle(
-                color: p.textSecondary,
-                fontSize: AppFontSize.caption,
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-          const Spacer(),
-          if (songs.length > 1)
+          if (songs.length > 1) ...[
+            const SizedBox(width: AppSpacing.xs),
             CollectionSortControl<_FolderSortMode>(
               currentSort: _sortMode,
               ascending: _sortAscending,
@@ -411,6 +422,7 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
                 setState(() => _sortAscending = asc);
               },
             ),
+          ],
         ],
       ),
     );
@@ -430,8 +442,8 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
 
     final textScale =
         MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.3);
-    final headerHeight = (screenHeight * (isTablet ? 0.30 : 0.32) * textScale)
-        .clamp(240.0, isTablet ? 360.0 : 300.0);
+    final headerHeight = (screenHeight * (isTablet ? 0.30 : 0.31) * textScale)
+        .clamp(256.0, isTablet ? 350.0 : 284.0);
 
     return PulsrPagePopScope(
       child: Scaffold(
@@ -544,40 +556,47 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
                           background: Stack(
                             fit: StackFit.expand,
                             children: [
-                              _buildImmersiveCover(context, songs, p),
+                              // Subtle ambient radial glow behind the framed cover
                               Positioned.fill(
                                 child: DecoratedBox(
                                   decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      stops: const [
-                                        0.0,
-                                        0.28,
-                                        0.55,
-                                        0.82,
-                                        1.0,
-                                      ],
+                                    gradient: RadialGradient(
+                                      center: const Alignment(0, -0.35),
+                                      radius: 1.05,
                                       colors: [
-                                        AppColors.scrimLight,
-                                        AppColors.fadeStopTransparent,
-                                        p.bg.withValues(alpha: 0.42),
+                                        p.accent.withValues(
+                                          alpha: p.isDark ? 0.22 : 0.12,
+                                        ),
                                         p.bg.withValues(alpha: 0.92),
                                         p.bg,
                                       ],
+                                      stops: const [0.0, 0.65, 1.0],
                                     ),
                                   ),
                                 ),
                               ),
+                              if (_isExcluded)
+                                PositionedDirectional(
+                                  top: MediaQuery.paddingOf(context).top + 12,
+                                  end: AppSpacing.md,
+                                  child: _buildExcludedBadge(context, p),
+                                ),
                               PositionedDirectional(
                                 start: AppSpacing.lg,
                                 end: AppSpacing.lg,
-                                bottom: AppSpacing.md,
+                                bottom: AppSpacing.sm,
                                 child: Opacity(
                                   opacity: heroContentOpacity,
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
+                                      _buildCoverArt(
+                                        context,
+                                        songs,
+                                        p,
+                                        isTablet ? 128 : 112,
+                                      ),
+                                      const SizedBox(height: AppSpacing.s12),
                                       Text(
                                         folder.name,
                                         textAlign: TextAlign.center,
@@ -588,38 +607,27 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
                                               ? AppFontSize.titleMedium
                                               : (isTablet
                                                   ? AppFontSize.displayLarge
-                                                  : AppFontSize.titleXL),
+                                                  : AppFontSize.titleLarge),
                                           fontWeight: FontWeight.w800,
-                                          letterSpacing: -0.5,
+                                          letterSpacing: -0.4,
+                                          height: 1.18,
                                           color: p.textPrimary,
-                                          shadows: p.isDark
-                                              ? [
-                                                  Shadow(
-                                                    color: p.scrimMedium,
-                                                    blurRadius: 14,
-                                                    offset: const Offset(0, 2),
-                                                  ),
-                                                ]
-                                              : null,
                                         ),
                                       ),
-                                      const SizedBox(height: AppSpacing.xs),
+                                      const SizedBox(height: AppSpacing.s4),
                                       Text(
-                                        '${context.l10n.tracksCount(songs.length)} • ${_formatTotalDuration(totalDurationMs)}',
+                                        _heroSubtitle(
+                                          context,
+                                          songs,
+                                          totalDurationMs,
+                                        ),
                                         textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           color: p.textSecondary,
                                           fontSize: AppFontSize.caption,
                                           fontWeight: FontWeight.w600,
-                                          shadows: p.isDark
-                                              ? [
-                                                  Shadow(
-                                                    color: p.scrimMedium,
-                                                    blurRadius: 10,
-                                                    offset: const Offset(0, 1),
-                                                  ),
-                                                ]
-                                              : null,
                                         ),
                                       ),
                                     ],
@@ -643,30 +651,22 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
                             Padding(
                               padding: EdgeInsetsDirectional.fromSTEB(
                                 Adaptive.pagePadding(context),
-                                AppSpacing.sm,
+                                AppSpacing.s10,
                                 Adaptive.pagePadding(context),
                                 AppSpacing.xs,
                               ),
                               child: _actionButtons(context, songs),
                             ),
-                            const SizedBox(height: AppSpacing.xs),
-                            _buildFeaturedCard(
-                              context,
-                              songs,
-                              p,
-                              totalDurationMs,
-                            ),
                             _buildBreadcrumbs(context, p, folder.path),
-                            const SizedBox(height: AppSpacing.xs),
                             _buildTrackSectionHeader(
                               context,
                               songs,
                               p,
                               padding: EdgeInsetsDirectional.fromSTEB(
                                 Adaptive.pagePadding(context),
-                                AppSpacing.sm,
+                                AppSpacing.s10,
                                 Adaptive.pagePadding(context),
-                                AppSpacing.xs,
+                                AppSpacing.s6,
                               ),
                             ),
                           ],
@@ -701,12 +701,15 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
                                 PulsrLayoutMetrics.contentConstraints(context),
                             child: Padding(
                               padding: EdgeInsetsDirectional.only(
-                                start: 68 + Adaptive.pagePadding(context),
+                                start: 54 + Adaptive.pagePadding(context),
+                                end: Adaptive.pagePadding(context),
                               ),
                               child: Divider(
                                 height: 1,
                                 thickness: 0.5,
-                                color: p.hairline.withValues(alpha: 0.35),
+                                color: p.isDark
+                                    ? Colors.white.withValues(alpha: 0.05)
+                                    : p.hairline.withValues(alpha: 0.35),
                               ),
                             ),
                           ),

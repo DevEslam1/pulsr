@@ -328,7 +328,13 @@ class PulsrBottomSheetContainer extends StatelessWidget {
             ],
           ),
         ),
-        if (headerTitle != null) Divider(color: p.hairline, height: 1),
+        if (headerTitle != null)
+          Divider(
+            color: p.isDark ? AppColors.specularAt(0.06) : p.hairline,
+            height: 1,
+            indent: AppSpacing.md,
+            endIndent: AppSpacing.md,
+          ),
       ],
     );
   }
@@ -377,39 +383,19 @@ class PulsrBottomSheetContainer extends StatelessWidget {
             p.isHighContrast;
 
     final personality = context.personality;
-    final (customRadius, liquidGlassTint) =
-        context.select<SettingsCubit?, (double, double)>(
-      (c) => (
-        c?.state.customThemeRadius ?? 24.0,
-        c?.state.liquidGlassTint ?? 0.80,
-      ),
+    final customRadius = context.select<SettingsCubit?, double>(
+      (c) => c?.state.customThemeRadius ?? 24.0,
     );
 
-    // Lightweight translucent surface instead of a full-sheet BackdropFilter.
-    // A real-time blur across a sheet re-rasterizes whenever the sheet slides,
-    // drags, or scrolls (and whenever animated content sits behind it), which
-    // was the single largest source of dropped frames in modal sheets. A
-    // near-opaque layered gradient keeps the same depth as a single cheap draw
-    // pass and matches PulsrAdaptiveSheet.
-    final rawSurface = p.isDark ? p.surfaceContainer : p.surfaceElevated;
-    final double baseAlpha;
-    if (isHighContrast) {
-      baseAlpha = 1.0;
-    } else if (personality.glassTintMultiplier > 0) {
-      final tintFactor =
-          (liquidGlassTint * personality.glassTintMultiplier).clamp(0.0, 1.0);
-      baseAlpha = (0.90 + 0.08 * tintFactor).clamp(0.90, 0.98);
-    } else {
-      baseAlpha = p.isDark ? 0.97 : 0.98;
-    }
-    final baseSurfaceColor = isHighContrast
-        ? rawSurface
-        : rawSurface.withValues(alpha: baseAlpha);
-
+    // Solid, crisp elevated matte surface: avoids sharp background text
+    // ghosting through unblurred translucent sheets while keeping 120fps.
+    final baseSurfaceColor = p.isDark ? p.surfaceContainer : p.surfaceElevated;
     final topBlendColor = isHighContrast
         ? baseSurfaceColor
         : Color.alphaBlend(
-            p.accent.withValues(alpha: p.isDark ? 0.045 : 0.025),
+            p.isDark
+                ? AppColors.specularAt(0.025)
+                : AppColors.scrimAt(0.01),
             baseSurfaceColor,
           );
 
@@ -452,7 +438,7 @@ class PulsrBottomSheetContainer extends StatelessWidget {
                 color: isHighContrast
                     ? p.borderStrong
                     : (p.isDark
-                        ? AppColors.specularAt(p.isAmoled ? 0.16 : 0.11)
+                        ? AppColors.specularAt(p.isAmoled ? 0.09 : 0.07)
                         : p.hairline),
                 width: isHighContrast
                     ? 1.5
@@ -461,31 +447,7 @@ class PulsrBottomSheetContainer extends StatelessWidget {
             ),
             child: PulsrSheetScope(
                 isDialog: isDialog,
-                child: Stack(
-                  children: [
-                    // Top specular refraction hairline
-                    if (!isHighContrast && p.specularScale > 0)
-                      PositionedDirectional(
-                        top: 0,
-                        start: 24,
-                        end: 24,
-                        height: 1.2,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                AppColors.specularAt(0.0),
-                                AppColors.specularAt(
-                                  (p.isDark ? 0.34 : 0.60) * p.specularScale,
-                                ),
-                                AppColors.specularAt(0.0),
-                              ],
-                              stops: const [0.0, 0.5, 1.0],
-                            ),
-                          ),
-                        ),
-                      ),
-                    SafeArea(
+                child: SafeArea(
                       top: false,
                       left: false,
                       right: false,
@@ -505,11 +467,11 @@ class PulsrBottomSheetContainer extends StatelessWidget {
                                     label: context.l10n.sheetDragHandle,
                                     hint: context.l10n.sheetDragDownToDismiss,
                                     child: Container(
-                                      width: AppSpacing.s40,
-                                      height: 4.5,
+                                      width: 36,
+                                      height: 4.0,
                                       decoration: BoxDecoration(
                                         color: p.textTertiary.withValues(
-                                          alpha: isHighContrast ? 0.70 : 0.38,
+                                          alpha: isHighContrast ? 0.70 : 0.28,
                                         ),
                                         borderRadius: AppRadii.full,
                                       ),
@@ -536,7 +498,33 @@ class PulsrBottomSheetContainer extends StatelessWidget {
                                   order: const NumericFocusOrder(2.0),
                                   child: Material(
                                     color: Colors.transparent,
-                                    child: child,
+                                    child: ListTileTheme(
+                                      data: ListTileThemeData(
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                          horizontal: AppSpacing.s20,
+                                          vertical: 2,
+                                        ),
+                                        horizontalTitleGap: AppSpacing.s14,
+                                        minLeadingWidth: 24,
+                                        iconColor: p.textSecondary,
+                                        shape: const RoundedRectangleBorder(
+                                          borderRadius: AppRadii.r14All,
+                                        ),
+                                        titleTextStyle: TextStyle(
+                                          color: p.textPrimary,
+                                          fontSize: AppFontSize.callout,
+                                          fontWeight: FontWeight.w600,
+                                          letterSpacing: -0.15,
+                                        ),
+                                        subtitleTextStyle: TextStyle(
+                                          color: p.textSecondary,
+                                          fontSize: AppFontSize.caption,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      child: child,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -545,8 +533,6 @@ class PulsrBottomSheetContainer extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ],
-                ),
               ),
             ),
           ),
@@ -583,6 +569,109 @@ class PulsrBottomSheetContainer extends StatelessWidget {
             maxHeight: sheetMaxH,
           ),
           child: sheetSurface,
+        ),
+      ),
+    );
+  }
+}
+
+/// Refined action row for use inside [PulsrBottomSheet].
+/// Renders a soft tonal icon container, crisp typography, and optional
+/// destructive styling for a cohesive editorial bottom-sheet feel.
+class PulsrSheetActionTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Color? iconColor;
+  final bool isDestructive;
+  final VoidCallback onTap;
+
+  const PulsrSheetActionTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.iconColor,
+    this.isDestructive = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final tint = isDestructive ? p.error : (iconColor ?? p.textPrimary);
+    final iconBg = isDestructive
+        ? p.error.withValues(alpha: p.isDark ? 0.14 : 0.10)
+        : (iconColor != null
+            ? iconColor!.withValues(alpha: p.isDark ? 0.14 : 0.10)
+            : (p.isDark
+                ? AppColors.specularAt(0.06)
+                : p.surfaceContainerHigh));
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 2,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: AppRadii.r14All,
+        child: InkWell(
+          borderRadius: AppRadii.r14All,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s10,
+              vertical: AppSpacing.s10,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: iconBg,
+                    borderRadius: AppRadii.r10All,
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(icon, size: 19, color: tint),
+                ),
+                const SizedBox(width: AppSpacing.s14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isDestructive ? p.error : p.textPrimary,
+                          fontSize: AppFontSize.callout,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.15,
+                        ),
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: p.textSecondary,
+                            fontSize: AppFontSize.caption,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -1774,8 +1775,10 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                             }
                             break
                         }
+                    } catch (_: PackageManager.NameNotFoundException) {
+                        // Expected on devices without this OEM audio package.
                     } catch (e: Exception) {
-                        Log.w(TAG, "Failed to query OEM audio info", e)
+                        Log.w(TAG, "Failed to query OEM audio info for $pkg", e)
                     }
                 }
             }

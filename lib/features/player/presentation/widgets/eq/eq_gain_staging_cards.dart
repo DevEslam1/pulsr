@@ -188,14 +188,7 @@ extension _EqGainStagingCards on _EqualizerSheetState {
                           : null,
                       child: SliderTheme(
                         data: SliderTheme.of(context).copyWith(
-                          trackHeight: 4,
-                          thumbShape: const RoundSliderThumbShape(
-                              enabledThumbRadius: 6),
-                          overlayShape:
-                              const RoundSliderOverlayShape(overlayRadius: 14),
                           activeTrackColor: clipRisk ? p.error : p.accent,
-                          inactiveTrackColor: p.surface,
-                          thumbColor: clipRisk ? p.error : p.accent,
                         ),
                         child: Slider(
                           value: pVal,
@@ -408,14 +401,7 @@ extension _EqGainStagingCards on _EqualizerSheetState {
               final bEnabled = dspBlocked == null && state.isBassBoostSupported;
               return SliderTheme(
                 data: SliderTheme.of(context).copyWith(
-                  trackHeight: 4,
-                  thumbShape:
-                      const RoundSliderThumbShape(enabledThumbRadius: 6),
-                  overlayShape:
-                      const RoundSliderOverlayShape(overlayRadius: 14),
                   activeTrackColor: p.accent,
-                  inactiveTrackColor: p.surface,
-                  thumbColor: p.accent,
                 ),
                 child: Semantics(
                   slider: true,

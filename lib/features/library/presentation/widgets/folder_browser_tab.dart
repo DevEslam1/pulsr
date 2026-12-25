@@ -237,6 +237,10 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
     required LibraryCubit cubit,
   }) {
     final pagePadding = Adaptive.pagePadding(context);
+    // Avoid duplicating the sort bar when LibraryScreen's top bar already
+    // owns the active tab's sort control.
+    final showInlineSort = widget.sortBy == null;
+    final headerOffset = showInlineSort ? 1 : 0;
 
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(
@@ -250,18 +254,17 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
         start: pagePadding,
         end: pagePadding,
       ),
-      // 1 item for sort toolbar + folder cards + 1 helper footer card
-      itemCount: sortedFolders.length + 2,
+      itemCount: sortedFolders.length + headerOffset + 1,
       itemBuilder: (context, index) {
-        if (index == 0) {
+        if (showInlineSort && index == 0) {
           return _buildSortToolbar(context, p);
         }
 
-        if (index == sortedFolders.length + 1) {
+        if (index == sortedFolders.length + headerOffset) {
           return _buildStorageHelperFooter(context, p);
         }
 
-        final folder = sortedFolders[index - 1];
+        final folder = sortedFolders[index - headerOffset];
         final isDownloads = _isDownloadsFolder(folder);
 
         return _buildFolderListTile(
@@ -291,17 +294,18 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
         parent: BouncingScrollPhysics(),
       ),
       slivers: [
-        SliverPadding(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            pagePadding,
-            AppSpacing.xxs,
-            pagePadding,
-            AppSpacing.xs,
+        if (widget.sortBy == null)
+          SliverPadding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              pagePadding,
+              AppSpacing.xxs,
+              pagePadding,
+              AppSpacing.xs,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: _buildSortToolbar(context, p),
+            ),
           ),
-          sliver: SliverToBoxAdapter(
-            child: _buildSortToolbar(context, p),
-          ),
-        ),
         SliverPadding(
           padding: EdgeInsetsDirectional.fromSTEB(
             pagePadding,
@@ -452,17 +456,21 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
 
     return Container(
       key: ValueKey('folder_list_${folder.path}'),
-      margin: const EdgeInsets.symmetric(vertical: 4),
+      margin: const EdgeInsets.symmetric(vertical: 3),
       child: Material(
-        color: p.surfaceContainer,
+        color: p.isDark
+            ? p.surfaceContainer.withValues(alpha: 0.65)
+            : p.surfaceContainer,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadii.r16All,
           side: BorderSide(
             color: folder.isExcluded
-                ? p.error.withValues(alpha: 0.35)
+                ? p.error.withValues(alpha: 0.30)
                 : isDownloads
-                    ? p.accent.withValues(alpha: 0.35)
-                    : p.hairline,
+                    ? p.accent.withValues(alpha: 0.25)
+                    : (p.isDark
+                        ? Colors.white.withValues(alpha: 0.05)
+                        : p.hairline),
           ),
         ),
         child: InkWell(
@@ -922,31 +930,31 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
                 size: 26,
               ),
             ),
-          // Badge on bottom corner
-          PositionedDirectional(
-            end: -3,
-            bottom: -3,
-            child: Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: p.surfaceContainer,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: p.bg,
-                  width: 1.5,
+          // Only show a corner badge for special folder states (excluded /
+          // downloads) so regular folders don't render two stacked folder icons.
+          if (folder.isExcluded || isDownloads)
+            PositionedDirectional(
+              end: -3,
+              bottom: -3,
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: p.surfaceContainer,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: p.bg,
+                    width: 1.5,
+                  ),
+                ),
+                child: Icon(
+                  folder.isExcluded
+                      ? Icons.block_rounded
+                      : Icons.download_done_rounded,
+                  size: 11,
+                  color: folder.isExcluded ? p.error : p.accent,
                 ),
               ),
-              child: Icon(
-                folder.isExcluded
-                    ? Icons.block_rounded
-                    : isDownloads
-                        ? Icons.download_done_rounded
-                        : Icons.folder_rounded,
-                size: 11,
-                color: folder.isExcluded ? p.error : p.accent,
-              ),
             ),
-          ),
         ],
       ),
     );
@@ -1316,7 +1324,7 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
       if (path.startsWith('/')) {
         path = path.substring(1);
       }
-      return 'Internal › ${path.replaceAll('/', ' › ')}';
+      return path.replaceAll('/', ' › ');
     }
     if (path.startsWith('/storage/')) {
       final segments = path.substring('/storage/'.length).split('/');

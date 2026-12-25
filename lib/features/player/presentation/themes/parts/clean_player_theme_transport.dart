@@ -31,10 +31,11 @@ class _CleanTransportControls extends StatelessWidget {
     final l10n = context.l10n;
     final deck = _CleanDeckColors.of(context);
 
-    final double mainIconSize = isCompact ? 46.0 : 56.0;
-    final double sideIconSize = isCompact ? 34.0 : 42.0;
-    final double auxIconSize = isCompact ? 22.0 : 24.0;
-    final double buttonGap = isCompact ? 10.0 : 18.0;
+    final double playCircleSize = isCompact ? 56.0 : 66.0;
+    final double mainIconSize = isCompact ? 36.0 : 42.0;
+    final double sideIconSize = isCompact ? 32.0 : 38.0;
+    final double auxIconSize = isCompact ? 21.0 : 23.0;
+    final double buttonGap = isCompact ? 10.0 : 16.0;
 
     BoxConstraints touchTarget(double visualSize) => BoxConstraints(
           minWidth: math.max(visualSize + 8, AppSpacing.minTouchTarget),
@@ -114,45 +115,64 @@ class _CleanTransportControls extends StatelessWidget {
             ),
             SizedBox(width: buttonGap),
 
-            // 3. Play / Pause (focal borderless mark)
+            // 3. Play / Pause (Apple Music-style soft frosted circular disc)
             Semantics(
               button: true,
               label: isPlaying ? l10n.pause : l10n.play,
               excludeSemantics: true,
-              child: IconButton(
-                iconSize: mainIconSize,
-                padding: EdgeInsets.zero,
-                constraints: touchTarget(mainIconSize),
-                tooltip: isPlaying ? l10n.pause : l10n.play,
-                icon: isBuffering && !isPreview
-                    ? SizedBox(
-                        width: isCompact ? 26 : 32,
-                        height: isCompact ? 26 : 32,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 3,
-                          color: deck.primary,
-                        ),
-                      )
-                    : AnimatedSwitcher(
-                        duration:
-                            isPreview ? Duration.zero : context.motionMs(200),
-                        transitionBuilder: (child, anim) => ScaleTransition(
-                          scale: Tween<double>(begin: 0.82, end: 1.0)
-                              .animate(anim),
-                          child: FadeTransition(opacity: anim, child: child),
-                        ),
-                        child: Icon(
-                          isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          key: ValueKey(isPlaying),
-                          color: deck.primary,
-                        ),
+              child: Material(
+                color: Colors.transparent,
+                child: Tooltip(
+                  message: isPlaying ? l10n.pause : l10n.play,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () {
+                      PulsrHaptics.light();
+                      cubit.togglePlayPause();
+                    },
+                    child: Ink(
+                      width: playCircleSize,
+                      height: playCircleSize,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: deck.frostedFill,
                       ),
-                onPressed: () {
-                  PulsrHaptics.light();
-                  cubit.togglePlayPause();
-                },
+                      child: Center(
+                        child: isBuffering && !isPreview
+                            ? SizedBox(
+                                width: isCompact ? 24 : 28,
+                                height: isCompact ? 24 : 28,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.8,
+                                  color: deck.primary,
+                                ),
+                              )
+                            : AnimatedSwitcher(
+                                duration: isPreview
+                                    ? Duration.zero
+                                    : context.motionMs(200),
+                                transitionBuilder: (child, anim) =>
+                                    ScaleTransition(
+                                  scale: Tween<double>(begin: 0.82, end: 1.0)
+                                      .animate(anim),
+                                  child: FadeTransition(
+                                    opacity: anim,
+                                    child: child,
+                                  ),
+                                ),
+                                child: Icon(
+                                  isPlaying
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                  key: ValueKey(isPlaying),
+                                  size: mainIconSize,
+                                  color: deck.primary,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
             SizedBox(width: buttonGap),

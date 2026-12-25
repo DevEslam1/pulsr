@@ -884,10 +884,10 @@ class _LibraryScreenState extends State<LibraryScreen>
                                   vertical: AppSpacing.s2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: p.info.withValues(alpha: 0.14),
+                                  color: p.accent.withValues(alpha: 0.12),
                                   borderRadius: AppRadii.r6All,
                                   border: Border.all(
-                                    color: p.info.withValues(alpha: 0.24),
+                                    color: p.accent.withValues(alpha: 0.22),
                                   ),
                                 ),
                                 child: Text(
@@ -896,9 +896,9 @@ class _LibraryScreenState extends State<LibraryScreen>
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: p.info,
+                                    color: p.accent,
                                     fontSize: AppFontSize.caption,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
@@ -931,7 +931,11 @@ class _LibraryScreenState extends State<LibraryScreen>
                                   decoration: BoxDecoration(
                                     color: p.surfaceContainer,
                                     shape: BoxShape.circle,
-                                    border: Border.all(color: p.hairline),
+                                    border: Border.all(
+                                      color: p.isDark
+                                          ? Colors.white.withValues(alpha: 0.06)
+                                          : p.hairline,
+                                    ),
                                   ),
                                   child: Icon(
                                     Icons.more_vert_rounded,
@@ -1001,7 +1005,12 @@ class _LibraryScreenState extends State<LibraryScreen>
                                               decoration: BoxDecoration(
                                                 borderRadius: AppRadii.r20All,
                                                 border: Border.all(
-                                                  color: p.hairline,
+                                                  color: p.isDark
+                                                      ? Colors.white
+                                                          .withValues(
+                                                            alpha: 0.06,
+                                                          )
+                                                      : p.hairline,
                                                 ),
                                               ),
                                               child: Row(
@@ -1532,6 +1541,12 @@ class _LayoutToggleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final activeBg = p.isDark
+        ? Color.alphaBlend(
+            p.accent.withValues(alpha: 0.16),
+            p.surfaceElevated,
+          )
+        : p.surface;
     return Semantics(
       button: true,
       selected: selected,
@@ -1539,16 +1554,15 @@ class _LayoutToggleButton extends StatelessWidget {
         duration: context.motionMs(200),
         curve: context.motionCurve(PulsrMotion.enter),
         decoration: BoxDecoration(
-          color: selected ? p.accent : AppColors.fadeStopTransparent,
+          color: selected ? activeBg : AppColors.fadeStopTransparent,
           borderRadius: AppRadii.r10All,
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: p.accent.withValues(alpha: 0.22),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
+          border: selected
+              ? Border.all(
+                  color: p.isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : p.hairline,
+                  width: 0.8,
+                )
               : null,
         ),
         child: Material(
@@ -1571,7 +1585,7 @@ class _LayoutToggleButton extends StatelessWidget {
                   Icon(
                     icon,
                     size: 15,
-                    color: selected ? p.onAccent : p.textSecondary,
+                    color: selected ? p.accent : p.textSecondary,
                   ),
                   const SizedBox(width: AppSpacing.s6),
                   Text(
@@ -1579,7 +1593,7 @@ class _LayoutToggleButton extends StatelessWidget {
                     style: TextStyle(
                       fontSize: AppFontSize.caption,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                      color: selected ? p.onAccent : p.textSecondary,
+                      color: selected ? p.textPrimary : p.textSecondary,
                     ),
                   ),
                 ],

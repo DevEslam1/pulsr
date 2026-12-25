@@ -90,121 +90,65 @@ class MeshGradientPlaceholder extends StatelessWidget {
 
   static final RegExp _arabicChars = RegExp(r'[\u0600-\u06FF]');
 
-  /// Curated HSL palette specifications (zero raw hex literals).
-  /// Each entry defines (background, primary, secondary, tertiary) as
-  /// (hue, saturation, lightness) triples matching Pulsr's dark editorial mesh.
+  /// Curated low-saturation studio tint hues (zero raw hex literals).
+  /// Produces calm, editorial dark-glass surfaces with a whisper of colour
+  /// instead of loud neon rainbow squares.
   static const List<_MeshPaletteSpec> _paletteSpecs = [
-    // 0: Deep Indigo & Cyan
+    // 0: Cool Slate & Steel Blue
     _MeshPaletteSpec(
-      bg: (222, 0.47, 0.11),
-      primary: (245, 0.58, 0.51),
-      secondary: (189, 0.94, 0.43),
-      tertiary: (234, 0.89, 0.74),
+      bg: (224, 0.16, 0.11),
+      primary: (218, 0.45, 0.56),
+      secondary: (198, 0.40, 0.52),
+      tertiary: (215, 0.50, 0.72),
     ),
-    // 1: Midnight Violet & Magenta
+    // 1: Obsidian & Soft Rose
     _MeshPaletteSpec(
-      bg: (276, 0.59, 0.11),
-      primary: (273, 0.72, 0.47),
-      secondary: (347, 0.77, 0.50),
-      tertiary: (270, 0.95, 0.75),
+      bg: (342, 0.14, 0.11),
+      primary: (345, 0.48, 0.56),
+      secondary: (325, 0.36, 0.50),
+      tertiary: (348, 0.55, 0.74),
     ),
-    // 2: Oceanic Emerald & Mint
+    // 2: Deep Graphite & Champagne Gold
     _MeshPaletteSpec(
-      bg: (166, 0.91, 0.09),
-      primary: (161, 0.94, 0.30),
-      secondary: (173, 0.80, 0.40),
-      tertiary: (158, 0.64, 0.52),
+      bg: (34, 0.14, 0.11),
+      primary: (38, 0.46, 0.54),
+      secondary: (26, 0.42, 0.48),
+      tertiary: (42, 0.52, 0.72),
     ),
-    // 3: Dark Amber & Tangerine
+    // 3: Midnight Indigo & Muted Violet
     _MeshPaletteSpec(
-      bg: (25, 0.77, 0.09),
-      primary: (26, 0.90, 0.37),
-      secondary: (21, 0.90, 0.48),
-      tertiary: (43, 0.96, 0.56),
+      bg: (256, 0.16, 0.11),
+      primary: (258, 0.44, 0.58),
+      secondary: (232, 0.40, 0.52),
+      tertiary: (262, 0.52, 0.75),
     ),
-    // 4: Royal Blue & Electric Purple
+    // 4: Charcoal & Muted Sage Teal
     _MeshPaletteSpec(
-      bg: (215, 0.60, 0.11),
-      primary: (224, 0.76, 0.48),
-      secondary: (262, 0.83, 0.58),
-      tertiary: (213, 0.94, 0.68),
+      bg: (174, 0.15, 0.10),
+      primary: (172, 0.40, 0.48),
+      secondary: (192, 0.38, 0.48),
+      tertiary: (170, 0.44, 0.68),
     ),
-    // 5: Crimson Noir & Rose
+    // 5: Warm Espresso & Copper
     _MeshPaletteSpec(
-      bg: (345, 0.67, 0.08),
-      primary: (343, 0.80, 0.35),
-      secondary: (350, 0.89, 0.60),
-      tertiary: (351, 0.95, 0.82),
+      bg: (20, 0.15, 0.11),
+      primary: (22, 0.48, 0.52),
+      secondary: (10, 0.40, 0.48),
+      tertiary: (28, 0.54, 0.70),
     ),
-    // 6: Deep Teal & Lime
+    // 6: Deep Plum & Mauve
     _MeshPaletteSpec(
-      bg: (179, 0.84, 0.10),
-      primary: (175, 0.77, 0.26),
-      secondary: (84, 0.81, 0.44),
-      tertiary: (171, 0.66, 0.52),
+      bg: (292, 0.14, 0.11),
+      primary: (294, 0.38, 0.54),
+      secondary: (322, 0.36, 0.50),
+      tertiary: (296, 0.46, 0.72),
     ),
-    // 7: Plum & Bubblegum
+    // 7: Smoked Navy & Ice Blue
     _MeshPaletteSpec(
-      bg: (292, 0.60, 0.10),
-      primary: (295, 0.70, 0.33),
-      secondary: (292, 0.84, 0.61),
-      tertiary: (291, 0.93, 0.83),
-    ),
-    // 8: Obsidian & Ice Azure
-    _MeshPaletteSpec(
-      bg: (221, 0.52, 0.08),
-      primary: (201, 0.96, 0.32),
-      secondary: (198, 0.93, 0.60),
-      tertiary: (199, 0.95, 0.74),
-    ),
-    // 9: Blackberry & Gold
-    _MeshPaletteSpec(
-      bg: (266, 0.61, 0.11),
-      primary: (263, 0.69, 0.42),
-      secondary: (32, 0.95, 0.44),
-      tertiary: (48, 0.97, 0.77),
-    ),
-    // 10: Forest & Chartreuse
-    _MeshPaletteSpec(
-      bg: (148, 0.74, 0.09),
-      primary: (142, 0.72, 0.29),
-      secondary: (85, 0.85, 0.35),
-      tertiary: (142, 0.69, 0.58),
-    ),
-    // 11: Amethyst & Peach
-    _MeshPaletteSpec(
-      bg: (263, 0.51, 0.14),
-      primary: (273, 0.72, 0.47),
-      secondary: (27, 0.96, 0.61),
-      tertiary: (271, 0.91, 0.65),
-    ),
-    // 12: Steel Blue & Neon Pink
-    _MeshPaletteSpec(
-      bg: (215, 0.51, 0.11),
-      primary: (221, 0.83, 0.53),
-      secondary: (330, 0.81, 0.60),
-      tertiary: (212, 0.96, 0.78),
-    ),
-    // 13: Copper & Ruby
-    _MeshPaletteSpec(
-      bg: (16, 0.71, 0.08),
-      primary: (17, 0.88, 0.40),
-      secondary: (345, 0.83, 0.41),
-      tertiary: (351, 0.95, 0.71),
-    ),
-    // 14: Dark Sapphire & Electric Cyan
-    _MeshPaletteSpec(
-      bg: (213, 0.73, 0.12),
-      primary: (200, 0.98, 0.39),
-      secondary: (186, 1.00, 0.50),
-      tertiary: (198, 0.93, 0.60),
-    ),
-    // 15: Deep Wine & Rose Quartz
-    _MeshPaletteSpec(
-      bg: (334, 0.58, 0.08),
-      primary: (342, 0.75, 0.30),
-      secondary: (351, 0.95, 0.71),
-      tertiary: (346, 1.00, 0.91),
+      bg: (208, 0.16, 0.11),
+      primary: (204, 0.48, 0.54),
+      secondary: (222, 0.38, 0.50),
+      tertiary: (202, 0.54, 0.74),
     ),
   ];
 
@@ -258,94 +202,42 @@ class MeshGradientPlaceholder extends StatelessWidget {
         final palette = _palettes[effectiveSeed % _palettes.length];
         final initials = extractInitials(title: title, artist: artist);
         final bool showInitials = icon == null && initials.isNotEmpty;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
 
-        final discSize = (effectiveSize * 0.46).clamp(22.0, 68.0);
-        final iconSize = (discSize * 0.54).clamp(12.0, 34.0);
-        final computedFontSize = (discSize * 0.42).clamp(10.0, 28.0);
+        final iconSize = (effectiveSize * 0.42).clamp(16.0, 52.0);
+        final computedFontSize = (effectiveSize * 0.30).clamp(12.0, 40.0);
         final isArabic = _arabicChars.hasMatch(initials);
         final bool isCardSize = effectiveSize >= 72.0;
+        final glyphColor = isDark
+            ? Color.lerp(AppColors.specularAt(0.76), palette.tertiary, 0.35)!
+            : Color.lerp(const Color(0xFF2B2E38), palette.primary, 0.35)!;
 
         Widget centerContent;
         if (icon != null) {
           centerContent = Icon(
             icon,
-            color: AppColors.specularAt(0.94),
+            color: glyphColor,
             size: iconSize,
           );
         } else if (showInitials) {
           centerContent = Text(
             initials,
             style: TextStyle(
-              color: AppColors.specularAt(0.96),
+              color: glyphColor,
               fontSize: computedFontSize,
               fontWeight: FontWeight.w700,
               letterSpacing: isArabic ? AppTracking.none : AppTracking.overline,
               height: 1.0,
-              shadows: [
-                Shadow(
-                  color: AppColors.scrimAt(0.42),
-                  blurRadius: 6,
-                  offset: const Offset(0, 1.5),
-                ),
-              ],
             ),
           );
         } else {
           final glyph = _categoryGlyphs[effectiveSeed % _categoryGlyphs.length];
           centerContent = Icon(
             glyph,
-            color: AppColors.specularAt(0.90),
+            color: glyphColor,
             size: iconSize,
           );
         }
-
-        // Skip per-card BackdropFilter so scrolling grids/lists avoid dozens
-        // of live blur passes; the translucent medallion gradient preserves
-        // the frosted-glass look over the mesh background.
-        final Widget medallionCore = Container(
-          width: discSize,
-          height: discSize,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color.alphaBlend(
-                  palette.tertiary.withValues(alpha: 0.16),
-                  AppColors.specularAt(0.16),
-                ),
-                AppColors.scrimAt(0.34),
-                AppColors.scrimAt(0.48),
-              ],
-              stops: const [0.0, 0.52, 1.0],
-            ),
-            border: Border.all(
-              color: AppColors.specularAt(0.32),
-              width: isCardSize ? 1.2 : 0.9,
-            ),
-          ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Delicate luminous inner ring for editorial medallion depth
-              if (discSize >= 36.0)
-                Padding(
-                  padding: const EdgeInsets.all(2.5),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.specularAt(0.14),
-                        width: 0.75,
-                      ),
-                    ),
-                  ),
-                ),
-              Center(child: centerContent),
-            ],
-          ),
-        );
 
         return ClipRRect(
           borderRadius: AppRadii.circular(effectiveRadius),
@@ -360,39 +252,22 @@ class MeshGradientPlaceholder extends StatelessWidget {
                     palette: palette,
                     seed: effectiveSeed,
                     showEditorialRings: isCardSize,
+                    isDark: isDark,
                   ),
                 ),
                 Center(
-                  child: ExcludeSemantics(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.scrimAt(0.30),
-                            blurRadius: isCardSize ? 14 : 6,
-                            spreadRadius: -1,
-                            offset: Offset(0, isCardSize ? 4 : 1.5),
-                          ),
-                          if (isCardSize)
-                            BoxShadow(
-                              color: palette.tertiary.withValues(alpha: 0.16),
-                              blurRadius: 16,
-                              spreadRadius: -2,
-                            ),
-                        ],
-                      ),
-                      child: ClipOval(child: medallionCore),
-                    ),
-                  ),
+                  child: ExcludeSemantics(child: centerContent),
                 ),
-                // Subtle 1px specular hairline border around the artwork tile
+                // Ultra-subtle hairline edge so dark tiles separate cleanly
+                // from OLED surfaces without looking boxed.
                 DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: AppRadii.circular(effectiveRadius),
                     border: Border.all(
-                      color: AppColors.specularAt(0.14),
-                      width: 1.0,
+                      color: isDark
+                          ? AppColors.specularAt(0.07)
+                          : AppColors.scrimAt(0.06),
+                      width: 0.8,
                     ),
                   ),
                 ),
@@ -447,11 +322,13 @@ class _MeshGradientPainter extends CustomPainter {
   final _MeshPalette palette;
   final int seed;
   final bool showEditorialRings;
+  final bool isDark;
 
   _MeshGradientPainter({
     required this.palette,
     required this.seed,
     required this.showEditorialRings,
+    required this.isDark,
   });
 
   @override
@@ -460,117 +337,75 @@ class _MeshGradientPainter extends CustomPainter {
     final h = size.height;
     final rect = Offset.zero & size;
 
-    // 1. Fill base dark background
-    final basePaint = Paint()..color = palette.background;
-    canvas.drawRect(rect, basePaint);
+    // 1. Calm dark studio / light neutral base
+    final baseColor = isDark ? palette.background : const Color(0xFFECEEF3);
+    canvas.drawRect(rect, Paint()..color = baseColor);
 
-    // 2. Base diagonal linear wash
+    // 2. Subtle top-left-to-bottom-right tonal elevation gradient
     final linearPaint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [
-          palette.background,
-          palette.primary.withValues(alpha: 0.38),
-        ],
+        colors: isDark
+            ? [
+                AppColors.specularAt(0.05),
+                AppColors.fadeStopTransparent,
+                AppColors.scrimAt(0.28),
+              ]
+            : [
+                Colors.white.withValues(alpha: 0.55),
+                AppColors.fadeStopTransparent,
+                AppColors.scrimAt(0.04),
+              ],
+        stops: const [0.0, 0.45, 1.0],
       ).createShader(rect);
     canvas.drawRect(rect, linearPaint);
 
-    // 3. Deterministic mesh points
+    // 3. Whisper-soft deterministic ambient tint (never neon or loud)
     final s = seed.abs();
     final p1 = Offset(
-      w * (0.15 + (s % 30) / 100.0),
-      h * (0.15 + ((s >> 2) % 30) / 100.0),
+      w * (0.18 + (s % 25) / 100.0),
+      h * (0.16 + ((s >> 2) % 25) / 100.0),
     );
     final p2 = Offset(
-      w * (0.85 - ((s >> 4) % 30) / 100.0),
-      h * (0.85 - ((s >> 6) % 30) / 100.0),
-    );
-    final p3 = Offset(
-      w * (0.75 - ((s >> 8) % 25) / 100.0),
-      h * (0.20 + ((s >> 10) % 25) / 100.0),
+      w * (0.82 - ((s >> 4) % 25) / 100.0),
+      h * (0.84 - ((s >> 6) % 25) / 100.0),
     );
 
-    // Primary blob
-    final r1 = w * 0.85;
     final blob1 = Paint()
       ..shader = RadialGradient(
-        center: Alignment(
-          (p1.dx / w) * 2 - 1,
-          (p1.dy / h) * 2 - 1,
-        ),
-        radius: r1 / w,
+        center: Alignment((p1.dx / w) * 2 - 1, (p1.dy / h) * 2 - 1),
+        radius: 0.95,
         colors: [
-          palette.primary.withValues(alpha: 0.82),
+          palette.primary.withValues(alpha: isDark ? 0.24 : 0.14),
           palette.primary.withValues(alpha: 0.0),
         ],
       ).createShader(rect);
     canvas.drawRect(rect, blob1);
 
-    // Secondary blob
-    final r2 = w * 0.75;
     final blob2 = Paint()
       ..shader = RadialGradient(
-        center: Alignment(
-          (p2.dx / w) * 2 - 1,
-          (p2.dy / h) * 2 - 1,
-        ),
-        radius: r2 / w,
+        center: Alignment((p2.dx / w) * 2 - 1, (p2.dy / h) * 2 - 1),
+        radius: 0.85,
         colors: [
-          palette.secondary.withValues(alpha: 0.72),
+          palette.secondary.withValues(alpha: isDark ? 0.16 : 0.10),
           palette.secondary.withValues(alpha: 0.0),
         ],
       ).createShader(rect);
     canvas.drawRect(rect, blob2);
 
-    // Tertiary highlight blob
-    final r3 = w * 0.55;
-    final blob3 = Paint()
-      ..shader = RadialGradient(
-        center: Alignment(
-          (p3.dx / w) * 2 - 1,
-          (p3.dy / h) * 2 - 1,
-        ),
-        radius: r3 / w,
-        colors: [
-          palette.tertiary.withValues(alpha: 0.48),
-          palette.tertiary.withValues(alpha: 0.0),
-        ],
-      ).createShader(rect);
-    canvas.drawRect(rect, blob3);
-
-    // 4. Crisp subtle diagonal editorial sheen + soft bottom grounding
-    final diagonalSheen = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          AppColors.specularAt(0.16),
-          AppColors.specularAt(0.05),
-          AppColors.fadeStopTransparent,
-          AppColors.scrimAt(0.24),
-        ],
-        stops: const [0.0, 0.28, 0.58, 1.0],
-      ).createShader(rect);
-    canvas.drawRect(rect, diagonalSheen);
-
-    // 5. Delicate concentric editorial halo ring on card-sized placeholders
+    // 4. Delicate vinyl-groove rings on larger card/hero placeholders
     if (showEditorialRings) {
       final center = Offset(w * 0.5, h * 0.5);
       final minDim = math.min(w, h);
-      final haloPaint = Paint()
+      final groovePaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.9
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.specularAt(0.20),
-            AppColors.specularAt(0.04),
-            AppColors.specularAt(0.14),
-          ],
-        ).createShader(rect);
-      canvas.drawCircle(center, minDim * 0.34, haloPaint);
+        ..strokeWidth = 0.75
+        ..color = isDark
+            ? AppColors.specularAt(0.06)
+            : AppColors.scrimAt(0.05);
+      canvas.drawCircle(center, minDim * 0.34, groovePaint);
+      canvas.drawCircle(center, minDim * 0.44, groovePaint);
     }
   }
 
@@ -578,6 +413,7 @@ class _MeshGradientPainter extends CustomPainter {
   bool shouldRepaint(covariant _MeshGradientPainter oldDelegate) {
     return oldDelegate.seed != seed ||
         oldDelegate.palette != palette ||
-        oldDelegate.showEditorialRings != showEditorialRings;
+        oldDelegate.showEditorialRings != showEditorialRings ||
+        oldDelegate.isDark != isDark;
   }
 }

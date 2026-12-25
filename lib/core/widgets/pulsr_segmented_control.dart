@@ -133,6 +133,24 @@ class PulsrSegmentedControl extends StatelessWidget {
     final indicatorRadius =
         _resolveIndicatorRadius(personality, style, customRadius);
     final borderWidth = p.isHighContrast ? 1.5 : 1.0 * personality.borderWidth;
+    final outerBorderColor = p.isHighContrast
+        ? p.borderStrong
+        : (p.isDark ? Colors.white.withValues(alpha: 0.06) : p.hairline);
+    final activePillBg = p.isHighContrast
+        ? p.accent
+        : (p.isDark
+            ? Color.alphaBlend(
+                p.accent.withValues(alpha: 0.16), p.surfaceElevated)
+            : p.surface);
+    final activePillBorder = p.isHighContrast
+        ? null
+        : Border.all(
+            color:
+                p.isDark ? Colors.white.withValues(alpha: 0.08) : p.hairline,
+            width: 1,
+          );
+    final activeIconColor = p.isHighContrast ? p.onAccent : p.accent;
+    final activeLabelColor = p.isHighContrast ? p.onAccent : p.textPrimary;
 
     final clampedIndex = selectedIndex.clamp(0, segments.length - 1);
 
@@ -143,7 +161,7 @@ class PulsrSegmentedControl extends StatelessWidget {
           color: p.surfaceContainer,
           borderRadius: containerRadius,
           border: Border.all(
-            color: p.isHighContrast ? p.borderStrong : p.hairline,
+            color: outerBorderColor,
             width: borderWidth,
           ),
         ),
@@ -194,8 +212,9 @@ class PulsrSegmentedControl extends StatelessWidget {
                       padding: const EdgeInsets.all(AppSpacing.s4),
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: p.accent,
+                          color: activePillBg,
                           borderRadius: indicatorRadius,
+                          border: activePillBorder,
                         ),
                       ),
                     ),
@@ -250,7 +269,7 @@ class PulsrSegmentedControl extends StatelessWidget {
                                               segments[i].icon,
                                               size: 16,
                                               color: clampedIndex == i
-                                                  ? p.onAccent
+                                                  ? activeIconColor
                                                   : p.textSecondary,
                                             ),
                                             const SizedBox(
@@ -268,7 +287,7 @@ class PulsrSegmentedControl extends StatelessWidget {
                                                       ? FontWeight.w700
                                                       : FontWeight.w600,
                                                   color: clampedIndex == i
-                                                      ? p.onAccent
+                                                      ? activeLabelColor
                                                       : p.textSecondary,
                                                 ),
                                               ),
@@ -296,7 +315,7 @@ class PulsrSegmentedControl extends StatelessWidget {
         color: p.surfaceContainer,
         borderRadius: containerRadius,
         border: Border.all(
-          color: p.isHighContrast ? p.borderStrong : p.hairline,
+          color: outerBorderColor,
           width: borderWidth,
         ),
       ),
@@ -380,6 +399,8 @@ class PulsrSegmentedControl extends StatelessWidget {
     final p = context.palette;
     final segment = segments[index];
     final isSelected = selectedIndex == index;
+    final activeIconColor = p.isHighContrast ? p.onAccent : p.accent;
+    final activeLabelColor = p.isHighContrast ? p.onAccent : p.textPrimary;
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Padding(
@@ -397,7 +418,7 @@ class PulsrSegmentedControl extends StatelessWidget {
                 Icon(
                   segment.icon,
                   size: 16,
-                  color: isSelected ? p.onAccent : p.textSecondary,
+                  color: isSelected ? activeIconColor : p.textSecondary,
                 ),
                 const SizedBox(width: AppSpacing.s6),
               ],
@@ -410,7 +431,7 @@ class PulsrSegmentedControl extends StatelessWidget {
                 style: TextStyle(
                   fontSize: AppFontSize.label,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                  color: isSelected ? p.onAccent : p.textSecondary,
+                  color: isSelected ? activeLabelColor : p.textSecondary,
                 ),
               ),
             ],
@@ -437,6 +458,14 @@ class _SegmentButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final activePillBg = p.isHighContrast
+        ? p.accent
+        : (p.isDark
+            ? Color.alphaBlend(
+                p.accent.withValues(alpha: 0.16), p.surfaceElevated)
+            : p.surface);
+    final activeIconColor = p.isHighContrast ? p.onAccent : p.accent;
+    final activeLabelColor = p.isHighContrast ? p.onAccent : p.textPrimary;
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
       child: Padding(
@@ -449,8 +478,16 @@ class _SegmentButton extends StatelessWidget {
             vertical: AppSpacing.s6,
           ),
           decoration: BoxDecoration(
-            color: isSelected ? p.accent : Colors.transparent,
+            color: isSelected ? activePillBg : Colors.transparent,
             borderRadius: indicatorRadius,
+            border: isSelected && !p.isHighContrast
+                ? Border.all(
+                    color: p.isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : p.hairline,
+                    width: 1,
+                  )
+                : null,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -458,7 +495,7 @@ class _SegmentButton extends StatelessWidget {
               Icon(
                 segment.icon,
                 size: 16,
-                color: isSelected ? p.onAccent : p.textSecondary,
+                color: isSelected ? activeIconColor : p.textSecondary,
               ),
               const SizedBox(width: AppSpacing.s6),
               Flexible(
@@ -471,7 +508,7 @@ class _SegmentButton extends StatelessWidget {
                   style: TextStyle(
                     fontSize: AppFontSize.label,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                    color: isSelected ? p.onAccent : p.textSecondary,
+                    color: isSelected ? activeLabelColor : p.textSecondary,
                   ),
                 ),
               ),

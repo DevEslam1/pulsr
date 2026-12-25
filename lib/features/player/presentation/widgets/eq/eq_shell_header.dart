@@ -10,9 +10,42 @@ extension _EqShellHeader on _EqualizerSheetState {
     PulsrPalette p,
     String? dspBlockedGlobal,
   ) {
+    AudioOutputInfo? output;
+    try {
+      output = context.select<SettingsCubit?, AudioOutputInfo?>(
+          (c) => c?.state.currentOutputDevice);
+    } catch (_) {
+      output = null;
+    }
+    final devType = output?.activeDeviceType.toLowerCase() ?? '';
+    final devName = (output?.deviceName ?? '').toLowerCase();
+    final isUsb =
+        output?.isUsbDac == true || devType == 'usb' || devName.contains('usb');
+    final isBt = output?.isBluetooth == true ||
+        devType == 'bluetooth' ||
+        devType == 'ble' ||
+        devName.contains('bluetooth');
+    final isWired = devType == 'wired' ||
+        devName.contains('headphone') ||
+        devName.contains('headset');
+    final outputIcon = isUsb
+        ? Icons.album_rounded
+        : isBt
+            ? Icons.bluetooth_audio_rounded
+            : isWired
+                ? Icons.headphones_rounded
+                : Icons.volume_up_rounded;
+    final outputLabel = isUsb
+        ? context.l10n.outputUsbDac
+        : isBt
+            ? context.l10n.outputBluetooth
+            : isWired
+                ? context.l10n.dspHeadset
+                : context.l10n.dspSpeaker;
+
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
-          AppSpacing.md, AppSpacing.s8, AppSpacing.md, AppSpacing.xxs),
+          AppSpacing.md, AppSpacing.s6, AppSpacing.md, AppSpacing.xxs),
       child: Row(
         children: [
           IconButton(
@@ -24,22 +57,69 @@ extension _EqShellHeader on _EqualizerSheetState {
                 size: 20),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(
-                minWidth: AppSpacing.minTouchTarget,
-                minHeight: AppSpacing.minTouchTarget),
+                minWidth: 40,
+                minHeight: 40),
             onPressed: dspBlockedGlobal != null
                 ? null
                 : () => _resetAllDspDefaults(context, cubit),
           ),
+          IconButton(
+            tooltip: outputLabel,
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(outputIcon, color: p.accent, size: 19),
+                PositionedDirectional(
+                  end: -3,
+                  top: -2,
+                  child: Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: p.accent,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(
+                minWidth: 40,
+                minHeight: 40),
+            onPressed: () {
+              PulsrHaptics.selectionClick();
+              if (state.currentSong != null) {
+                AudioQualitySheet.show(context, state.currentSong!, p.accent);
+              }
+            },
+          ),
           const Spacer(),
           Container(
-            width: 40,
+            width: 36,
             height: 4,
             decoration: BoxDecoration(
-              color: p.hairline,
+              color: p.textTertiary.withValues(alpha: 0.28),
               borderRadius: AppRadii.r2All,
             ),
           ),
           const Spacer(),
+          IconButton(
+            tooltip: context.l10n.saveCustomEqPreset,
+            icon: Icon(Icons.bookmark_add_outlined,
+                color: dspBlockedGlobal != null
+                    ? p.textTertiary.withValues(alpha: 0.4)
+                    : p.accent,
+                size: 20),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(
+              minWidth: 40,
+              minHeight: 40,
+            ),
+            onPressed: dspBlockedGlobal != null
+                ? null
+                : () => _showSaveCustomPresetDialog(cubit, state),
+          ),
           PopupMenuButton<String>(
             tooltip: context.l10n.dspPresetOptions,
             icon: Icon(Icons.more_vert_rounded, color: p.accent, size: 20),
@@ -126,6 +206,16 @@ extension _EqShellHeader on _EqualizerSheetState {
       BuildContext context, PulsrPalette p, bool isStudio) {
     final animate = PulsrMotion.shouldAnimate(context);
     final dur = animate ? context.motionMs(200) : Duration.zero;
+    final activePillBg = p.isDark
+        ? Color.alphaBlend(
+            p.accent.withValues(alpha: 0.16),
+            p.surfaceElevated,
+          )
+        : p.surface;
+    final activeBorder = Border.all(
+      color: p.isDark ? Colors.white.withValues(alpha: 0.08) : p.hairline,
+      width: 0.8,
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       child: Container(
@@ -134,7 +224,9 @@ extension _EqShellHeader on _EqualizerSheetState {
         decoration: BoxDecoration(
           color: p.surfaceContainer,
           borderRadius: AppRadii.r20All,
-          border: Border.all(color: p.hairline),
+          border: Border.all(
+            color: p.isDark ? Colors.white.withValues(alpha: 0.06) : p.hairline,
+          ),
         ),
         child: Row(
           children: [
@@ -152,18 +244,10 @@ extension _EqShellHeader on _EqualizerSheetState {
                     duration: dur,
                     decoration: BoxDecoration(
                       color: !isStudio
-                          ? p.accent
+                          ? activePillBg
                           : p.surfaceContainer.withValues(alpha: 0.0),
                       borderRadius: AppRadii.r16All,
-                      boxShadow: !isStudio
-                          ? [
-                              BoxShadow(
-                                color: p.glow.withValues(alpha: 0.35),
-                                blurRadius: 8,
-                                offset: const Offset(0, 1),
-                              ),
-                            ]
-                          : null,
+                      border: !isStudio ? activeBorder : null,
                     ),
                     child: Center(
                       child: Row(
@@ -172,7 +256,7 @@ extension _EqShellHeader on _EqualizerSheetState {
                           Icon(
                             Icons.auto_awesome_rounded,
                             size: 14,
-                            color: !isStudio ? p.onAccent : p.textSecondary,
+                            color: !isStudio ? p.accent : p.textSecondary,
                           ),
                           const SizedBox(width: AppSpacing.s6),
                           Flexible(
@@ -183,9 +267,11 @@ extension _EqShellHeader on _EqualizerSheetState {
                               style: TextStyle(
                                 fontSize: AppFontSize.label,
                                 fontWeight: !isStudio
-                                    ? FontWeight.w800
+                                    ? FontWeight.w700
                                     : FontWeight.w600,
-                                color: !isStudio ? p.onAccent : p.textSecondary,
+                                color: !isStudio
+                                    ? p.textPrimary
+                                    : p.textSecondary,
                               ),
                             ),
                           ),
@@ -210,18 +296,10 @@ extension _EqShellHeader on _EqualizerSheetState {
                     duration: dur,
                     decoration: BoxDecoration(
                       color: isStudio
-                          ? p.accent
+                          ? activePillBg
                           : p.surfaceContainer.withValues(alpha: 0.0),
                       borderRadius: AppRadii.r16All,
-                      boxShadow: isStudio
-                          ? [
-                              BoxShadow(
-                                color: p.glow.withValues(alpha: 0.35),
-                                blurRadius: 8,
-                                offset: const Offset(0, 1),
-                              ),
-                            ]
-                          : null,
+                      border: isStudio ? activeBorder : null,
                     ),
                     child: Center(
                       child: Row(
@@ -230,7 +308,7 @@ extension _EqShellHeader on _EqualizerSheetState {
                           Icon(
                             Icons.tune_rounded,
                             size: 14,
-                            color: isStudio ? p.onAccent : p.textSecondary,
+                            color: isStudio ? p.accent : p.textSecondary,
                           ),
                           const SizedBox(width: AppSpacing.s6),
                           Flexible(
@@ -241,9 +319,10 @@ extension _EqShellHeader on _EqualizerSheetState {
                               style: TextStyle(
                                 fontSize: AppFontSize.label,
                                 fontWeight: isStudio
-                                    ? FontWeight.w800
+                                    ? FontWeight.w700
                                     : FontWeight.w600,
-                                color: isStudio ? p.onAccent : p.textSecondary,
+                                color:
+                                    isStudio ? p.textPrimary : p.textSecondary,
                               ),
                             ),
                           ),
@@ -265,24 +344,33 @@ extension _EqShellHeader on _EqualizerSheetState {
     PlayerCubit cubit,
     PlayerState state,
     PulsrPalette p,
-    String? dspBlockedGlobal,
-  ) {
+    String? dspBlockedGlobal, {
+    bool grouped = false,
+  }) {
     return Material(
       type: MaterialType.transparency,
       child: Ink(
-        decoration: BoxDecoration(
-          color: state.isEqEnabled
-              ? p.accent.withValues(alpha: 0.08)
-              : p.surfaceContainer,
-          borderRadius: AppRadii.r12All,
-          border: Border.all(
-            color: state.isEqEnabled
-                ? p.accent.withValues(alpha: 0.35)
-                : p.hairline,
-          ),
-        ),
+        decoration: grouped
+            ? BoxDecoration(
+                color: state.isEqEnabled
+                    ? p.accent.withValues(alpha: 0.07)
+                    : Colors.transparent,
+              )
+            : BoxDecoration(
+                color: state.isEqEnabled
+                    ? p.accent.withValues(alpha: 0.08)
+                    : p.surfaceContainer,
+                borderRadius: AppRadii.r12All,
+                border: Border.all(
+                  color: state.isEqEnabled
+                      ? p.accent.withValues(alpha: 0.30)
+                      : (p.isDark
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : p.hairline),
+                ),
+              ),
         child: InkWell(
-          borderRadius: AppRadii.r12All,
+          borderRadius: grouped ? BorderRadius.zero : AppRadii.r12All,
           onTap: dspBlockedGlobal != null && !state.isEqEnabled
               ? null
               : () {
@@ -290,8 +378,10 @@ extension _EqShellHeader on _EqualizerSheetState {
                   _tabController.animateTo(0);
                 },
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: grouped ? AppSpacing.s6 : AppSpacing.xs,
+            ),
             child: Row(
               children: [
                 Container(
@@ -421,24 +511,33 @@ extension _EqShellHeader on _EqualizerSheetState {
     PlayerCubit cubit,
     PlayerState state,
     PulsrPalette p,
-    String? dspBlockedGlobal,
-  ) {
+    String? dspBlockedGlobal, {
+    bool grouped = false,
+  }) {
     return Material(
       type: MaterialType.transparency,
       child: Ink(
-        decoration: BoxDecoration(
-          color: state.isDspEffectsActive
-              ? p.accent.withValues(alpha: 0.08)
-              : p.surfaceContainer,
-          borderRadius: AppRadii.r12All,
-          border: Border.all(
-            color: state.isDspEffectsActive
-                ? p.accent.withValues(alpha: 0.35)
-                : p.hairline,
-          ),
-        ),
+        decoration: grouped
+            ? BoxDecoration(
+                color: state.isDspEffectsActive
+                    ? p.accent.withValues(alpha: 0.07)
+                    : Colors.transparent,
+              )
+            : BoxDecoration(
+                color: state.isDspEffectsActive
+                    ? p.accent.withValues(alpha: 0.08)
+                    : p.surfaceContainer,
+                borderRadius: AppRadii.r12All,
+                border: Border.all(
+                  color: state.isDspEffectsActive
+                      ? p.accent.withValues(alpha: 0.30)
+                      : (p.isDark
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : p.hairline),
+                ),
+              ),
         child: InkWell(
-          borderRadius: AppRadii.r12All,
+          borderRadius: grouped ? BorderRadius.zero : AppRadii.r12All,
           onTap: dspBlockedGlobal != null && !state.isDspEffectsActive
               ? null
               : () {
@@ -446,8 +545,10 @@ extension _EqShellHeader on _EqualizerSheetState {
                   _tabController.animateTo(2);
                 },
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: grouped ? AppSpacing.s6 : AppSpacing.xs,
+            ),
             child: Row(
               children: [
                 Container(

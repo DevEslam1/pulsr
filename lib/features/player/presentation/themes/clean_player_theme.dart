@@ -129,22 +129,22 @@ class CleanPlayerTheme extends StatelessWidget {
             (isInSplitView && constraints.maxHeight < 460);
 
         final double horizontalPadding =
-            (constraints.maxWidth * 0.06).clamp(16.0, 28.0);
+            metrics.isTablet ? 24.0 : AppSpacing.s20;
         final double spacingStageToHeader = isVeryShort
             ? AppSpacing.s8
-            : (isShort ? AppSpacing.s12 : AppSpacing.s20);
+            : (isShort ? AppSpacing.s12 : AppSpacing.s18);
         final double spacingHeaderToSeek = isVeryShort
             ? AppSpacing.s6
-            : (isShort ? AppSpacing.s10 : AppSpacing.s16);
+            : (isShort ? AppSpacing.s10 : AppSpacing.s14);
         final double spacingSeekToTransport = isVeryShort
-            ? AppSpacing.s6
-            : (isShort ? AppSpacing.s10 : AppSpacing.s20);
+            ? AppSpacing.s8
+            : (isShort ? AppSpacing.s12 : AppSpacing.s24);
         final double spacingTransportToDock = isVeryShort
-            ? AppSpacing.s4
-            : (isShort ? AppSpacing.s10 : AppSpacing.lg);
+            ? AppSpacing.s6
+            : (isShort ? AppSpacing.s12 : AppSpacing.s28);
         final double paddingBottom = isVeryShort || isPreview
             ? AppSpacing.s6
-            : (isShort ? AppSpacing.s8 : AppSpacing.s14);
+            : (isShort ? AppSpacing.s10 : AppSpacing.s18);
 
         final artworkStage = _CleanArtworkStage(
           props: props,
@@ -352,26 +352,60 @@ class CleanPlayerTheme extends StatelessWidget {
           );
         }
 
-        // Standard Portrait / Tablet Split-View / Theme Preview composition.
+        // Standard Portrait: Full-Bleed edge-to-edge cover art from y = 0
+        // (58% height) dissolving smoothly into a crisp solid black/bg lower deck.
+        if (!isInSplitView && !isPreview) {
+          final double minLowerDeckSpace = isShort ? 264.0 : 310.0;
+          final double heroArtHeight =
+              (constraints.maxHeight - minLowerDeckSpace + 48.0).clamp(
+            constraints.maxHeight * 0.48,
+            constraints.maxHeight * 0.62,
+          );
+          final Color solidBottom = p.isDark ? Colors.black : p.bg;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              // Solid black/bg base behind the full-bleed hero so the lower
+              // half is crisp, high-contrast black instead of hazy brown blur.
+              Positioned.fill(child: ColoredBox(color: solidBottom)),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: heroArtHeight,
+                child: _CleanFullBleedArtworkStage(
+                  props: props,
+                  isAmoled: isAmoled,
+                  canvasEnabled: canvasEnabled,
+                  canvasAsBackdrop: canvasAsBackdrop,
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SafeArea(
+                  top: false,
+                  bottom: true,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: paddingBottom),
+                    child: RepaintBoundary(child: lowerDeck),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
+        // Tablet Split-View / Theme Preview composition.
         return Column(
           children: [
-            if (!isInSplitView && !isPreview)
-              const SafeArea(
-                top: true,
-                bottom: false,
-                child: SizedBox(height: AppSpacing.xl),
-              )
-            else
-              const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.sm),
             Expanded(child: artworkStage),
             SizedBox(height: spacingStageToHeader),
-            SafeArea(
-              top: false,
-              bottom: !isPreview && !isInSplitView,
-              child: Padding(
-                padding: EdgeInsets.only(bottom: paddingBottom),
-                child: RepaintBoundary(child: lowerDeck),
-              ),
+            Padding(
+              padding: EdgeInsets.only(bottom: paddingBottom),
+              child: RepaintBoundary(child: lowerDeck),
             ),
           ],
         );

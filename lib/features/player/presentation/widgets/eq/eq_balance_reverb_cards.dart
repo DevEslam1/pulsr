@@ -202,13 +202,8 @@ extension _EqBalanceReverbCards on _EqualizerSheetState {
                     available ? () => cubit.setStereoBalance(prevBal) : null,
                 child: SliderTheme(
                   data: SliderTheme.of(context).copyWith(
-                    trackHeight: 4,
-                    thumbShape:
-                        const RoundSliderThumbShape(enabledThumbRadius: 6),
                     activeTrackColor:
                         dspBlocked != null ? p.textTertiary : p.accent,
-                    inactiveTrackColor: p.surface,
-                    thumbColor: dspBlocked != null ? p.textTertiary : p.accent,
                   ),
                   child: ThrottledSlider(
                     value: bal,

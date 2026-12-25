@@ -1,4 +1,4 @@
-﻿part of '../equalizer_sheet.dart';
+part of '../equalizer_sheet.dart';
 
 /// Volume Boost and Spatializer quick cards for Pro Rack Tab 0.
 extension _EqBoostCards on _EqualizerSheetState {
@@ -147,14 +147,7 @@ extension _EqBoostCards on _EqualizerSheetState {
                   dspBlocked == null && state.isVolumeBoostSupported;
               return SliderTheme(
                 data: SliderTheme.of(context).copyWith(
-                  trackHeight: 4,
-                  thumbShape:
-                      const RoundSliderThumbShape(enabledThumbRadius: 6),
-                  overlayShape:
-                      const RoundSliderOverlayShape(overlayRadius: 14),
                   activeTrackColor: isBoostClamped ? p.error : p.accent,
-                  inactiveTrackColor: p.surface,
-                  thumbColor: isBoostClamped ? p.error : p.accent,
                 ),
                 child: Semantics(
                   slider: true,

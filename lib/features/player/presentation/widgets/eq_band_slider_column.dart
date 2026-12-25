@@ -61,8 +61,6 @@ extension _EqBandSliderColumn on _EqualizerSheetState {
     required PlayerState state,
     required PlayerCubit cubit,
   }) {
-    final isMuted = _mutedBands.contains(index);
-    final isSoloed = _soloedBands.contains(index);
     // AUDIT-FIX (P2-21): Collapse slider semantics to a single outer node
     // (`excludeSemantics: true` + clamped increase/decrease values) so
     // TalkBack does not announce two nested sliders per EQ band.
@@ -138,123 +136,7 @@ extension _EqBandSliderColumn on _EqualizerSheetState {
               },
             ),
           ),
-          const SizedBox(height: AppSpacing.xxs),
-          // F-35: fast solo/mute toggles. State is transient (native has no
-          // getter), so it is mirrored locally for the current session only.
-          // Stacked vertically so each toggle preserves a full >= 48x48dp
-          // touch target without FittedBox shrink-down.
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _bandToggle(
-                key: ValueKey('eq_band_mute_$index'),
-                label: 'M',
-                tooltip: isMuted
-                    ? context.l10n.dspUnmuteBand
-                    : context.l10n.dspMuteBand,
-                active: isMuted,
-                activeColor: errorColor,
-                onTap: isEnabled
-                    ? () async {
-                        final next = !isMuted;
-                        final manager = _equalizerManagerOrNull();
-                        if (manager != null) {
-                          await manager.setBandMute(index, next);
-                        }
-                        if (!mounted) return;
-                        _setStateSafe(() {
-                          if (next) {
-                            _mutedBands.add(index);
-                          } else {
-                            _mutedBands.remove(index);
-                          }
-                        });
-                      }
-                    : null,
-              ),
-              _bandToggle(
-                key: ValueKey('eq_band_solo_$index'),
-                label: 'S',
-                tooltip: isSoloed
-                    ? context.l10n.dspUnsoloBand
-                    : context.l10n.dspSoloBand,
-                active: isSoloed,
-                activeColor: accentColor,
-                onTap: isEnabled
-                    ? () async {
-                        final next = !isSoloed;
-                        final manager = _equalizerManagerOrNull();
-                        if (manager != null) {
-                          await manager.setBandSolo(index, next);
-                        }
-                        if (!mounted) return;
-                        _setStateSafe(() {
-                          if (next) {
-                            _soloedBands.add(index);
-                          } else {
-                            _soloedBands.remove(index);
-                          }
-                        });
-                      }
-                    : null,
-              ),
-            ],
-          ),
         ],
-      ),
-    );
-  }
-
-  Widget _bandToggle({
-    Key? key,
-    required String label,
-    required String tooltip,
-    required bool active,
-    required Color activeColor,
-    required VoidCallback? onTap,
-  }) {
-    final p = context.palette;
-    return Semantics(
-      button: true,
-      toggled: active,
-      enabled: onTap != null,
-      label: tooltip,
-      child: Tooltip(
-        message: tooltip,
-        child: InkWell(
-          key: key,
-          onTap: onTap,
-          borderRadius: AppRadii.r8All,
-          child: SizedBox(
-            width: AppSpacing.minTouchTarget,
-            height: AppSpacing.minTouchTarget,
-            child: Center(
-              child: Container(
-                width: 24,
-                height: 24,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: active
-                      ? activeColor.withValues(alpha: 0.18)
-                      : p.surfaceContainer.withValues(alpha: 0.4),
-                  borderRadius: AppRadii.r6All,
-                  border: Border.all(
-                    color: active ? activeColor : p.hairline,
-                  ),
-                ),
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: AppFontSize.caption,
-                    height: 1.0,
-                    fontWeight: FontWeight.w800,
-                    color: active ? activeColor : p.textTertiary,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
