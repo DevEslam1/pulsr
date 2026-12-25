@@ -25,7 +25,7 @@
 // ---------------------------------------------------------------------------
 // QUALITY
 // ---------------------------------------------------------------------------
-// Blackman-Harris-windowed sinc, one coefficient branch per phase, evaluated
+// Kaiser-windowed sinc (beta = 10.5), one coefficient branch per phase, evaluated
 // with the two tricks UsbAsrcClockSync.h documents:
 //   * every branch is normalised to exact unity DC gain, so gain cannot ripple
 //     with the fractional phase (that ripple is what shows up as sidebands

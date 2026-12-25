@@ -65,6 +65,8 @@ void main() {
         '/year/:year',
         '/playlist/:id',
         '/party/:code',
+        '/ytm-album/:browseId',
+        '/ytm-artist/:channelId',
       };
 
       final orphans = routes

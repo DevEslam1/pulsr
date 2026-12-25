@@ -44,7 +44,7 @@ extension _EqAbCompareBar on _EqualizerSheetState {
       child: Opacity(
         opacity: dspBlocked != null ? 0.45 : 1.0,
         child: Tooltip(
-          message: 'Press and hold to compare with flat EQ',
+          message: context.l10n.abFlat,
           child: GestureDetector(
             onTapDown: (_) {
               PulsrHaptics.selectionClick();

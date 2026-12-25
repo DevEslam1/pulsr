@@ -1,3 +1,4 @@
+import 'dart:io';
 // test/data/audio/audio_handler_streaming_test.dart
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
@@ -64,13 +65,20 @@ void main() {
     expect(await handler!.setTrackBpm(song, null), isTrue);
   });
 
-  test('audio normalization toggles and reports state', () async {
+  test('audio normalization toggles without hidden +3.5 dB boost and clears legacy boost',
+      () async {
     handler = await buildTestHandler(repository: repo, ytmService: ytm);
     expect(handler!.isAudioNormalizationEnabled, isFalse);
     await handler!.setAudioNormalizationEnabled(true);
     expect(handler!.isAudioNormalizationEnabled, isTrue);
+    // Must never inject the legacy hidden 0.35 (+3.5 dB) volume boost.
+    expect(handler!.equalizerManager.volumeBoost, closeTo(0.0, 1e-6));
+
+    // Legacy 0.35 boost from older versions is cleared when normalization disables.
+    await handler!.equalizerManager.setVolumeBoost(0.35);
     await handler!.setAudioNormalizationEnabled(false);
     expect(handler!.isAudioNormalizationEnabled, isFalse);
+    expect(handler!.equalizerManager.volumeBoost, closeTo(0.0, 1e-6));
   });
 
   test('skip silence toggles on both players', () async {
@@ -89,12 +97,17 @@ void main() {
 
   test('loadQueue resolves local sources through the streaming pipeline',
       () async {
+    final tmpDir = Directory.systemTemp.createTempSync('pulsr_stream_test_');
+    addTearDown(() => tmpDir.deleteSync(recursive: true));
+    final f1 = File('${tmpDir.path}/a.mp3')..writeAsBytesSync(const [0]);
+    final f2 = File('${tmpDir.path}/b.flac')..writeAsBytesSync(const [0]);
+    final f3 = File('${tmpDir.path}/c.wav')..writeAsBytesSync(const [0]);
     handler = await buildTestHandler(repository: repo, ytmService: ytm);
     await handler!.loadQueue(
       [
-        localSong(1, path: '/music/a.mp3'),
-        localSong(2, path: '/music/b.flac'),
-        localSong(3, path: '/music/c.wav'),
+        localSong(1, path: f1.path),
+        localSong(2, path: f2.path),
+        localSong(3, path: f3.path),
       ],
       autoPlay: false,
     );

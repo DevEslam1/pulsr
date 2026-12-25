@@ -382,21 +382,23 @@ class _CanvasBackdropState extends State<CanvasBackdrop>
                         math.max(1.0, constraints.maxHeight / downscale);
                     final effectiveSigma =
                         AppBlur.clampSigma(widget.blurSigma / downscale);
-                    return SizedBox(
-                      width: constraints.maxWidth,
-                      height: constraints.maxHeight,
-                      child: FittedBox(
-                        fit: BoxFit.cover,
-                        clipBehavior: Clip.hardEdge,
-                        child: ImageFiltered(
-                          imageFilter: ImageFilter.blur(
-                            sigmaX: effectiveSigma,
-                            sigmaY: effectiveSigma,
-                          ),
-                          child: SizedBox(
-                            width: smallWidth,
-                            height: smallHeight,
-                            child: buildVideoBox(),
+                    return RepaintBoundary(
+                      child: SizedBox(
+                        width: constraints.maxWidth,
+                        height: constraints.maxHeight,
+                        child: FittedBox(
+                          fit: BoxFit.cover,
+                          clipBehavior: Clip.hardEdge,
+                          child: ImageFiltered(
+                            imageFilter: ImageFilter.blur(
+                              sigmaX: effectiveSigma,
+                              sigmaY: effectiveSigma,
+                            ),
+                            child: SizedBox(
+                              width: smallWidth,
+                              height: smallHeight,
+                              child: buildVideoBox(),
+                            ),
                           ),
                         ),
                       ),

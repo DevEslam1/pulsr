@@ -91,7 +91,7 @@ void main() {
       expect(confirmed, isFalse);
 
       // 2. Second swipe in same direction: confirms action
-      await tester.drag(find.text('Two Stage'), const Offset(260, 0),
+      await tester.drag(find.byType(PulsrDismissible), const Offset(260, 0),
           warnIfMissed: false);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));

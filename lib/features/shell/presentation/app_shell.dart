@@ -395,24 +395,29 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
               bottom: 0,
               child: ValueListenableBuilder<DockStackMode>(
                 valueListenable: DockStyleController.mode,
-                builder: (context, dockMode, _) => AnimatedSize(
-                  // The first song used to swap the whole dock subtree in a
-                  // single frame — the one un-animated transition in a player
-                  // where every later track change is choreographed. Growing
-                  // the surface (and clipping the child) makes the mini player
-                  // slide into existence instead of hard-cutting.
-                  duration: context.motion(PulsrDurations.page),
-                  curve: context.motionCurve(PulsrMotion.enter),
-                  alignment: AlignmentDirectional.bottomCenter,
-                  child: StackedBottomDock(
+                builder: (context, dockMode, _) {
+                  final dock = StackedBottomDock(
                     currentIndex: widget.navigationShell.currentIndex,
                     onTapNav: _onTapNav,
                     onOpenNowPlaying: () => _openNowPlaying(context),
                     mode: dockMode,
                     layoutMode: layoutDelegate.layoutMode,
                     onModeChanged: DockStyleController.set,
-                  ),
-                ),
+                  );
+                  final dockDuration = context.motion(PulsrDurations.page);
+                  if (dockDuration == Duration.zero) return dock;
+                  return AnimatedSize(
+                    // The first song used to swap the whole dock subtree in a
+                    // single frame — the one un-animated transition in a player
+                    // where every later track change is choreographed. Growing
+                    // the surface (and clipping the child) makes the mini player
+                    // slide into existence instead of hard-cutting.
+                    duration: dockDuration,
+                    curve: context.motionCurve(PulsrMotion.enter),
+                    alignment: AlignmentDirectional.bottomCenter,
+                    child: dock,
+                  );
+                },
               ),
             ),
             // One-time education for the dock styles.

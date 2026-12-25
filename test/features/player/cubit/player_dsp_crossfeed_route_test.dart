@@ -2,6 +2,7 @@
 // music compensation (fix #2) on PlayerDspController.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:pulsr/core/services/smart_audio_service.dart';
 import 'package:pulsr/domain/models/audio_output_info.dart';
 import 'package:pulsr/features/player/cubit/controllers/player_dsp_controller.dart';
 import 'package:pulsr/features/player/cubit/player_state.dart';
@@ -12,11 +13,19 @@ import '../player_test_support.dart';
 /// Records the crossfeed value actually pushed to the engine and reports it
 /// back through [isCrossfeedEnabled] (the no-op dedup in the controller reads
 /// that getter).
+class _MockSmartAudioService extends Mock implements SmartAudioService {}
+
 class CrossfeedHandler extends RecordingAudioHandler {
   bool _xfeed = false;
   bool _pref = false;
   bool? lastEnabled;
   bool? lastPref;
+  final List<int> tapSrcRates = [];
+
+  @override
+  Future<void> setTapSrcRate(int targetRateHz) async {
+    tapSrcRates.add(targetRateHz);
+  }
 
   @override
   bool get isCrossfeedEnabled => _xfeed;
@@ -85,9 +94,11 @@ void main() {
   late PlayerState state;
   late PlayerDspController controller;
 
-  PlayerDspController build() => PlayerDspController(
+  PlayerDspController build({SmartAudioService? smartAudioService}) =>
+      PlayerDspController(
         audioHandler: handler,
         settingsCubit: settings,
+        smartAudioService: smartAudioService,
         getState: () => state,
         emit: (s) => state = s,
         syncAudioEffects: ({bool force = false}) {},
@@ -103,6 +114,8 @@ void main() {
     handler = CrossfeedHandler();
     settings = MockSettingsCubit();
     when(() => settings.state).thenReturn(const SettingsState());
+    when(() => settings.bitPerfectViaDirectStream).thenReturn(false);
+    when(() => settings.audioModeTransitionInFlight).thenReturn(false);
     state = const PlayerState();
     controller = build();
   });
@@ -216,7 +229,11 @@ void main() {
   });
 
   group('codec-aware music compensation', () {
-    test('SBC lifts HF presence and LDAC reverses it', () async {
+    test('SBC lifts HF presence and LDAC reverses it when Smart Audio is enabled',
+        () async {
+      final smart = _MockSmartAudioService();
+      when(() => smart.isEnabled()).thenAnswer((_) async => true);
+      final autoController = build(smartAudioService: smart);
       state = PlayerState(
         dsp: const DspSlice().copyWith(
           eqPreset: flatPreset,
@@ -224,7 +241,7 @@ void main() {
         ),
       );
       useDevice(device(bluetooth: true, btCodecName: 'SBC'));
-      await controller.applyCodecAwareMusicCompensation();
+      await autoController.applyCodecAwareMusicCompensation();
       expect(state.isEqEnabled, isTrue); // forced on for the overlay
       expect(state.eqPreset.gains[7], closeTo(0.5, 1e-9)); // 4 kHz
       expect(state.eqPreset.gains[8], closeTo(0.5, 1e-9)); // 8 kHz
@@ -233,10 +250,28 @@ void main() {
 
       // Switch to an ultra-high-quality codec: compensation is fully reversed.
       useDevice(device(bluetooth: true, btCodecName: 'LDAC'));
-      await controller.applyCodecAwareMusicCompensation();
+      await autoController.applyCodecAwareMusicCompensation();
       expect(state.eqPreset.gains[7], closeTo(0.0, 1e-9));
       expect(state.eqPreset.gains[8], closeTo(0.0, 1e-9));
       expect(state.isEqEnabled, isFalse); // forced-on EQ handed back off
+    });
+
+    test('manual mode (Smart Audio disabled) does not force EQ on for SBC',
+        () async {
+      final smart = _MockSmartAudioService();
+      when(() => smart.isEnabled()).thenAnswer((_) async => false);
+      final manualController = build(smartAudioService: smart);
+      state = PlayerState(
+        dsp: const DspSlice().copyWith(
+          eqPreset: flatPreset,
+          isEqEnabled: false,
+        ),
+      );
+      useDevice(device(bluetooth: true, btCodecName: 'SBC'));
+      await manualController.applyCodecAwareMusicCompensation();
+      expect(state.isEqEnabled, isFalse);
+      expect(state.eqPreset.gains[7], closeTo(0.0, 1e-9));
+      expect(state.eqPreset.gains[8], closeTo(0.0, 1e-9));
     });
 
     test('wired route applies no compensation', () async {
@@ -252,8 +287,11 @@ void main() {
       expect(state.eqPreset.gains[7], closeTo(0.0, 1e-9));
     });
 
-    test('preserves a user EQ edit while overlaying codec compensation',
+    test('preserves a user EQ edit while overlaying codec compensation in auto mode',
         () async {
+      final smart = _MockSmartAudioService();
+      when(() => smart.isEnabled()).thenAnswer((_) async => true);
+      final autoController = build(smartAudioService: smart);
       state = PlayerState(
         dsp: const DspSlice().copyWith(
           eqPreset: flatPreset.copyWith(
@@ -263,10 +301,49 @@ void main() {
         ),
       );
       useDevice(device(bluetooth: true, btCodecName: 'SBC'));
-      await controller.applyCodecAwareMusicCompensation();
+      await autoController.applyCodecAwareMusicCompensation();
       expect(state.eqPreset.gains[0], closeTo(3.0, 1e-9)); // user edit kept
       expect(state.eqPreset.gains[7], closeTo(2.5, 1e-9)); // 2.0 + 0.5 comp
       expect(state.eqPreset.gains[8], closeTo(0.5, 1e-9));
+    });
+  });
+
+  group('Tap-SRC wiring on output device change', () {
+    test('enables Tap-SRC at device native rate on wired/speaker and disables on Bluetooth/Bit-Perfect',
+        () async {
+      // Wired DAC at 96 kHz -> enables Tap-SRC at 96000 Hz
+      final wired96 = const AudioOutputInfo(
+        deviceName: 'Wired DAC',
+        isUsbDac: false,
+        sampleRate: 96000,
+        nativeSampleRate: 96000,
+        bitDepth: 24,
+        isBitPerfectActive: false,
+        activeDeviceType: 'wired',
+      );
+      useDevice(wired96);
+      await controller.onOutputDeviceChanged(wired96);
+      expect(handler.tapSrcRates.last, 96000);
+
+      // Bluetooth route -> disables Tap-SRC (0)
+      final bt = device(bluetooth: true, btCodecName: 'AAC');
+      useDevice(bt);
+      await controller.onOutputDeviceChanged(bt);
+      expect(handler.tapSrcRates.last, 0);
+
+      // Bit-Perfect USB DAC -> disables Tap-SRC (0)
+      final bpUsb = const AudioOutputInfo(
+        deviceName: 'USB DAC',
+        isUsbDac: true,
+        sampleRate: 192000,
+        nativeSampleRate: 192000,
+        bitDepth: 32,
+        isBitPerfectActive: true,
+        activeDeviceType: 'usb',
+      );
+      useDevice(bpUsb);
+      await controller.onOutputDeviceChanged(bpUsb);
+      expect(handler.tapSrcRates.last, 0);
     });
   });
 }

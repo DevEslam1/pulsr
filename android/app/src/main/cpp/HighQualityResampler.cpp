@@ -18,21 +18,27 @@ namespace {
 
 constexpr double kPi = 3.14159265358979323846;
 
-// Four-term Blackman-Harris. The endpoint value (~6e-5) is subtracted so the
-// truncated kernel reaches exactly zero at |u| = 1 instead of leaving a step at
-// the window edge; the per-branch DC normalisation below removes the resulting
-// gain offset.
-constexpr double kBwA0 = 0.35875;
-constexpr double kBwA1 = 0.48829;
-constexpr double kBwA2 = 0.14128;
-constexpr double kBwA3 = 0.01168;
-constexpr double kBwEdge = kBwA0 - kBwA1 + kBwA2 - kBwA3;
+// Kaiser window (beta = 10.5 -> ~104 dB stopband attenuation).
+// I0(x) is evaluated via its convergent power series so there is no platform
+// libm dependency and zero RT cost (used only in buildKernel()).
+constexpr double kKaiserBeta = 10.5;
 
-double blackmanHarris(double u) {
+double besselI0(double x) {
+    const double quarter = 0.25 * x * x;
+    double sum = 1.0;
+    double term = 1.0;
+    for (int k = 1; k < 64; ++k) {
+        term *= quarter / (static_cast<double>(k) * static_cast<double>(k));
+        sum += term;
+        if (term <= sum * 1e-16) break;
+    }
+    return sum;
+}
+
+double kaiserWindow(double u, double invI0Beta) {
     if (u <= -1.0 || u >= 1.0) return 0.0;
-    const double w = kBwA0 + kBwA1 * std::cos(kPi * u) + kBwA2 * std::cos(2.0 * kPi * u) +
-                     kBwA3 * std::cos(3.0 * kPi * u);
-    return std::max(0.0, w - kBwEdge);
+    const double t = 1.0 - u * u;
+    return (t > 0.0) ? (besselI0(kKaiserBeta * std::sqrt(t)) * invI0Beta) : 0.0;
 }
 
 double sinc(double x) {
@@ -86,6 +92,7 @@ void HighQualityResampler::buildKernel() {
     if (taps_ <= 0 || phases_ <= 0 || coef_.empty()) return;
     const int h = halfTaps_;
     const double cut = kernelCutoff_;
+    const double invI0Beta = 1.0 / besselI0(kKaiserBeta);
 
     // One row per phase plus the frac == 1.0 row. The kernel is continuous in
     // the fractional delay but not periodic: at frac -> 1 the delta sits on
@@ -101,7 +108,8 @@ void HighQualityResampler::buildKernel() {
             // centred on the read position.
             const double d = static_cast<double>(j - (h - 1));
             const double x = d - frac;
-            const double c = 2.0 * cut * sinc(2.0 * cut * x) * blackmanHarris(x / static_cast<double>(h));
+            const double c = 2.0 * cut * sinc(2.0 * cut * x) *
+                             kaiserWindow(x / static_cast<double>(h), invI0Beta);
             row[j] = static_cast<float>(c);
             sum += c;
         }

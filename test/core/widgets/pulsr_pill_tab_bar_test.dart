@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pulsr/core/constants/app_radii.dart';
 import 'package:pulsr/core/theme/aura_theme.dart';
 import 'package:pulsr/core/widgets/pulsr_pill_tab_bar.dart';
 import 'package:pulsr/core/widgets/pulsr_scroll_edge_fade.dart';
@@ -53,12 +52,12 @@ void main() {
     );
     final outerDecoration = container.decoration! as BoxDecoration;
     expect(outerDecoration.color, palette.surfaceContainer);
-    expect(outerDecoration.borderRadius, AppRadii.r20All);
+    expect(outerDecoration.borderRadius, BorderRadius.circular(8.0));
 
     final tabBar = tester.widget<TabBar>(find.byType(TabBar));
     final indicator = tabBar.indicator! as BoxDecoration;
     expect(indicator.color, palette.accent);
-    expect(indicator.borderRadius, AppRadii.r20All);
+    expect(indicator.borderRadius, BorderRadius.circular(8.0));
     expect(tabBar.indicatorSize, TabBarIndicatorSize.tab);
     expect(tabBar.labelColor, palette.onAccent);
     expect(tabBar.unselectedLabelColor, palette.textSecondary);
@@ -132,7 +131,7 @@ void main() {
     );
     final outerDecoration = container.decoration! as BoxDecoration;
     expect(outerDecoration.color, palette.surfaceContainer);
-    expect(outerDecoration.borderRadius, AppRadii.r20All);
+    expect(outerDecoration.borderRadius, BorderRadius.circular(8.0));
 
     final indicator = tester.widget<DecoratedBox>(
       find.descendant(
@@ -142,7 +141,7 @@ void main() {
     );
     final indicatorDecoration = indicator.decoration as BoxDecoration;
     expect(indicatorDecoration.color, palette.accent);
-    expect(indicatorDecoration.borderRadius, AppRadii.r16All);
+    expect(indicatorDecoration.borderRadius, BorderRadius.circular(6.0));
 
     int selected = 0;
     await tester.pumpWidget(

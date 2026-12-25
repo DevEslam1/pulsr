@@ -299,8 +299,10 @@ class QueueScreen extends StatelessWidget {
                               duration: const Duration(seconds: 4),
                               action: SnackBarAction(
                                 label: context.l10n.undo,
-                                onPressed: () =>
-                                    cubit.reorderQueue(newIdx, oldIdx),
+                                onPressed: () {
+                                  SoundFeedbackService.playSuccess();
+                                  cubit.reorderQueue(newIdx, oldIdx);
+                                },
                               ),
                             ),
                           );

@@ -125,7 +125,7 @@ void main() {
     expect(handler!.mediaItem.value?.title, 'Track 2');
   });
 
-  test('gapless: completed on the last track stays on final track, paused',
+  test('gapless: completed on the last track resets to first track, paused',
       () async {
     handler = await buildTestHandler(repository: repo, ytmService: ytm);
     handler!.setGaplessEnabled(true);
@@ -144,7 +144,7 @@ void main() {
     active.emitCompleted();
     await Future<void>.delayed(const Duration(milliseconds: 300));
 
-    expect(handler!.mediaItem.value?.title, 'Track 3');
+    expect(handler!.mediaItem.value?.title, 'Track 1');
     expect(active.playing, isFalse);
   });
 }

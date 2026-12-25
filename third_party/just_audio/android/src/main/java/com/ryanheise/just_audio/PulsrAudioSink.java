@@ -533,7 +533,12 @@ final class PulsrAudioSink implements AudioSink, OutputSinkControl {
             desired = (floatEnabled.get() && !precisionFallback) ? Mode.FLOAT : Mode.DEFAULT;
         }
         final boolean wantLowPowerSkip = shouldSkipDspProcessor(inputFormat, desired);
-        if (currentInner == null || mode != desired || wantLowPowerSkip != currentInnerSkippedForLowPower) {
+        // Only tear down on track boundary when a processor is required (e.g.
+        // 16-bit -> 24-bit in DEFAULT). Keep an already-live processor across
+        // 24-bit -> 16-bit transitions; explicit policy toggles use force=true.
+        final boolean mustAttachProcessor =
+                currentInnerSkippedForLowPower && !wantLowPowerSkip;
+        if (currentInner == null || mode != desired || mustAttachProcessor) {
             swapTo(desired, false, false);
         } else {
             inner.configure(inputFormat, specifiedBufferSize, this.outputChannels);

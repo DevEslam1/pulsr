@@ -708,6 +708,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                         child: PulsrBackButton(
                                           onPressed: _previousPage,
                                           size: 20,
+                                          tooltip: context.l10n.previous,
                                         ),
                                       ),
                                     ),

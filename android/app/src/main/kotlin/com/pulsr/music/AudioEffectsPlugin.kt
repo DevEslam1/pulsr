@@ -842,6 +842,20 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                     clearSelfOnMain()
                     return
                 }
+                val heavyActive = (activeDspStages and HEAVY_GOVERNOR_STAGES) != 0
+                val needsGovernor = isNativeDspLoaded &&
+                    !isBitPerfectBypassActive &&
+                    (heavyActive || proactivelyDegradedStages != 0)
+                if (!needsGovernor) {
+                    consecutiveHighRtfCount = 0
+                    consecutiveLowRtfCount = 0
+                    if (!disposed.get() && isRtfGovernorEnabled) {
+                        mainHandler.postDelayed(this, 2000L)
+                    } else {
+                        clearSelfOnMain()
+                    }
+                    return
+                }
                 if (isNativeDspLoaded) {
                     safeReverbExecute {
                         if (disposed.get() || !isRtfGovernorEnabled) {
@@ -849,7 +863,10 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
                             return@safeReverbExecute
                         }
                         val rtf = try { nativeGetRollingRtf() } catch (_: Exception) { 0.0 }
-                        if (rtf > 0.60) {
+                        if (!rtf.isFinite()) {
+                            consecutiveHighRtfCount = 0
+                            consecutiveLowRtfCount = 0
+                        } else if (rtf > 0.60) {
                             consecutiveHighRtfCount++
                             consecutiveLowRtfCount = 0
                             if (consecutiveHighRtfCount >= 4) {
@@ -1442,6 +1459,11 @@ class AudioEffectsPlugin : FlutterPlugin, MethodCallHandler {
         const val STAGE_LFE_CROSSOVER = 1 shl 20
         // HRTF / SOFA binaural virtualization (must mirror DspStageMask in AudioDspEngine.h)
         const val STAGE_HRTF = 1 shl 21
+
+        // Stages eligible for proactive RTF governor demotion (mirrors candidateStages)
+        const val HEAVY_GOVERNOR_STAGES =
+            STAGE_REVERB or STAGE_LIVE_PROG or STAGE_ARBITRARY_EQ or
+            STAGE_MULTIBAND_COMPRESSOR or STAGE_DYNAMIC_BASS or STAGE_SATURATION
 
         /**
          * Ordinal of `ReverbPreset::Custom` in ConvolutionReverb.h — the one

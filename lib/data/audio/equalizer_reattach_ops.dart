@@ -20,19 +20,27 @@ extension EqualizerReattachOps on EqualizerManager {
     // FIX M-11: ExoPlayer can reuse same session ID after underrun/gapless;
     // always reapply to ensure effects survive AudioTrack recreation.
     // We still gate on an identical full-state fingerprint below if needed.
+    final sameSession = _lastAppliedSessionId == sessionId;
     try {
       ErrorLogger.log(
         'Reattaching effects to session $sessionId',
         category: 'EqualizerManager',
       );
-      await _effectsChannel.releaseEffects();
-      ErrorLogger.log('Released old effects', category: 'EqualizerManager');
+      if (!sameSession) {
+        await _effectsChannel.releaseEffects();
+        ErrorLogger.log('Released old effects', category: 'EqualizerManager');
+      } else {
+        ErrorLogger.log(
+          'Same session $sessionId; skipping destructive releaseEffects()',
+          category: 'EqualizerManager',
+        );
+      }
       await _effectsChannel.setAudioSessionId(sessionId);
       ErrorLogger.log(
         'Set audio session ID: $sessionId',
         category: 'EqualizerManager',
       );
-      await _pushFullEffectState();
+      await _pushFullEffectState(skipWarmup: sameSession);
       ErrorLogger.log(
         'Pushed full effect state to session $sessionId',
         category: 'EqualizerManager',
@@ -59,7 +67,7 @@ extension EqualizerReattachOps on EqualizerManager {
   /// Pushes every active effect (enabled flags, band count, bands, presets)
   /// to the native stack. Assumes the session is already established — either
   /// after [_runReattach] recreated it or after a route change.
-  Future<void> _pushFullEffectState() async {
+  Future<void> _pushFullEffectState({bool skipWarmup = false}) async {
     // Always initialize the baseline EQ effect chain so AudioEffect instances
     // are created and attached to the session. This ensures isSessionAttached=true.
     // The EQ will be enabled/disabled based on actual state.
@@ -387,7 +395,8 @@ extension EqualizerReattachOps on EqualizerManager {
       await _effectsChannel.setDynamicsPreset(dynamicsPreset, true);
     }
 
-    if (isReverbEnabled || isViperDdcEnabled || isArbitraryEqEnabled) {
+    if (!skipWarmup &&
+        (isReverbEnabled || isViperDdcEnabled || isArbitraryEqEnabled)) {
       await _warmupScheduler.warmup();
     }
 

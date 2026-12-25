@@ -125,8 +125,13 @@ void main() {
       // Verify library delete & add-to-queue wire SoundFeedbackService
       final libraryFile =
           File('lib/features/library/presentation/library_screen.dart');
+      final libraryActionsPart = File(
+          'lib/features/library/presentation/library_screen_actions_part.dart');
       expect(libraryFile.existsSync(), isTrue);
-      final libraryContent = libraryFile.readAsStringSync();
+      final libraryContent = libraryFile.readAsStringSync() +
+          (libraryActionsPart.existsSync()
+              ? libraryActionsPart.readAsStringSync()
+              : '');
       expect(
           libraryContent.contains('SoundFeedbackService.playSuccess'), isTrue,
           reason: 'Add to queue must emit playSuccess');

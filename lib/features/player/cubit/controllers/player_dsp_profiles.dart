@@ -40,9 +40,6 @@ extension PlayerDspProfilesExtension on PlayerDspController {
       if (_isClosed()) return;
       await applyCodecAwareMusicCompensation();
       if (_isClosed()) return;
-      final service = _deviceProfileService;
-      final profilesService = _settingsProfilesService;
-      if (service == null || profilesService == null || _isClosed()) return;
       // When Pulsr's Direct USB sink claims the USB interface, snd-usb-audio
       // detaches from Android's AudioManager so outputDeviceStream briefly
       // reports the fallback speaker route even though the DAC is still
@@ -60,26 +57,29 @@ extension PlayerDspProfilesExtension on PlayerDspController {
       if (_settingsCubit?.audioModeTransitionInFlight == true) {
         return;
       }
+      // Engage tap-side high-quality SRC ahead of the native DSP chain so
+      // Android AudioFlinger receives the mixer's native rate 1:1 (bypassed
+      // automatically when Bit-Perfect or Bluetooth is active).
+      final tapSrcRate = decideTapSrcTargetRate(
+        enabled: true,
+        nativeSampleRate: device.nativeSampleRate ?? 0,
+        bitPerfectActive: device.isBitPerfectActive ||
+            (_settingsCubit?.state.bitPerfectOutput ?? false),
+        isBluetooth: device.isBluetooth,
+        deviceSampleRates: device.supportedSampleRates,
+      );
+      try {
+        await _audioHandler.setTapSrcRate(tapSrcRate);
+      } catch (e, st) {
+        ErrorLogger.log('Failed to push tap-side SRC target rate',
+            error: e, stackTrace: st, category: 'PlayerDspController');
+      }
+      if (_isClosed()) return;
+      final service = _deviceProfileService;
+      final profilesService = _settingsProfilesService;
+      if (service == null || profilesService == null || _isClosed()) return;
       try {
         final key = DeviceProfileService.deviceKeyFromInfo(device);
-        // Engage tap-side high-quality SRC ahead of the native DSP chain so
-        // Android AudioFlinger receives the mixer's native rate 1:1 (bypassed
-        // automatically when Bit-Perfect or Bluetooth is active).
-        final tapSrcRate = decideTapSrcTargetRate(
-          enabled: true,
-          nativeSampleRate: device.nativeSampleRate ?? 0,
-          bitPerfectActive: device.isBitPerfectActive ||
-              (_settingsCubit?.state.bitPerfectOutput ?? false),
-          isBluetooth: device.isBluetooth,
-          deviceSampleRates: device.supportedSampleRates,
-        );
-        try {
-          await _audioHandler.setTapSrcRate(tapSrcRate);
-        } catch (e, st) {
-          ErrorLogger.log('Failed to push tap-side SRC target rate',
-              error: e, stackTrace: st, category: 'PlayerDspController');
-        }
-        if (_isClosed()) return;
 
         await service.rememberDevice(key, device.deviceName);
         if (_isClosed()) return;

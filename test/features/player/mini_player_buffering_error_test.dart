@@ -37,6 +37,7 @@ MockPlayerCubit stubMiniCubit(PlayerState state) {
   when(() => cubit.playSong(
         any(),
         queue: any(named: 'queue'),
+        queueIndex: any(named: 'queueIndex'),
         initialPosition: any(named: 'initialPosition'),
         openPlayerIfPlaying: any(named: 'openPlayerIfPlaying'),
       )).thenAnswer((_) async {});
@@ -141,6 +142,7 @@ void main() {
     verify(() => cubit.playSong(
           testSong,
           queue: any(named: 'queue'),
+          queueIndex: any(named: 'queueIndex'),
           initialPosition: const Duration(seconds: 42),
           openPlayerIfPlaying: any(named: 'openPlayerIfPlaying'),
         )).called(1);

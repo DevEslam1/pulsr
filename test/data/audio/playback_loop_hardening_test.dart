@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 // test/data/audio/playback_loop_hardening_test.dart
 // ignore_for_file: experimental_member_use
 import 'dart:async';
@@ -327,6 +328,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('YtmResolvingSource Hardening Tests', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
     test(
         'invokes onError callback when resolve throws YtmException (bot blocked)',
         () async {

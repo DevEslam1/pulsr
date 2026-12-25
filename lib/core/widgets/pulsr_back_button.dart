@@ -12,12 +12,14 @@ class PulsrBackButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Color? color;
   final double size;
+  final String? tooltip;
 
   const PulsrBackButton({
     super.key,
     this.onPressed,
     this.color,
     this.size = 22.0,
+    this.tooltip,
   });
 
   @override
@@ -27,7 +29,7 @@ class PulsrBackButton extends StatelessWidget {
       constraints: const BoxConstraints(
           minWidth: AppSpacing.minTouchTarget,
           minHeight: AppSpacing.minTouchTarget),
-      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+      tooltip: tooltip ?? MaterialLocalizations.of(context).backButtonTooltip,
       icon: Icon(
         Icons.arrow_back_rounded,
         color: color ?? p.textPrimary,

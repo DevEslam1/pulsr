@@ -63,6 +63,14 @@ class AudioQualityBadge extends StatelessWidget {
     final outputBitDepth = (output != null && output.targetBitDepth > 0)
         ? output.targetBitDepth
         : (output != null && output.bitDepth > 0 ? output.bitDepth : 16);
+    // Android AudioFormat.ENCODING_PCM_FLOAT == 4
+    final isFloatOutput = output != null &&
+        (output.sinkPcmEncoding == 4 || output.pcmEncoding == 4);
+    final is16BitFallback = output != null &&
+        !isBitPerfect &&
+        !isFloatOutput &&
+        outputBitDepth == 16 &&
+        (song!.bitDepth ?? 0) > 16;
 
     final deviceShortName = output == null
         ? 'DAC'
@@ -141,7 +149,11 @@ class AudioQualityBadge extends StatelessWidget {
                         ? context.l10n.exclusiveUsbActive
                         : (isBitPerfect
                             ? '$deviceShortName • Direct'
-                            : '$deviceShortName • ${outputRate}kHz/${outputBitDepth}b'),
+                            : (isFloatOutput
+                                ? '$deviceShortName • F32/${outputRate}kHz'
+                                : (is16BitFallback
+                                    ? '$deviceShortName • ${outputRate}kHz/16b (FB)'
+                                    : '$deviceShortName • ${outputRate}kHz/${outputBitDepth}b'))),
                     style: TextStyle(
                       color: palette.textSecondary,
                       fontSize: AppFontSize.caption,

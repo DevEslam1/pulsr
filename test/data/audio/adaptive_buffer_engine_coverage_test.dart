@@ -24,16 +24,18 @@ void main() {
           BufferBucket.generous.maxBufferDuration, const Duration(seconds: 90));
 
       expect(BufferBucket.minimal.bufferForPlaybackAfterRebufferDuration,
-          const Duration(milliseconds: 500));
-      expect(BufferBucket.standard.bufferForPlaybackAfterRebufferDuration,
-          const Duration(milliseconds: 800));
-      expect(BufferBucket.generous.bufferForPlaybackAfterRebufferDuration,
           const Duration(milliseconds: 1500));
+      expect(BufferBucket.standard.bufferForPlaybackAfterRebufferDuration,
+          const Duration(milliseconds: 2500));
+      expect(BufferBucket.generous.bufferForPlaybackAfterRebufferDuration,
+          const Duration(milliseconds: 4000));
 
-      for (final bucket in BufferBucket.values) {
-        expect(bucket.bufferForPlaybackDuration,
-            const Duration(milliseconds: 250));
-      }
+      expect(BufferBucket.minimal.bufferForPlaybackDuration,
+          const Duration(milliseconds: 500));
+      expect(BufferBucket.standard.bufferForPlaybackDuration,
+          const Duration(milliseconds: 1000));
+      expect(BufferBucket.generous.bufferForPlaybackDuration,
+          const Duration(milliseconds: 1500));
     });
   });
 

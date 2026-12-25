@@ -166,6 +166,10 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
         return probed
     }
 
+    private val ROUTE_POLL_MIN_MS = 2000L
+    private val ROUTE_POLL_MAX_MS = 10_000L
+    @Volatile private var routePollDelayMs: Long = ROUTE_POLL_MIN_MS
+
     private val routePoll = object : Runnable {
         override fun run() {
             if (disposed) return
@@ -202,10 +206,13 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
             val signature = "${current[0]}:${current[1]}:${current[2]}|$direct|$deviceSignature|$codecSig"
             if (signature != lastRouteSignature) {
                 lastRouteSignature = signature
+                routePollDelayMs = ROUTE_POLL_MIN_MS
                 notifyDeviceChange()
+            } else {
+                routePollDelayMs = (routePollDelayMs * 2L).coerceAtMost(ROUTE_POLL_MAX_MS)
             }
             if (!disposed) {
-                probeHandler.postDelayed(this, 2000)
+                probeHandler.postDelayed(this, routePollDelayMs)
             }
         }
     }
@@ -236,6 +243,7 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
      */
     private val deviceChangeDebounce = Runnable { notifyDeviceChange() }
     private fun scheduleDeviceChange() {
+        routePollDelayMs = ROUTE_POLL_MIN_MS
         probeHandler.removeCallbacks(deviceChangeDebounce)
         probeHandler.postDelayed(deviceChangeDebounce, 200L)
     }
@@ -760,6 +768,7 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
         eventSink = events
+        routePollDelayMs = ROUTE_POLL_MIN_MS
         probeHandler.removeCallbacks(routePoll)
         probeHandler.post(routePoll)
         notifyDeviceChange()
