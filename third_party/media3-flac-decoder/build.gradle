@@ -55,5 +55,6 @@ dependencies {
         implementation "androidx.media3:media3-common:$media3Version"
         implementation "androidx.annotation:annotation:1.11.0"
         compileOnly "org.checkerframework:checker-qual:3.42.0"
+        compileOnly "org.jetbrains.kotlin:kotlin-annotations-jvm:2.5.0"
     }
 }

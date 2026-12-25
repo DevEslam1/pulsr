@@ -326,8 +326,13 @@ public final class AAudioAudioSink implements AudioSink {
     }
 
     @Override
-    public void configure(Format inputFormat, int specifiedBufferSize,
-            int[] outputChannels) throws ConfigurationException {
+    @SuppressWarnings("deprecation")
+    public void configure(AudioSinkConfig config) throws ConfigurationException {
+        final Format inputFormat = config.format;
+        final int specifiedBufferSize = config.preferredBufferSizeOverride;
+        final int[] outputChannels = config.outputChannelMapping == null
+                ? null
+                : config.outputChannelMapping.toArray();
         if (outputChannels != null) {
             throw new ConfigurationException(
                 "AAudio sink does not support channel remapping", inputFormat);
@@ -475,16 +480,18 @@ public final class AAudioAudioSink implements AudioSink {
         pendingBasePosition = true;
     }
 
+    @SuppressWarnings("deprecation")
     private void applyPendingConfigure() throws ConfigurationException {
         Format nextFormat = pendingConfigureFormat;
         int nextBufferSize = pendingConfigureBufferSize;
-        int[] nextChannels = pendingConfigureOutputChannels;
         pendingConfigureFormat = null;
         pendingConfigureOutputChannels = null;
         pendingConfigureBufferSize = 0;
         drainDeadlineElapsedMs = 0L;
         closeHandle();
-        configure(nextFormat, nextBufferSize, nextChannels);
+        configure(new AudioSinkConfig.Builder(nextFormat)
+                .setPreferredBufferSizeOverride(nextBufferSize)
+                .build());
     }
 
     @Override
@@ -510,14 +517,14 @@ public final class AAudioAudioSink implements AudioSink {
             int previousDevice = openedDeviceId;
             try {
                 // Keep routePending=true so configure() forces a close+reopen.
-                configure(previousFormat, 0, null);
+                configure(new AudioSinkConfig.Builder(previousFormat).build());
             } catch (ConfigurationException refused) {
                 routePending = false;
                 preferredDeviceId = previousDevice;
                 boolean restored = false;
                 Exception errorToReport = refused;
                 try {
-                    configure(previousFormat, 0, null);
+                    configure(new AudioSinkConfig.Builder(previousFormat).build());
                     restored = (handle.get() != 0L);
                 } catch (ConfigurationException restoreFailed) {
                     errorToReport = restoreFailed;

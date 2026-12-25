@@ -192,6 +192,7 @@ final class PulsrAudioSink implements AudioSink, OutputSinkControl {
     }
 
     // Current configuration and inner sink.
+    @Nullable private volatile AudioSinkConfig lastConfig;
     @Nullable private volatile Format format;
     private volatile int bufferSize;
     @Nullable private int[] outputChannels;
@@ -512,9 +513,15 @@ final class PulsrAudioSink implements AudioSink, OutputSinkControl {
     }
 
     @Override
-    public void configure(Format inputFormat, int specifiedBufferSize,
-            @Nullable int[] outputChannels) throws ConfigurationException {
+    @SuppressWarnings("deprecation")
+    public void configure(AudioSinkConfig config) throws ConfigurationException {
         if (released) throw new IllegalStateException("PulsrAudioSink released");
+        final Format inputFormat = config.format;
+        final int specifiedBufferSize = config.preferredBufferSizeOverride;
+        final int[] outputChannels = config.outputChannelMapping == null
+                ? null
+                : config.outputChannelMapping.toArray();
+        this.lastConfig = config;
         this.format = inputFormat;
         decodedPcm = new int[] {inputFormat.pcmEncoding, inputFormat.sampleRate, inputFormat.channelCount};
         PulsrOutputRouting.observeDecoded(this, playerSupplier.get());
@@ -541,7 +548,7 @@ final class PulsrAudioSink implements AudioSink, OutputSinkControl {
         if (currentInner == null || mode != desired || mustAttachProcessor) {
             swapTo(desired, false, false);
         } else {
-            inner.configure(inputFormat, specifiedBufferSize, this.outputChannels);
+            inner.configure(config);
         }
     }
 
@@ -980,7 +987,9 @@ final class PulsrAudioSink implements AudioSink, OutputSinkControl {
                 ((FloatDspAudioSink) previous.sink).configurePendingReplacement(
                         (FloatDspAudioSink) candidate.sink);
             } else {
-                candidate.sink.configure(format, bufferSize, outputChannels);
+                candidate.sink.configure(lastConfig != null
+                        ? lastConfig
+                        : new AudioSinkConfig.Builder(format).build());
             }
             return candidate;
         } catch (ConfigurationException | RuntimeException failure) {

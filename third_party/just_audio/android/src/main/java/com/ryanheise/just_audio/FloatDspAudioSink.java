@@ -280,6 +280,7 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
     }
 
     @Override
+    @SuppressWarnings("deprecation")
     public void configure(AudioSinkConfig config)
             throws ConfigurationException {
         final Format format = config.format;
@@ -394,7 +395,7 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
             pendingInputEnd = 0;
             pendingPresentationTimeUs = 0L;
             pendingAccessUnits = 0;
-            processor.flush();
+            processor.flush(AudioProcessor.StreamMetadata.DEFAULT);
         }
         processFloat = active;
         processorOutputFormat = active ? output : AudioProcessor.AudioFormat.NOT_SET;
@@ -795,6 +796,7 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
         }
     }
 
+    @SuppressWarnings("deprecation")
     private void configurePendingTrack(Format pendingFormat) throws ConfigurationException {
         configuredOutputFormat = configuredOutputFormat.buildUpon()
                 .setSampleRate(pendingFormat.sampleRate)
@@ -971,7 +973,7 @@ final class FloatDspAudioSink extends ForwardingAudioSink {
             processor.flushUsbSink();
         }
         if (processFloat && processor != null) {
-            processor.flush();
+            processor.flush(AudioProcessor.StreamMetadata.DEFAULT);
             // Seek/discontinuity: clear the native engine state (filter history,
             // reverb tails, limiter envelopes) so audio from the old position
             // cannot bleed into the new one. Does not regenerate the reverb IR.
