@@ -1256,6 +1256,7 @@ class YtmService {
         (accountService.dataSyncId?.trim().isNotEmpty ?? false);
 
     final winner = Completer<YtmStream?>();
+    YtmException? deferredAccountBlockError;
 
     // 1. Direct authenticated YouTube Music InnerTube Player API if logged in
     Future<YtmStream?> runAccountTier() async {
@@ -1332,17 +1333,15 @@ class YtmService {
               '[YTM_SERVICE] Direct account stream resolution fallback: $e');
           recordError(e);
         }
-        // If the account tier hit an IP-level block or a bot challenge, activate
-        // cooldown so the native tier doesn't burn through 9 more clients for the
-        // same result. A transport failure is excluded on purpose: the next tier
-        // may well have a route (remote backend), and cooling down on an offline
-        // blip is what made a one-second signal drop look like an IP block.
+        // Defer global bot cooldown until the native race finishes: Tier-1
+        // failing with BOT_CHALLENGE on VPN must not arm global cooldown while
+        // Tier-2 (native multi-client + decipher) is still resolving.
         if (!winner.isCompleted &&
             sameEgress() &&
             !inBotCooldown &&
             e is YtmException &&
             (e.isBotBlocked || e.isThrottled || e.isIpBlocked)) {
-          _noteBotChallenge(e, videoId: videoId);
+          deferredAccountBlockError = e;
         }
       }
       return null;
@@ -1496,6 +1495,9 @@ class YtmService {
       accountHedge?.cancel();
     }
     if (racedStream != null) return racedStream;
+    if (deferredAccountBlockError != null && sameEgress() && !inBotCooldown) {
+      _noteBotChallenge(deferredAccountBlockError!, videoId: videoId);
+    }
 
     // 2.5 PoToken refresh-and-retry (on-device only, no XDM backend).
     // A stale/mismatched BotGuard token fails every client identically; one

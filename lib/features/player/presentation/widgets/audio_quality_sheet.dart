@@ -73,6 +73,12 @@ class AudioQualitySheet extends StatelessWidget {
     Color activeColor,
   ) {
     PulsrHaptics.mediumImpact();
+    try {
+      final cubit = context.read<SettingsCubit?>();
+      if (cubit != null) {
+        unawaited(cubit.refreshOutputDevice());
+      }
+    } catch (_) {}
     PulsrSheetHelper.showPulsrSheet<void>(
       context: context,
       wrapWithContainer: false,

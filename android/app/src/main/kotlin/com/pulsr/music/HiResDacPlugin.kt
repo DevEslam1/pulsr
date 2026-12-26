@@ -242,10 +242,19 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
      * wrong sink. Coalesce them so only the settled route is published.
      */
     private val deviceChangeDebounce = Runnable { notifyDeviceChange() }
-    private fun scheduleDeviceChange() {
+    private val deviceChangeSettleFollowUp = Runnable { notifyDeviceChange() }
+    private fun scheduleDeviceChange(withSettleFollowUp: Boolean = false) {
         routePollDelayMs = ROUTE_POLL_MIN_MS
         probeHandler.removeCallbacks(deviceChangeDebounce)
         probeHandler.postDelayed(deviceChangeDebounce, 200L)
+        if (withSettleFollowUp) {
+            // Bluetooth A2DP profile connection and codec negotiation frequently
+            // finish 400-1000ms after AudioDeviceCallback fires; emit a settled
+            // follow-up so AudioQualitySheet updates automatically without
+            // waiting for the next route poll.
+            probeHandler.removeCallbacks(deviceChangeSettleFollowUp)
+            probeHandler.postDelayed(deviceChangeSettleFollowUp, 1100L)
+        }
     }
 
     private val bitPerfectLock = Any()
@@ -334,13 +343,15 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
                     // was plugged in.
                     lastBitPerfectReason = null
                     invalidateDirectFormatsCache()
-                    scheduleDeviceChange()
+                    val hasBt = addedDevices?.any { isBluetoothOutputType(it.type) } == true
+                    scheduleDeviceChange(withSettleFollowUp = hasBt)
                 }
 
                 override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
                     lastBitPerfectReason = null
                     invalidateDirectFormatsCache()
-                    scheduleDeviceChange()
+                    val hasBt = removedDevices?.any { isBluetoothOutputType(it.type) } == true
+                    scheduleDeviceChange(withSettleFollowUp = hasBt)
                 }
             }
             audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
@@ -370,12 +381,28 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
                         invalidateDsdProbeCache()
                         scheduleDeviceChange()
                     }
+                    BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED,
+                    BluetoothA2dp.ACTION_PLAYING_STATE_CHANGED,
+                    "android.bluetooth.a2dp.profile.action.ACTIVE_DEVICE_CHANGED",
+                    "android.bluetooth.a2dp.profile.action.CODEC_CONFIG_CHANGED",
+                    BluetoothAdapter.ACTION_STATE_CHANGED,
+                    AudioManager.ACTION_AUDIO_BECOMING_NOISY -> {
+                        lastBitPerfectReason = null
+                        invalidateDirectFormatsCache()
+                        scheduleDeviceChange(withSettleFollowUp = true)
+                    }
                 }
             }
         }
         val filter = IntentFilter().apply {
             addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+            addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+            addAction(BluetoothA2dp.ACTION_PLAYING_STATE_CHANGED)
+            addAction("android.bluetooth.a2dp.profile.action.ACTIVE_DEVICE_CHANGED")
+            addAction("android.bluetooth.a2dp.profile.action.CODEC_CONFIG_CHANGED")
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -818,10 +845,12 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
                 override fun onServiceConnected(profile: Int, proxy: BluetoothProfile?) {
                     bluetoothA2dp = proxy as? BluetoothA2dp
                     Log.d(TAG, "BluetoothA2dp proxy connected")
+                    scheduleDeviceChange()
                 }
                 override fun onServiceDisconnected(profile: Int) {
                     bluetoothA2dp = null
                     Log.d(TAG, "BluetoothA2dp proxy disconnected")
+                    scheduleDeviceChange()
                 }
             }
             a2dpServiceListener = listener
@@ -1581,8 +1610,13 @@ class HiResDacPlugin(private val context: Context, messenger: BinaryMessenger) :
         return false
     }
 
-    /** Measured app-stream device. Connection and preference are not route confirmation. */
+    /** Measured app-stream device. Connection and preference are not route confirmation.
+     *  When playback is paused/stopped, the last AudioTrack's routedId may still point
+     *  at the built-in speaker after a Bluetooth headset connects, so fall back to the
+     *  platform route hint instead of reporting the stale paused route.
+     */
     private fun pickActiveOutputDevice(devices: Array<AudioDeviceInfo>): AudioDeviceInfo? {
+        if (!com.ryanheise.just_audio.PulsrOutputRouting.isPlaying()) return null
         val routedId = com.ryanheise.just_audio.PulsrOutputRouting.snapshot()[0]
         return devices.firstOrNull { it.id == routedId }
     }

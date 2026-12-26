@@ -256,7 +256,18 @@ class YtmAccountService {
         final cookiesUnderValidation = _cookies;
         unawaited(() async {
           try {
-            final ok = await validateSession();
+            var ok = await validateSession();
+            // Before wiping a user's persisted cookie jar on boot, confirm a
+            // negative www.youtube.com/account_menu verdict against
+            // music.youtube.com/browse so a transient VPN/consent/origin quirk
+            // on www.youtube.com cannot log the user out on every restart.
+            if (!ok &&
+                !isOAuthSession &&
+                !_disposed &&
+                initGen == _sessionGeneration &&
+                _cookies == cookiesUnderValidation) {
+              ok = await _confirmCookieSessionWithMusicBrowse();
+            }
             // A login/sign-out completed while the old jar was being checked:
             // never apply the stale verdict to the new session.
             if (_disposed ||
@@ -445,19 +456,44 @@ class YtmAccountService {
           (json.containsKey('contents') || json.containsKey('header'))) {
         return SessionValidationResult.valid;
       }
-      // Ambiguous browse stub (e.g. test fixtures with `contents` only) stays
-      // unknown so non-auth payloads never forge `.valid`, while responses
-      // without identity or browse contents (logged-out menu) are invalid.
-      if (json.containsKey('contents')) {
-        return SessionValidationResult.unknown;
-      }
-      return SessionValidationResult.invalid;
+      // Ambiguous 200 payload (e.g. VPN consent/challenge interstitial or
+      // minimal browse stub without loggedOut:true or signInEndpoint) stays
+      // unknown so non-definitive responses never wipe a live session.
+      return SessionValidationResult.unknown;
     } on YtmException catch (e) {
       return e.isAuth
           ? SessionValidationResult.invalid
           : SessionValidationResult.unknown;
     } catch (_) {
       return SessionValidationResult.unknown; // network failure
+    }
+  }
+
+  /// Secondary confirmation against music.youtube.com before boot-time wipe.
+  /// Returns false ONLY when music.youtube.com also definitively rejects the jar.
+  Future<bool> _confirmCookieSessionWithMusicBrowse() async {
+    if (!isLoggedIn || isOAuthSession) return false;
+    try {
+      final res = await _postWithRetry(
+        Uri.parse('$_innertubeBrowseUrl&key=$_apiKey'),
+        headers: _buildHeaders(origin: 'https://music.youtube.com'),
+        body: jsonEncode({
+          'context': _buildClientContext('WEB_REMIX'),
+          'browseId': 'FEmusic_library_playlists',
+        }),
+        baseTimeoutSeconds: 5,
+        maxAttempts: 1,
+      );
+      if (res.statusCode == 401) return false;
+      if (res.statusCode != 200) return true;
+      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      if (_isUnauthenticatedResponse(json)) return false;
+      _harvestSessionState(json);
+      return true;
+    } on YtmException catch (e) {
+      return !e.isAuth;
+    } catch (_) {
+      return true; // transient network/VPN failure: keep session
     }
   }
 

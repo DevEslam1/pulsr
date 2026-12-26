@@ -227,11 +227,22 @@ class _EqualizerSheetState extends State<EqualizerSheet>
     }
     _loadHeadphoneProfiles();
     _listenForDspAutoDegrade();
+    final effectsChannel = AudioEffectsChannel();
+    effectsChannel.hasPcmDspPathNotifier.addListener(_onNativeDspPathChanged);
+    if (!effectsChannel.hasPcmDspPath) {
+      unawaited(effectsChannel.refreshProcessingCapabilities());
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         CoachMarkService.maybeShowDspExplainer(context);
       }
     });
+  }
+
+  void _onNativeDspPathChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
@@ -251,6 +262,9 @@ class _EqualizerSheetState extends State<EqualizerSheet>
     _crossfeedPreAuditionEnabled = null;
     _preampDebounce?.cancel();
     _preampDebounce = null;
+    AudioEffectsChannel()
+        .hasPcmDspPathNotifier
+        .removeListener(_onNativeDspPathChanged);
     _degradedSessionSub?.cancel();
     _activeDraggedBandIndex.dispose();
     _tabController.dispose();

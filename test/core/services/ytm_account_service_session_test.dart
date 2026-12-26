@@ -576,5 +576,90 @@ void main() {
       expect(service.dataSyncId, isNull);
       verify(() => browse.clearCache()).called(1);
     });
+
+    test(
+      'account_menu 200 with activeAccountHeaderRenderer AND nested signInEndpoint (Add account) stays valid and preserves cookies',
+      () async {
+        when(() => secure.read(key: _cookieKey)).thenAnswer((_) async => _validJar);
+        responder = (_) => _json(200, {
+          'actions': [
+            {
+              'openPopupAction': {
+                'popup': {
+                  'multiPageMenuRenderer': {
+                    'header': {
+                      'activeAccountHeaderRenderer': {
+                        'accountName': {'simpleText': 'Eslam'},
+                        'channelHandle': {'simpleText': '@eslam'},
+                      },
+                    },
+                    'sections': [
+                      {
+                        'multiPageMenuSectionRenderer': {
+                          'items': [
+                            {
+                              'compactLinkRenderer': {
+                                'title': {'simpleText': 'Add account'},
+                                'navigationEndpoint': {
+                                  'signInEndpoint': {'nextEndpoint': {}},
+                                },
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+        });
+
+        final svc = _service();
+        await svc.init();
+        await _settle();
+
+        expect(svc.isLoggedIn, isTrue);
+        expect(await svc.validateSessionDetailed(), SessionValidationResult.valid);
+        verifyNever(() => secure.delete(key: _cookieKey));
+      },
+    );
+
+    test(
+      'ambiguous 200 JSON without loggedOut or signInEndpoint returns unknown and does not wipe cookies on restart',
+      () async {
+        when(() => secure.read(key: _cookieKey)).thenAnswer((_) async => _validJar);
+        responder = (_) => _json(200, {'responseContext': {}});
+
+        final svc = _service();
+        await svc.init();
+        await _settle();
+
+        expect(svc.isLoggedIn, isTrue);
+        expect(await svc.validateSessionDetailed(), SessionValidationResult.unknown);
+        verifyNever(() => secure.delete(key: _cookieKey));
+      },
+    );
+
+    test(
+      'www.youtube.com/account_menu 401 does not wipe cookies when music.youtube.com/browse confirms session',
+      () async {
+        when(() => secure.read(key: _cookieKey)).thenAnswer((_) async => _validJar);
+        responder = (request) {
+          if (request.url.path.contains('account/account_menu')) {
+            return _json(401, {'error': {'status': 'UNAUTHENTICATED'}});
+          }
+          return _authHome(datasyncId: 'ds_live_1');
+        };
+
+        final svc = _service();
+        await svc.init();
+        await _settle();
+
+        expect(svc.isLoggedIn, isTrue);
+        verifyNever(() => secure.delete(key: _cookieKey));
+      },
+    );
   });
 }

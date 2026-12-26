@@ -1,7 +1,7 @@
 // lib/data/audio/audio_effects_channel.dart
 import 'dart:async';
 import 'dart:typed_data';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
 import 'package:flutter/services.dart';
 import '../../core/constants/channels.dart';
 import '../../core/utils/error_logger.dart';
@@ -298,8 +298,45 @@ class AudioEffectsChannel
     }
   }
 
+  /// Notifier mirroring [hasPcmDspPath] so UI sheets opened before cold-start
+  /// `init()` completes (or after a transient probe timeout) rebuild as soon as
+  /// the native C++ DSP path is confirmed.
+  final ValueNotifier<bool> hasPcmDspPathNotifier = ValueNotifier<bool>(false);
+
+  void _setHasPcmDspPath(bool value) {
+    _hasPcmDspPath = value;
+    if (hasPcmDspPathNotifier.value != value) {
+      hasPcmDspPathNotifier.value = value;
+    }
+  }
+
   /// Whether the native C++ DSP chain is in ExoPlayer's audible path.
   bool get hasPcmDspPath => _hasPcmDspPath;
+
+  /// Re-probes `getProcessingCapabilities` (and falls back to `getCapabilities`
+  /// `hasNativeDsp`) when the native DSP path has not yet been confirmed.
+  Future<bool> refreshProcessingCapabilities({bool force = false}) async {
+    if (!_isAndroid) return _hasPcmDspPath;
+    if (_hasPcmDspPath && !force) return true;
+    try {
+      final pipeline = await _channel
+          .invokeMapMethod<String, dynamic>('getProcessingCapabilities');
+      if (pipeline != null) {
+        _isPcmDspAttached = pipeline['isPcmDspAttached'] == true;
+        final hasPath = pipeline['hasPcmDspPath'] == true;
+        _setHasPcmDspPath(hasPath);
+        if (hasPath) return true;
+      }
+    } catch (e, st) {
+      ErrorLogger.log(
+        'Failed to refresh DSP processing capabilities',
+        error: e,
+        stackTrace: st,
+        category: 'AudioEffectsChannel',
+      );
+    }
+    return _hasPcmDspPath;
+  }
   // The playback processor cannot emit a variable number of output frames;
   // planar sinc conversion stays internal to the reverb.
   bool get isPlaybackSincResamplerSupported => false;
@@ -329,6 +366,9 @@ class AudioEffectsChannel
             _isHardwareOffloadSupported =
                 (caps['isHardwareOffloadSupported'] == true ||
                     caps['isHardwareOffloadSupported'] == 1);
+            if (caps['hasNativeDsp'] == true || caps['hasNativeDsp'] == 1) {
+              _setHasPcmDspPath(true);
+            }
           }
         } catch (e, st) {
           ErrorLogger.log(
@@ -345,7 +385,9 @@ class AudioEffectsChannel
               .invokeMapMethod<String, dynamic>('getProcessingCapabilities')
               .timeout(const Duration(seconds: 8));
           _isPcmDspAttached = pipeline?['isPcmDspAttached'] == true;
-          _hasPcmDspPath = pipeline?['hasPcmDspPath'] == true;
+          if (pipeline != null) {
+            _setHasPcmDspPath(pipeline['hasPcmDspPath'] == true || _hasPcmDspPath);
+          }
         } catch (e, st) {
           ErrorLogger.log(
             'Failed to get DSP processing capabilities',

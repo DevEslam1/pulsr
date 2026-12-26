@@ -42,6 +42,12 @@ extension YtmAccountParsing on YtmAccountService {
         (err['code'] == 401 || err['status'] == 'UNAUTHENTICATED')) {
       return true;
     }
+    // An authenticated account_menu response carries activeAccountHeaderRenderer
+    // alongside nested "Add account" / "Switch account" signInEndpoint items;
+    // confirmed account identity takes precedence over nested sign-in actions.
+    if (_findShelfNode(json, 'activeAccountHeaderRenderer') != null) {
+      return false;
+    }
     final alerts = json['alerts'];
     if (alerts is List) {
       for (final a in alerts) {

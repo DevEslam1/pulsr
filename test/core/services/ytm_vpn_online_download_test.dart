@@ -320,5 +320,36 @@ void main() {
       await ytm.onAppResumed();
       expect(clearedNative, 0);
     });
+
+    test(
+      'Tier-1 BOT_CHALLENGE during race does not arm global bot cooldown when native Tier-2 succeeds',
+      () async {
+        final account = _MockAccountService();
+        when(() => account.isLoggedIn).thenReturn(true);
+        when(() => account.dataSyncId).thenReturn('datasync_race_1');
+        when(() => account.resolvePlayerStream('raceBot1', quality: 'high'))
+            .thenThrow(const YtmException(
+          'BOT_CHALLENGE',
+          'Sign in to confirm you are not a bot',
+        ));
+        getIt.registerSingleton<YtmAccountService>(account);
+
+        _mockYtmChannel((call) async {
+          if (call.method == 'resolveStream') {
+            await Future<void>.delayed(const Duration(milliseconds: 30));
+            return _nativeStreamPayload(
+              videoId: 'raceBot1',
+              activeClient: 'ANDROID_VR',
+            );
+          }
+          return null;
+        });
+
+        final service = YtmService();
+        final stream = await service.resolveStream('raceBot1');
+        expect(stream.videoId, 'raceBot1');
+        expect(service.isBotCoolingDown, isFalse);
+      },
+    );
   });
 }

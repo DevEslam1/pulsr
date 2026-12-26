@@ -249,6 +249,40 @@ internal class InnertubeClient(
      * streaming (gvs-context) poToken as 'pot='. Matrix-driven so capability
      * overrides update behavior without a release. Idempotent.
      */
+    /**
+     * Lightweight 2-byte Range GET probe against googlevideo.com to verify that
+     * a freshly resolved stream URL is actually accepted by GVS on the active
+     * egress (returns HTTP status code, or -1 on inconclusive/network error).
+     */
+    private fun probeStreamUrlPlayable(
+        url: String,
+        userAgent: String,
+        isWebClient: Boolean,
+        activeCalls: ConcurrentHashMap<ClientType, CopyOnWriteArrayList<okhttp3.Call>>,
+        client: ClientType,
+    ): Int {
+        val host = runCatching { Uri.parse(url).host ?: "" }.getOrDefault("")
+        if (!host.contains("googlevideo.com")) return -1
+        return try {
+            val reqBuilder = Request.Builder()
+                .url(url)
+                .get()
+                .header("Range", "bytes=0-1")
+                .header("User-Agent", userAgent)
+            if (isWebClient) {
+                reqBuilder.header("Referer", "https://music.youtube.com/")
+            }
+            val probeClient = YtmHttpClient.okHttpClient.newBuilder()
+                .callTimeout(3500, TimeUnit.MILLISECONDS)
+                .build()
+            val call = probeClient.newCall(reqBuilder.build())
+            activeCalls.computeIfAbsent(client) { CopyOnWriteArrayList() }.add(call)
+            call.execute().use { resp -> resp.code }
+        } catch (_: Throwable) {
+            -1
+        }
+    }
+
     private fun maybeAppendStreamPot(url: String, client: ClientType, guestPass: Boolean = false): String? {
         val host = runCatching { Uri.parse(url).host ?: "" }.getOrDefault("")
         if (!host.contains("googlevideo.com")) return url
@@ -703,6 +737,28 @@ internal class InnertubeClient(
                             isClientSpecific = false,
                         )
                     }
+
+                // On VPN or explicit forceRefresh, verify that the googlevideo
+                // edge actually serves bytes for this client's URL instead of
+                // returning a guaranteed HTTP 403 ("Stream link expired") to
+                // ExoPlayer. If GVS rejects this client's URL (403/404/410),
+                // fail this candidate so the chain advances to the next client
+                // or triggers PoToken recovery.
+                if ((isVpn || forceRefresh) && !deadlineExceeded()) {
+                    val probeCode = probeStreamUrlPlayable(
+                        url = finalUrl,
+                        userAgent = actualRequestUa,
+                        isWebClient = client.isWeb,
+                        activeCalls = activeCalls,
+                        client = client,
+                    )
+                    if (probeCode == 403 || probeCode == 404 || probeCode == 410) {
+                        Log.w(TAG, "[$traceId] GVS probe rejected ${client.name} URL with HTTP $probeCode for $videoId; trying next client")
+                        val probeSig = if (probeCode == 403) YtmBlockSignal.PoTokenInvalid else YtmBlockSignal.VideoGone
+                        updateBestSignal(probeSig)
+                        return AttemptResult.Failure(probeSig, isClientSpecific = true)
+                    }
+                }
 
                 // FIX #8 & #20: Pre-connect non-blocking, non-fatal, on dedicated executor with wrapped scheduling
                 runCatching {

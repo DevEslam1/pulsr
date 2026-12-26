@@ -396,7 +396,10 @@ void main() {
       mockSettings = _MockSettingsCubit();
 
       when(() => mockSettings.state).thenReturn(const SettingsState());
+      when(() => mockSettings.bitPerfectViaDirectStream).thenReturn(false);
+      when(() => mockSettings.audioModeTransitionInFlight).thenReturn(false);
       when(() => handler.isCrossfeedEnabled).thenReturn(false);
+      when(() => mockEqManager.isMultibandCompressorEnabled).thenReturn(false);
       when(() => mockEqManager.setMultibandCompressor(any()))
           .thenAnswer((_) async {});
       when(() => handler.equalizerManager).thenReturn(mockEqManager);

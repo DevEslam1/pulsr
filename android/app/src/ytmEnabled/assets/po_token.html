@@ -71,49 +71,23 @@
     }
   } catch (e) {}
 
-  // 3. Firefox environment emulation
+  // 3. Desktop Chrome environment alignment (matches PoTokenWebView Chrome/138 UA & V8 engine)
   try {
-    delete Navigator.prototype.userAgentData;
-  } catch (e) {}
-  try {
-    delete navigator.userAgentData;
-  } catch (e) {}
-  if ('userAgentData' in navigator) {
-    try {
-      Object.defineProperty(navigator, 'userAgentData', {
-        get: function () { return undefined; },
-        configurable: true,
-        enumerable: false
-      });
-    } catch (e) {}
-  }
-
-  try {
-    delete window.chrome;
-  } catch (e) {}
-  try {
-    delete Object.getPrototypeOf(window).chrome;
-  } catch (e) {}
-  if ('chrome' in window) {
-    try {
+    if (!window.chrome) {
       Object.defineProperty(window, 'chrome', {
-        value: undefined,
+        value: { runtime: {} },
         writable: true,
         configurable: true,
-        enumerable: false
+        enumerable: true
       });
-    } catch (e) {}
-  }
+    }
+  } catch (e) {}
 
-  def(navigator, 'vendor', '');
+  def(navigator, 'vendor', 'Google Inc.');
   def(navigator, 'product', 'Gecko');
-  def(navigator, 'productSub', '20100101');
-  def(navigator, 'buildID', '20181001000000');
+  def(navigator, 'productSub', '20030107');
   def(navigator, 'platform', 'Win32');
-  def(navigator, 'oscpu', 'Windows NT 10.0; Win64; x64');
-  def(navigator, 'appVersion', '5.0 (Windows)');
   def(navigator, 'maxTouchPoints', 0);
-  def(navigator, 'doNotTrack', 'unspecified');
 
   if (!window.external || typeof window.external.AddSearchProvider === 'undefined') {
     try {

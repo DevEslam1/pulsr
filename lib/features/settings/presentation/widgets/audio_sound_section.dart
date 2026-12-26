@@ -95,16 +95,36 @@ class AudioEffectsDspSection extends StatefulWidget {
 class _AudioEffectsDspSectionState extends State<AudioEffectsDspSection> {
   bool _hasPcmDspPath = false;
 
+  void _onNativeDspPathChanged() {
+    final available = AudioEffectsChannel().hasPcmDspPath;
+    if (mounted && available != _hasPcmDspPath) {
+      setState(() => _hasPcmDspPath = available);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    _hasPcmDspPath = AudioEffectsChannel().hasPcmDspPath;
+    final channel = AudioEffectsChannel();
+    _hasPcmDspPath = channel.hasPcmDspPath;
+    channel.hasPcmDspPathNotifier.addListener(_onNativeDspPathChanged);
+    if (!_hasPcmDspPath) {
+      unawaited(channel.refreshProcessingCapabilities());
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _hasPcmDspPath = AudioEffectsChannel().hasPcmDspPath;
+  }
+
+  @override
+  void dispose() {
+    AudioEffectsChannel()
+        .hasPcmDspPathNotifier
+        .removeListener(_onNativeDspPathChanged);
+    super.dispose();
   }
 
   Future<void> _autoCalibrateBluetoothLatency(

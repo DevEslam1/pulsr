@@ -119,7 +119,7 @@ extension _YtmAccountPlayer on YtmAccountService {
         }
       }
     }
-    if (!useSessionAuth) {
+    if (guestClientsEnabled) {
       playerMint = _mintPlayerPoToken(videoId);
     }
 
@@ -159,10 +159,10 @@ extension _YtmAccountPlayer on YtmAccountService {
     }
 
     String? playerPoToken;
-    if (!useSessionAuth && guestClientsEnabled) {
-      // The account mint may be what demoted this pass to a guest one, so the
-      // content-bound token is only awaited here when it could not be started
-      // up front. [_mintPlayerPoToken] never throws.
+    if (guestClientsEnabled) {
+      // Always mint the content-bound guest token when guest fallback clients
+      // are enabled so TVHTML5/WEB_EMBEDDED/MWEB stay attested even when
+      // WEB_REMIX ran signed-in first and returned ciphered formats.
       playerMint ??= _mintPlayerPoToken(videoId);
       playerPoToken = await playerMint;
     }
