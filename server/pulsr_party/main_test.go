@@ -606,6 +606,7 @@ func TestInviteLandingRejectsUntrustedHost(t *testing.T) {
 
 	for _, badHost := range []string{"evil.example", "evil.example:8000", "localhost@evil.example", "localhost/evil"} {
 		req := httptest.NewRequest(http.MethodGet, "/invite/"+p.Code, nil)
+		req.SetPathValue("code", p.Code)
 		req.Host = badHost
 		rec := httptest.NewRecorder()
 		handleInviteLanding(rec, req)
@@ -620,6 +621,7 @@ func TestInviteLandingRejectsUntrustedHost(t *testing.T) {
 
 	config.AllowedOrigins = []string{"https://party.example.org"}
 	reqAllowed := httptest.NewRequest(http.MethodGet, "/invite/"+p.Code, nil)
+	reqAllowed.SetPathValue("code", p.Code)
 	reqAllowed.Host = "party.example.org"
 	recAllowed := httptest.NewRecorder()
 	handleInviteLanding(recAllowed, reqAllowed)
@@ -633,6 +635,7 @@ func TestInviteLandingRejectsUntrustedHost(t *testing.T) {
 	config.AllowedOrigins = nil
 	for _, localHost := range []string{"localhost:8000", "127.0.0.1:8000", "[::1]:8000"} {
 		reqLocal := httptest.NewRequest(http.MethodGet, "/invite/"+p.Code, nil)
+		reqLocal.SetPathValue("code", p.Code)
 		reqLocal.Host = localHost
 		recLocal := httptest.NewRecorder()
 		handleInviteLanding(recLocal, reqLocal)
@@ -643,6 +646,7 @@ func TestInviteLandingRejectsUntrustedHost(t *testing.T) {
 
 	config.PublicOrigin = "https://party.example.com"
 	reqPub := httptest.NewRequest(http.MethodGet, "/invite/"+p.Code, nil)
+	reqPub.SetPathValue("code", p.Code)
 	reqPub.Host = "evil.example"
 	recPub := httptest.NewRecorder()
 	handleInviteLanding(recPub, reqPub)
