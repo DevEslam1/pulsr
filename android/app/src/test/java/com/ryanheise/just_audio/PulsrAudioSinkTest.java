@@ -433,9 +433,9 @@ public class PulsrAudioSinkTest {
         int nextWriteBytes = Integer.MAX_VALUE;
         boolean rejectNextWrite;
         RecordingSink() { super(new AAudioAudioSink(false, 50)); }
-        @Override public void configure(Format format, int size, int[] channels) {
-            formats.add(format);
-            sizes.add(size);
+        @Override public void configure(AudioSink.AudioSinkConfig config) {
+            formats.add(config.format);
+            sizes.add(config.preferredBufferSizeOverride);
         }
         @Override public boolean handleBuffer(ByteBuffer input, long time, int accessUnits)
                 throws WriteException {

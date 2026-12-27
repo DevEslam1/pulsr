@@ -132,12 +132,11 @@ jobs:
       - name: Collect release artifacts & SHA256SUMS
         run: |
           mkdir -p release_assets
-          if ls build/app/outputs/flutter-apk/app-prod-*-release.apk 1>/dev/null 2>&1; then
-            cp build/app/outputs/flutter-apk/app-prod-*-release.apk release_assets/
-          fi
-          if ls build/app/outputs/flutter-apk/app-ytm-*-release.apk 1>/dev/null 2>&1; then
-            cp build/app/outputs/flutter-apk/app-ytm-*-release.apk release_assets/
-          fi
+          ls -lh build/app/outputs/flutter-apk/
+          for f in build/app/outputs/flutter-apk/app-*prod*-release.apk \
+                   build/app/outputs/flutter-apk/app-*ytm*-release.apk; do
+            if [ -f "$f" ]; then cp "$f" release_assets/; fi
+          done
           tar -czf release_assets/pulsr-debug-symbols.tar.gz -C build/symbols .
           (cd release_assets && sha256sum *.apk *.tar.gz > SHA256SUMS.txt)
           ls -lh release_assets/
