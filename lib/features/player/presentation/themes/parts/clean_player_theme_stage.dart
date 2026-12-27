@@ -373,7 +373,7 @@ class _CleanFullBleedArtworkStage extends StatelessWidget {
     final isDark = p.isDark;
     final bool animateScale = context.motionEnabled;
     final Duration motionDuration =
-        animateScale ? context.motionMs(380) : Duration.zero;
+        animateScale ? context.motionMs(400) : Duration.zero;
     final Curve motionCurve = context.motionCurve(Curves.easeOutCubic);
     final double targetScale = isPlaying ? 1.02 : 1.0;
 
@@ -429,15 +429,15 @@ class _CleanFullBleedArtworkStage extends StatelessWidget {
                   // transparency so it dissolves smoothly into the pure black
                   // lower surface with zero hard edge.
                   ShaderMask(
-                    shaderCallback: (bounds) => const LinearGradient(
+                    shaderCallback: (bounds) => LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      stops: [0.0, 0.54, 0.80, 1.0],
+                      stops: const [0.0, 0.54, 0.80, 1.0],
                       colors: [
-                        Colors.white,
-                        Colors.white,
-                        Color(0x55FFFFFF),
-                        Colors.transparent,
+                        AppColors.fadeStopOpaque,
+                        AppColors.fadeStopOpaque,
+                        AppColors.specularAt(0.33),
+                        AppColors.fadeStopTransparent,
                       ],
                     ).createShader(bounds),
                     blendMode: BlendMode.dstIn,
@@ -457,10 +457,10 @@ class _CleanFullBleedArtworkStage extends StatelessWidget {
                     ),
                   ),
                   // Subtle top status-bar & drag-handle legibility scrim
-                  Positioned(
+                  PositionedDirectional(
                     top: 0,
-                    left: 0,
-                    right: 0,
+                    start: 0,
+                    end: 0,
                     height: 96,
                     child: IgnorePointer(
                       child: DecoratedBox(

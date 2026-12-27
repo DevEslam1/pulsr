@@ -59,9 +59,7 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
                 ),
                 child: Divider(
                   height: 1,
-                  color: p.isDark
-                      ? Colors.white.withValues(alpha: 0.06)
-                      : p.hairline,
+                  color: p.isDark ? AppColors.specularAt(0.06) : p.hairline,
                 ),
               ),
             ],
@@ -133,9 +131,7 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
               backgroundColor: p.surfaceContainerHigh,
               foregroundColor: p.textPrimary,
               side: BorderSide(
-                color: p.isDark
-                    ? Colors.white.withValues(alpha: 0.07)
-                    : p.hairline,
+                color: p.isDark ? AppColors.specularAt(0.07) : p.hairline,
               ),
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.s12),
               shape: RoundedRectangleBorder(
@@ -171,8 +167,7 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
             backgroundColor: p.surfaceContainerHigh,
             foregroundColor: allFavorited ? p.favorite : p.textPrimary,
             side: BorderSide(
-              color:
-                  p.isDark ? Colors.white.withValues(alpha: 0.07) : p.hairline,
+              color: p.isDark ? AppColors.specularAt(0.07) : p.hairline,
             ),
             shape: RoundedRectangleBorder(
               borderRadius: AppRadii.r14All,
@@ -200,8 +195,7 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
             backgroundColor: p.surfaceContainerHigh,
             foregroundColor: p.textPrimary,
             side: BorderSide(
-              color:
-                  p.isDark ? Colors.white.withValues(alpha: 0.07) : p.hairline,
+              color: p.isDark ? AppColors.specularAt(0.07) : p.hairline,
             ),
             shape: RoundedRectangleBorder(
               borderRadius: AppRadii.r14All,

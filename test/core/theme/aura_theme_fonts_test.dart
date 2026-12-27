@@ -117,7 +117,8 @@ void main() {
         lightBright.switchTheme.thumbColor?.resolve({WidgetState.selected}),
         equals(p.onAccent),
       );
-      expect(lightBright.sliderTheme.thumbColor, equals(p.accent));
+      expect(lightBright.sliderTheme.activeTrackColor, equals(p.accent));
+      expect(lightBright.sliderTheme.thumbColor, equals(Colors.transparent));
     });
 
     test('light and light high-contrast favorite/info tokens meet WCAG AA/AAA',

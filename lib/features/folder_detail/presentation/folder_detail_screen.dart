@@ -370,9 +370,7 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
                     color: p.surfaceContainer,
                     borderRadius: AppRadii.r10All,
                     border: Border.all(
-                      color: p.isDark
-                          ? Colors.white.withValues(alpha: 0.06)
-                          : p.hairline,
+                      color: p.isDark ? AppColors.specularAt(0.06) : p.hairline,
                     ),
                   ),
                   child: Text(
@@ -708,7 +706,7 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
                                 height: 1,
                                 thickness: 0.5,
                                 color: p.isDark
-                                    ? Colors.white.withValues(alpha: 0.05)
+                                    ? AppColors.specularAt(0.05)
                                     : p.hairline.withValues(alpha: 0.35),
                               ),
                             ),

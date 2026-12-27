@@ -933,7 +933,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                                     shape: BoxShape.circle,
                                     border: Border.all(
                                       color: p.isDark
-                                          ? Colors.white.withValues(alpha: 0.06)
+                                          ? AppColors.specularAt(0.06)
                                           : p.hairline,
                                     ),
                                   ),
@@ -1006,9 +1006,8 @@ class _LibraryScreenState extends State<LibraryScreen>
                                                 borderRadius: AppRadii.r20All,
                                                 border: Border.all(
                                                   color: p.isDark
-                                                      ? Colors.white.withValues(
-                                                          alpha: 0.06,
-                                                        )
+                                                      ? AppColors.specularAt(
+                                                          0.06)
                                                       : p.hairline,
                                                 ),
                                               ),
@@ -1556,9 +1555,7 @@ class _LayoutToggleButton extends StatelessWidget {
           borderRadius: AppRadii.r10All,
           border: selected
               ? Border.all(
-                  color: p.isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : p.hairline,
+                  color: p.isDark ? AppColors.specularAt(0.08) : p.hairline,
                   width: 0.8,
                 )
               : null,

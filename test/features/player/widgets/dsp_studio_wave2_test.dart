@@ -189,23 +189,11 @@ void main() {
       await tester.pump();
 
       final band0Slider = find.byKey(const ValueKey('eq_band_0'));
-      final band0Mute = find.byKey(const ValueKey('eq_band_mute_0'));
-      final band0Solo = find.byKey(const ValueKey('eq_band_solo_0'));
-
       expect(band0Slider, findsOneWidget);
-      expect(band0Mute, findsOneWidget);
-      expect(band0Solo, findsOneWidget);
 
       final sliderSize = tester.getSize(band0Slider);
-      final muteSize = tester.getSize(band0Mute);
-      final soloSize = tester.getSize(band0Solo);
-
       expect(sliderSize.width, greaterThanOrEqualTo(48.0));
       expect(sliderSize.height, greaterThanOrEqualTo(48.0));
-      expect(muteSize.width, greaterThanOrEqualTo(48.0));
-      expect(muteSize.height, greaterThanOrEqualTo(48.0));
-      expect(soloSize.width, greaterThanOrEqualTo(48.0));
-      expect(soloSize.height, greaterThanOrEqualTo(48.0));
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();

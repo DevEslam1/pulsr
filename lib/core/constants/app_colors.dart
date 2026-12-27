@@ -254,6 +254,21 @@ abstract class AppColors {
   static const Color personalityWarmAccent = Color(0xFFF59E0B);
   static const Color personalityWarmSecondary = Color(0xFF10B981);
 
+  // Quran radio hero dark scrim base and mesh gradient light-mode base/glyph.
+  static const Color radioScrimBase = Color(0xFF0E1015);
+  static const Color meshGlyphLight = Color(0xFF2B2E38);
+  static const Color meshBaseLight = Color(0xFFECEEF3);
+
+  // Search browse-category identity tints.
+  static const Color browseArabicPop = Color(0xFFD97736);
+  static const Color browseQuran = Color(0xFF2D9A72);
+  static const Color browseChill = Color(0xFF5B6FD6);
+  static const Color browseHipHop = Color(0xFFC94A5A);
+  static const Color browseWorkout = Color(0xFFD95B38);
+  static const Color browseRock = Color(0xFF3E84B8);
+  static const Color browseAcoustic = Color(0xFF3C968F);
+  static const Color browseElectronic = Color(0xFF8B5CC7);
+
   static Color scrimAt(double alpha) =>
       const Color(0xFF000000).withValues(alpha: alpha);
 

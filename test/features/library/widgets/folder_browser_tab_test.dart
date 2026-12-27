@@ -56,12 +56,10 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    // Verify folder names
-    expect(find.text('Music'), findsOneWidget);
-    expect(find.text('Download'), findsOneWidget);
-
-    // Verify humanized path format (Internal › Music instead of /storage/emulated/0/Music)
-    expect(find.text('Internal › Music'), findsOneWidget);
+    // Verify folder names and formatted paths (/storage/emulated/0 stripped)
+    expect(find.text('Music'), findsNWidgets(2));
+    expect(find.text('Download'), findsNWidgets(2));
+    expect(find.text('/storage/emulated/0/Music'), findsNothing);
 
     // Verify download badge for download folder
     expect(find.text('DOWNLOADS'), findsOneWidget);

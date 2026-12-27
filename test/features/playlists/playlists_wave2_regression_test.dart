@@ -208,7 +208,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Smart Playlists section header & Create CTA visible even with 0 smart playlists
-      expect(find.text('SMART PLAYLISTS'), findsOneWidget);
+      expect(find.text('Smart Playlists'), findsOneWidget);
 
       // Emit an error while playlists are non-empty -> BlocConsumer shows toast and clears error
       states

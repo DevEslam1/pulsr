@@ -131,7 +131,7 @@ void main() {
 
     expect(find.byType(SongTile), findsNWidgets(3));
     expect(find.text('Alpha'), findsOneWidget);
-    expect(find.text('TOP TRACKS'), findsOneWidget);
+    expect(find.text('Top Tracks'), findsOneWidget);
   });
 
   testWidgets('renders the album discography section', (tester) async {
@@ -141,7 +141,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('ALBUMS'), findsOneWidget);
+    expect(find.text('Albums'), findsOneWidget);
     expect(find.text('First Album'), findsOneWidget);
     expect(find.text('Second Album'), findsOneWidget);
   });

@@ -117,7 +117,7 @@ class _QuranHeroCard extends StatelessWidget {
                     final scrimBase = p.isDark
                         ? Color.alphaBlend(
                             gilt.withValues(alpha: 0.05),
-                            const Color(0xFF0E1015),
+                            AppColors.radioScrimBase,
                           )
                         : p.surfaceContainerHigh;
 

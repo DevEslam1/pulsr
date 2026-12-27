@@ -116,7 +116,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('TRENDING NOW'), findsOneWidget);
+      expect(find.text('Trending Now'), findsOneWidget);
       expect(find.text('Track One'), findsWidgets);
       expect(find.byType(TrendingCard), findsNWidgets(3));
       final fade = tester.widget<PulsrScrollEdgeFade>(
@@ -226,7 +226,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('LOADING CATEGORY'), findsOneWidget);
+      expect(find.text('Loading Category'), findsOneWidget);
       expect(find.byType(TrendingCard), findsNothing);
     });
 
@@ -263,7 +263,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('SECOND'), findsOneWidget);
+      expect(find.text('Second'), findsOneWidget);
       expect(warmCalls, greaterThan(1), reason: 'warmCalls=$warmCalls');
     });
   });

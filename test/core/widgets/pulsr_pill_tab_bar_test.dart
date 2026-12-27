@@ -140,7 +140,11 @@ void main() {
       ),
     );
     final indicatorDecoration = indicator.decoration as BoxDecoration;
-    expect(indicatorDecoration.color, palette.accent);
+    expect(
+      indicatorDecoration.color,
+      Color.alphaBlend(
+          palette.accent.withValues(alpha: 0.16), palette.surfaceElevated),
+    );
     expect(indicatorDecoration.borderRadius, BorderRadius.circular(6.0));
 
     int selected = 0;

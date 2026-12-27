@@ -210,7 +210,7 @@ class MeshGradientPlaceholder extends StatelessWidget {
         final bool isCardSize = effectiveSize >= 72.0;
         final glyphColor = isDark
             ? Color.lerp(AppColors.specularAt(0.76), palette.tertiary, 0.35)!
-            : Color.lerp(const Color(0xFF2B2E38), palette.primary, 0.35)!;
+            : Color.lerp(AppColors.meshGlyphLight, palette.primary, 0.35)!;
 
         Widget centerContent;
         if (icon != null) {
@@ -338,7 +338,7 @@ class _MeshGradientPainter extends CustomPainter {
     final rect = Offset.zero & size;
 
     // 1. Calm dark studio / light neutral base
-    final baseColor = isDark ? palette.background : const Color(0xFFECEEF3);
+    final baseColor = isDark ? palette.background : AppColors.meshBaseLight;
     canvas.drawRect(rect, Paint()..color = baseColor);
 
     // 2. Subtle top-left-to-bottom-right tonal elevation gradient

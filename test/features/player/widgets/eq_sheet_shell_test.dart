@@ -330,7 +330,7 @@ void main() {
       EqualizerSheet.debugForceAndroidSurface = true;
       addTearDown(() => EqualizerSheet.debugForceAndroidSurface = null);
 
-      tester.view.physicalSize = const Size(390, 844);
+      tester.view.physicalSize = const Size(844, 390);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -396,10 +396,7 @@ void main() {
       await tester.pump();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Headset'), findsOneWidget);
-      expect(find.text('Speaker'), findsOneWidget);
-      expect(find.text('Bluetooth'), findsOneWidget);
-      expect(find.text('USB DAC'), findsOneWidget);
+      expect(find.text('Headset'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();

@@ -673,7 +673,7 @@ extension _EqParametricTab on _EqualizerSheetState {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: AppFontSize.tiny + 1,
+                    fontSize: AppFontSize.caption,
                     color: p.textSecondary,
                     height: 1.25,
                   ),

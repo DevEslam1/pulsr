@@ -468,9 +468,7 @@ class _FolderBrowserTabState extends State<FolderBrowserTab> {
                 ? p.error.withValues(alpha: 0.30)
                 : isDownloads
                     ? p.accent.withValues(alpha: 0.25)
-                    : (p.isDark
-                        ? Colors.white.withValues(alpha: 0.05)
-                        : p.hairline),
+                    : (p.isDark ? AppColors.specularAt(0.05) : p.hairline),
           ),
         ),
         child: InkWell(

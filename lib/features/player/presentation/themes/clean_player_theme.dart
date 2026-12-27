@@ -368,10 +368,10 @@ class CleanPlayerTheme extends StatelessWidget {
               // Solid black/bg base behind the full-bleed hero so the lower
               // half is crisp, high-contrast black instead of hazy brown blur.
               Positioned.fill(child: ColoredBox(color: solidBottom)),
-              Positioned(
+              PositionedDirectional(
                 top: 0,
-                left: 0,
-                right: 0,
+                start: 0,
+                end: 0,
                 height: heroArtHeight,
                 child: _CleanFullBleedArtworkStage(
                   props: props,
@@ -380,9 +380,9 @@ class CleanPlayerTheme extends StatelessWidget {
                   canvasAsBackdrop: canvasAsBackdrop,
                 ),
               ),
-              Positioned(
-                left: 0,
-                right: 0,
+              PositionedDirectional(
+                start: 0,
+                end: 0,
                 bottom: 0,
                 child: SafeArea(
                   top: false,
