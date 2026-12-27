@@ -418,8 +418,9 @@ mixin PulsrAudioQueueEngine on BaseAudioHandler, PulsrAudioStreaming {
       _pruneCurrentQueueMissingLocalSongs({int? generation}) async {
     final gen = generation ?? _playGeneration;
     final original = _songs;
-    if (original.isEmpty)
+    if (original.isEmpty) {
       return (hasSongs: false, changed: false, stale: false);
+    }
     final pruned = await _pruneMissingLocalSongs(original, _currentIndex);
     if (gen != _playGeneration || !identical(_songs, original)) {
       return (hasSongs: _songs.isNotEmpty, changed: false, stale: true);
