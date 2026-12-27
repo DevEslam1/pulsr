@@ -7,9 +7,24 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag name (e.g. v2.0.1)'
-        required: true
+        description: 'Release tag name (e.g. v2.0.1 — only used if publishing a release)'
+        required: false
+        default: ''
         type: string
+      flavor:
+        description: 'Flavor to build split APKs for'
+        required: false
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - prod
+          - ytm
+      publish_release:
+        description: 'Also publish a GitHub Release (requires tag)'
+        required: false
+        default: false
+        type: boolean
       prerelease:
         description: 'Mark as pre-release'
         required: false
@@ -44,11 +59,33 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.50.4'
           channel: stable
           cache: true
 
+      - name: Cache Gradle Packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Install dependencies
-        run: flutter pub get
+        run: |
+          flutter pub get
+          sed -i 's/proguard-android\.txt/proguard-android-optimize.txt/g' ~/.pub-cache/hosted/pub.dev/flutter_inappwebview_android-*/android/build.gradle
+
+      - name: Run Build Runner Codegen
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Ensure Android local.properties
+        run: |
+          if [ ! -f android/local.properties ]; then
+            echo "flutter.sdk=$(dirname "$(dirname "$(command -v flutter)")")" > android/local.properties
+          fi
 
       - name: Configure Android signing (optional)
         if: ${{ secrets.KEYSTORE_BASE64 != '' }}
@@ -70,29 +107,47 @@ jobs:
         run: dart analyze lib/
 
       - name: Build prod split APKs
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.flavor == 'both' || inputs.flavor == 'prod' }}
         run: |
           flutter build apk --release --flavor prod \
             --split-per-abi \
             --obfuscate \
-            --split-debug-info=build/symbols/prod
+            --split-debug-info=build/symbols/prod \
+            --dart-define=ENV=prod \
+            --dart-define=SENTRY_DSN=${{ secrets.SENTRY_DSN }}
 
       - name: Build ytm split APKs
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.flavor == 'both' || inputs.flavor == 'ytm' }}
         run: |
           flutter build apk --release --flavor ytm \
             --split-per-abi \
             --obfuscate \
-            --split-debug-info=build/symbols/ytm
+            --split-debug-info=build/symbols/ytm \
+            --dart-define=ENABLE_YTM=true \
+            --dart-define=SENTRY_DSN=${{ secrets.SENTRY_DSN }}
 
       - name: Collect release artifacts & SHA256SUMS
         run: |
           mkdir -p release_assets
-          cp build/app/outputs/flutter-apk/app-prod-*-release.apk release_assets/
-          cp build/app/outputs/flutter-apk/app-ytm-*-release.apk release_assets/
+          if ls build/app/outputs/flutter-apk/app-prod-*-release.apk 1>/dev/null 2>&1; then
+            cp build/app/outputs/flutter-apk/app-prod-*-release.apk release_assets/
+          fi
+          if ls build/app/outputs/flutter-apk/app-ytm-*-release.apk 1>/dev/null 2>&1; then
+            cp build/app/outputs/flutter-apk/app-ytm-*-release.apk release_assets/
+          fi
           tar -czf release_assets/pulsr-debug-symbols.tar.gz -C build/symbols .
           (cd release_assets && sha256sum *.apk *.tar.gz > SHA256SUMS.txt)
           ls -lh release_assets/
 
+      - name: Upload Split APKs Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulsr-split-apks
+          path: release_assets/
+          retention-days: 30
+
       - name: Publish GitHub Release
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.tag != '') }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
