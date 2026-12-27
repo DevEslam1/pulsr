@@ -236,11 +236,11 @@ void main() {
         AudioProcessingState.idle);
   });
 
-  test('onTaskRemoved pauses and saves', () async {
+  test('onTaskRemoved keeps playback running and saves', () async {
     handler = await ready();
     await handler!.play();
     await handler!.onTaskRemoved();
-    expect(handler!.playbackState.value.playing, isFalse);
+    expect(handler!.playbackState.value.playing, isTrue);
   });
 
   test('handleMediaButtonLongPress pauses', () async {
