@@ -177,8 +177,6 @@ class PulsrAudioHandler extends BaseAudioHandler
       }).catchError((_) {});
       return await initFuture.timeout(const Duration(seconds: 30));
     } catch (e, st) {
-      // ignore: avoid_print
-      print('[AudioHandler] AudioService.init failed or timed out: $e');
       ErrorLogger.log(
           'AudioService.init failed or timed out: running in degraded audio '
           'mode (playback works, but there is no media notification / '
