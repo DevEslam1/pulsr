@@ -62,7 +62,8 @@ class PulsrToast {
     try {
       _activeEntry?.remove();
     } catch (e, st) {
-      ErrorLogger.log('Failed to remove active toast overlay', error: e, stackTrace: st, category: 'UI');
+      ErrorLogger.log('Failed to remove active toast overlay',
+          error: e, stackTrace: st, category: 'UI');
     }
     _activeEntry = null;
     _activeWidgetState = null;
@@ -117,7 +118,8 @@ class PulsrToast {
       try {
         _activeEntry?.remove();
       } catch (e, st) {
-        ErrorLogger.log('Failed to dismiss previous toast overlay', error: e, stackTrace: st, category: 'UI');
+        ErrorLogger.log('Failed to dismiss previous toast overlay',
+            error: e, stackTrace: st, category: 'UI');
       }
       _activeEntry = null;
       _activeWidgetState = null;
@@ -134,7 +136,8 @@ class PulsrToast {
         PulsrHaptics.lightImpact();
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to trigger toast haptic feedback', error: e, stackTrace: st, category: 'UI');
+      ErrorLogger.log('Failed to trigger toast haptic feedback',
+          error: e, stackTrace: st, category: 'UI');
     }
 
     // `Overlay.of` throws when `context` has no Overlay ancestor — e.g. the
@@ -165,7 +168,8 @@ class PulsrToast {
           try {
             entry.remove();
           } catch (e, st) {
-            ErrorLogger.log('Failed to remove toast overlay on dismiss', error: e, stackTrace: st, category: 'UI');
+            ErrorLogger.log('Failed to remove toast overlay on dismiss',
+                error: e, stackTrace: st, category: 'UI');
           }
           if (_activeEntry == entry) {
             _activeEntry = null;
@@ -389,7 +393,8 @@ class _ToastWidgetState extends State<_ToastWidget>
         hasSong = getIt<PlayerCubit>().state.currentSong != null;
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to check PlayerCubit state for toast offset', error: e, stackTrace: st, category: 'UI');
+      ErrorLogger.log('Failed to check PlayerCubit state for toast offset',
+          error: e, stackTrace: st, category: 'UI');
     }
 
     final fallbackHeight =
@@ -456,9 +461,8 @@ class _ToastWidgetState extends State<_ToastWidget>
         p.isDark ? p.surfaceContainerHigh : p.surfaceElevated;
     final effectiveTint =
         (glassTint * personality.glassTintMultiplier).clamp(0.0, 1.0);
-    final toastAlpha = p.isHighContrast
-        ? 1.0
-        : (0.98 - 0.16 * effectiveTint).clamp(0.76, 1.0);
+    final toastAlpha =
+        p.isHighContrast ? 1.0 : (0.98 - 0.16 * effectiveTint).clamp(0.76, 1.0);
     final Color toastSurface = rawToastSurface.withValues(alpha: toastAlpha);
     final glowScale = p.chromeGlowScale * personality.glowMultiplier;
 
@@ -537,9 +541,9 @@ class _ToastWidgetState extends State<_ToastWidget>
                               if (glowScale > 0)
                                 BoxShadow(
                                   color: statusColor.withValues(
-                                    alpha: ((p.isDark ? 0.14 : 0.06) *
-                                            glowScale)
-                                        .clamp(0.0, 1.0),
+                                    alpha:
+                                        ((p.isDark ? 0.14 : 0.06) * glowScale)
+                                            .clamp(0.0, 1.0),
                                   ),
                                   blurRadius: 14,
                                   spreadRadius: -2,

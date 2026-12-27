@@ -682,8 +682,7 @@ class PlaybackPresetsTile extends StatelessWidget {
     );
 
     final isMaxQuality = bitPerfectOutput && gaplessPlayback;
-    final isSmooth =
-        !bitPerfectOutput && (crossfadeSeconds - 4.0).abs() < 0.2;
+    final isSmooth = !bitPerfectOutput && (crossfadeSeconds - 4.0).abs() < 0.2;
     final isDataSaver = !gaplessPlayback &&
         crossfadeSeconds < 0.1 &&
         streamingQuality == YtmAudioQuality.low;

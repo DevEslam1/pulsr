@@ -245,7 +245,8 @@ extension _YtmAccountPlayer on YtmAccountService {
         final headers = <String, String>{
           'Content-Type': 'application/json',
           'X-Goog-Api-Key': _apiKey,
-          'x-youtube-client-name': YtmAccountService._clientNameIds[client] ?? '67',
+          'x-youtube-client-name':
+              YtmAccountService._clientNameIds[client] ?? '67',
           'x-youtube-client-version': _versionResolver.clientVersionFor(client),
           'User-Agent': client == 'ANDROID_MUSIC'
               ? 'com.google.android.apps.youtube.music/${_versionResolver.androidMusicVersion} (Linux; U; Android 14; en_US) gzip'
@@ -277,8 +278,9 @@ extension _YtmAccountPlayer on YtmAccountService {
           if (acceptsSessionAuth && _cookies != null && _cookies!.isNotEmpty) {
             headers['x-goog-authuser'] = '0';
             headers['Cookie'] = _cookies!;
-            final authHeader =
-                YtmAccountService.buildAuthorizationHeader(_cookies!, origin: origin);
+            final authHeader = YtmAccountService.buildAuthorizationHeader(
+                _cookies!,
+                origin: origin);
             if (authHeader != null) {
               headers['Authorization'] = authHeader;
             }

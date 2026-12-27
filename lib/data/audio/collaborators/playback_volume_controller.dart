@@ -215,8 +215,8 @@ class PlaybackVolumeController {
       try {
         await player.setVolume(clamped);
       } catch (e, st) {
-      ErrorLogger.logSwallowed('PlaybackVolumeController.applyVolume', e, st);
-    }
+        ErrorLogger.logSwallowed('PlaybackVolumeController.applyVolume', e, st);
+      }
       return;
     }
 

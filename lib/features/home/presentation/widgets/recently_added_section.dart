@@ -282,9 +282,9 @@ class _RecentlyAddedSectionState extends State<RecentlyAddedSection> {
           ),
         );
 
-        final mainAxisExtent = (72.0 *
-                MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5))
-            .roundToDouble();
+        final mainAxisExtent =
+            (72.0 * MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5))
+                .roundToDouble();
 
         Widget buildSongItem(BuildContext context, int index) {
           if (index >= songs.length) {

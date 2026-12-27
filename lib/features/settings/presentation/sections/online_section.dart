@@ -36,7 +36,8 @@ mixin SettingsOnlineSection
                         context.l10n.connectYtmAccount,
                         context.l10n.connectYtmSubtitle,
                         onTap: () async {
-                          final ok = await YtmLoginMethodPickerSheet.show(context);
+                          final ok =
+                              await YtmLoginMethodPickerSheet.show(context);
                           if (ok == true && context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(

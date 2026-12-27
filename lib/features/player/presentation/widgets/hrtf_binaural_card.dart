@@ -160,7 +160,8 @@ class _HrtfBinauralCardState extends State<HrtfBinauralCard> {
         sofaPath: _sofaPath,
       );
     } catch (e, st) {
-      ErrorLogger.logSwallowed('_HrtfBinauralCardState._updateElevation', e, st);
+      ErrorLogger.logSwallowed(
+          '_HrtfBinauralCardState._updateElevation', e, st);
     }
   }
 

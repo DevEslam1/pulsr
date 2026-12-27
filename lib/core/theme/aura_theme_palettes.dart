@@ -44,16 +44,26 @@ class PulsrPalette extends ThemeExtension<PulsrPalette> {
         surfaceElevated =
             surfaceElevated ?? (isDark ? surfaceContainerHigh : surface),
         surfaceOverlay = surfaceOverlay ??
-            (isDark ? AppColors.paletteSurfaceOverlayDark : AppColors.paletteSurfaceOverlayLight),
+            (isDark
+                ? AppColors.paletteSurfaceOverlayDark
+                : AppColors.paletteSurfaceOverlayLight),
         scrimLight = scrimLight ??
-            (isDark ? AppColors.paletteScrimLightDark : AppColors.paletteScrimLightLight),
+            (isDark
+                ? AppColors.paletteScrimLightDark
+                : AppColors.paletteScrimLightLight),
         scrimMedium = scrimMedium ??
-            (isDark ? AppColors.paletteScrimMediumDark : AppColors.paletteScrimMediumLight),
+            (isDark
+                ? AppColors.paletteScrimMediumDark
+                : AppColors.paletteScrimMediumLight),
         scrimHeavy = scrimHeavy ??
-            (isDark ? AppColors.paletteScrimHeavyDark : AppColors.paletteScrimHeavyLight),
+            (isDark
+                ? AppColors.paletteScrimHeavyDark
+                : AppColors.paletteScrimHeavyLight),
         borderSubtle = borderSubtle ?? hairline,
         borderStrong = borderStrong ??
-            (isDark ? AppColors.paletteBorderStrongDark : AppColors.paletteBorderStrongLight),
+            (isDark
+                ? AppColors.paletteBorderStrongDark
+                : AppColors.paletteBorderStrongLight),
         accentSoft = accentSoft ?? accentContainer,
         successSoft = successSoft ?? AppColors.paletteSuccessSoft,
         errorSoft = errorSoft ?? AppColors.paletteErrorSoft,

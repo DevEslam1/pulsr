@@ -92,7 +92,8 @@ class _WaveformSeekBarState extends State<WaveformSeekBar> {
         markers.add(seg.end.inMilliseconds.toDouble());
       }
     } catch (e, st) {
-      ErrorLogger.logSwallowed('_WaveformSeekBarState._checkHapticBoundaries', e, st);
+      ErrorLogger.logSwallowed(
+          '_WaveformSeekBarState._checkHapticBoundaries', e, st);
     }
 
     final minV = math.min(oldVal, newVal);

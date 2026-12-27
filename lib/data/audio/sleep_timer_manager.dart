@@ -751,8 +751,9 @@ class SleepTimerManager {
       try {
         curvePlayer.dspClearGainCurve().catchError((_) => false);
       } catch (e, st) {
-      ErrorLogger.logSwallowed('SleepTimerManager.dispose.clearGainCurve', e, st);
-    }
+        ErrorLogger.logSwallowed(
+            'SleepTimerManager.dispose.clearGainCurve', e, st);
+      }
     }
     _nativeCurveArmed = false;
     _nativeCurveArming = false;

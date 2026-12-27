@@ -109,8 +109,8 @@ class _DeviceProfilesSectionState extends State<DeviceProfilesSection> {
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
-          content: Text(
-              l10n.appliedProfileTpl(profile.name, device.deviceLabel))),
+          content:
+              Text(l10n.appliedProfileTpl(profile.name, device.deviceLabel))),
     );
   }
 

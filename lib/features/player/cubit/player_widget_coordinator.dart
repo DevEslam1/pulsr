@@ -97,28 +97,28 @@ class PlayerWidgetCoordinator {
     try {
       unawaited(_widgetService
           ?.updateNowPlaying(
-            song: s.currentSong,
-            isPlaying: s.isPlaying,
-            position: s.position,
-            duration: s.duration,
-            isFavorite: s.currentSong?.isFavorite ?? false,
-            isShuffle: s.isShuffle,
-            repeatMode: switch (s.repeatMode) {
-              PlayerRepeatMode.one => 'one',
-              PlayerRepeatMode.all => 'all',
-              PlayerRepeatMode.off => 'off',
-            },
-            nextQueueTitles: nextTitles(s, queueVersion),
-            queueCover: queueCover,
-          )
+        song: s.currentSong,
+        isPlaying: s.isPlaying,
+        position: s.position,
+        duration: s.duration,
+        isFavorite: s.currentSong?.isFavorite ?? false,
+        isShuffle: s.isShuffle,
+        repeatMode: switch (s.repeatMode) {
+          PlayerRepeatMode.one => 'one',
+          PlayerRepeatMode.all => 'all',
+          PlayerRepeatMode.off => 'off',
+        },
+        nextQueueTitles: nextTitles(s, queueVersion),
+        queueCover: queueCover,
+      )
           .catchError((Object e, StackTrace st) {
-            ErrorLogger.log(
-              'Failed to update home screen widget now playing',
-              error: e,
-              stackTrace: st,
-              category: 'PlayerWidgetCoordinator',
-            );
-          }));
+        ErrorLogger.log(
+          'Failed to update home screen widget now playing',
+          error: e,
+          stackTrace: st,
+          category: 'PlayerWidgetCoordinator',
+        );
+      }));
     } catch (e, st) {
       ErrorLogger.log(
         'Failed to dispatch home screen widget now playing update',
@@ -142,18 +142,18 @@ class PlayerWidgetCoordinator {
     try {
       unawaited(_widgetService
           ?.updateProgress(
-            isPlaying: s.isPlaying,
-            position: s.position,
-            duration: s.duration,
-          )
+        isPlaying: s.isPlaying,
+        position: s.position,
+        duration: s.duration,
+      )
           .catchError((Object e, StackTrace st) {
-            ErrorLogger.log(
-              'Failed to update home screen widget progress',
-              error: e,
-              stackTrace: st,
-              category: 'PlayerWidgetCoordinator',
-            );
-          }));
+        ErrorLogger.log(
+          'Failed to update home screen widget progress',
+          error: e,
+          stackTrace: st,
+          category: 'PlayerWidgetCoordinator',
+        );
+      }));
     } catch (e, st) {
       ErrorLogger.log(
         'Failed to dispatch home screen widget progress update',

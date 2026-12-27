@@ -171,9 +171,8 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
             backgroundColor: p.surfaceContainerHigh,
             foregroundColor: allFavorited ? p.favorite : p.textPrimary,
             side: BorderSide(
-              color: p.isDark
-                  ? Colors.white.withValues(alpha: 0.07)
-                  : p.hairline,
+              color:
+                  p.isDark ? Colors.white.withValues(alpha: 0.07) : p.hairline,
             ),
             shape: RoundedRectangleBorder(
               borderRadius: AppRadii.r14All,
@@ -201,9 +200,8 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
             backgroundColor: p.surfaceContainerHigh,
             foregroundColor: p.textPrimary,
             side: BorderSide(
-              color: p.isDark
-                  ? Colors.white.withValues(alpha: 0.07)
-                  : p.hairline,
+              color:
+                  p.isDark ? Colors.white.withValues(alpha: 0.07) : p.hairline,
             ),
             shape: RoundedRectangleBorder(
               borderRadius: AppRadii.r14All,
@@ -430,10 +428,8 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
     final stats =
         '${context.l10n.tracksCount(songs.length)} • ${_formatTotalDuration(totalDurationMs)}';
     if (songs.isEmpty) return stats;
-    final artists = songs
-        .map((s) => s.artist.trim())
-        .where((a) => a.isNotEmpty)
-        .toSet();
+    final artists =
+        songs.map((s) => s.artist.trim()).where((a) => a.isNotEmpty).toSet();
     if (artists.length == 1) {
       return '${artists.first} • $stats';
     }
@@ -451,9 +447,8 @@ extension _FolderDetailWidgets on _FolderDetailScreenState {
     final albumTrimmed = song.album.trim();
     final showAlbumInSubtitle = albumTrimmed.isNotEmpty &&
         albumTrimmed.toLowerCase() != folderNameLower;
-    final subtitleText = showAlbumInSubtitle
-        ? '${song.artist} • $albumTrimmed'
-        : song.artist;
+    final subtitleText =
+        showAlbumInSubtitle ? '${song.artist} • $albumTrimmed' : song.artist;
     final hasExplicitArtwork =
         (song.remoteArtworkUrl != null && song.remoteArtworkUrl!.isNotEmpty) ||
             (song.artworkUri != null && song.artworkUri!.isNotEmpty);

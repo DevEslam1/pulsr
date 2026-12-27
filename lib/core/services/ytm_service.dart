@@ -826,7 +826,6 @@ class YtmService {
     return winner.future;
   }
 
-
   Future<List<YtmTrack>> _searchInnertube(String query,
       {int limit = 30}) async {
     return _innertubePostTracks('search', {'query': query}, limit: limit);

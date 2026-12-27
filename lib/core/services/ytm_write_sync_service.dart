@@ -121,7 +121,8 @@ class YtmWriteSyncService {
     List<String> videoIds,
   ) async {
     final cleanPlaylistId = _stripVlPrefix(playlistId);
-    final ids = videoIds.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    final ids =
+        videoIds.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
     if (cleanPlaylistId.isEmpty || ids.isEmpty) return false;
     if (await NetworkAccessGuard.isBlocked(category: 'YtmWriteSync')) {
       return false;
@@ -186,9 +187,8 @@ class YtmWriteSyncService {
     }
     if (!_account.isLoggedIn) return false;
 
-    final endpoint = subscribe
-        ? 'subscription/subscribe'
-        : 'subscription/unsubscribe';
+    final endpoint =
+        subscribe ? 'subscription/subscribe' : 'subscription/unsubscribe';
     final body = <String, dynamic>{
       'context': _buildContext(),
       'channelIds': [cleanChannel],
@@ -220,9 +220,8 @@ class YtmWriteSyncService {
         'contentCheckOk': true,
         'racyCheckOk': true,
       });
-      final trackingUrl =
-          json?['playbackTracking']?['videostatsPlaybackUrl']?['baseUrl']
-              as String?;
+      final trackingUrl = json?['playbackTracking']?['videostatsPlaybackUrl']
+          ?['baseUrl'] as String?;
       if (trackingUrl == null || trackingUrl.isEmpty) return;
 
       final uri = Uri.tryParse(trackingUrl);
@@ -251,7 +250,8 @@ class YtmWriteSyncService {
         if (headers == null) return;
         req.headers.addAll(headers);
       }
-      final streamed = await _http.send(req).timeout(const Duration(seconds: 8));
+      final streamed =
+          await _http.send(req).timeout(const Duration(seconds: 8));
       await streamed.stream.drain<void>();
     } catch (e, st) {
       ErrorLogger.log(
@@ -394,7 +394,9 @@ class YtmWriteSyncService {
   static String _generateCpn(String seed) {
     const alphabet =
         'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-    final hash = sha1.convert(utf8.encode('$seed:${DateTime.now().microsecondsSinceEpoch}')).bytes;
+    final hash = sha1
+        .convert(utf8.encode('$seed:${DateTime.now().microsecondsSinceEpoch}'))
+        .bytes;
     final buf = StringBuffer();
     for (var i = 0; i < 16; i++) {
       buf.write(alphabet[hash[i] % alphabet.length]);

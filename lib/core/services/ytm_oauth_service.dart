@@ -434,8 +434,8 @@ class YtmOAuthService {
         await _storage.delete(key: _keyRefresh);
         await _storage.delete(key: _keyExpiry);
       } catch (e, st) {
-      ErrorLogger.logSwallowed('YtmOAuthService._clearTokens', e, st);
-    }
+        ErrorLogger.logSwallowed('YtmOAuthService._clearTokens', e, st);
+      }
     });
   }
 

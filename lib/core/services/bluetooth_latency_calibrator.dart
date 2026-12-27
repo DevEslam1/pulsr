@@ -97,8 +97,9 @@ class BluetoothLatencyCalibrator {
             taken++;
           }
         } catch (e, st) {
-      ErrorLogger.logSwallowed('BluetoothLatencyCalibrator.calibrate', e, st);
-    }
+          ErrorLogger.logSwallowed(
+              'BluetoothLatencyCalibrator.calibrate', e, st);
+        }
       }
       if (vals.isNotEmpty) {
         vals.sort();

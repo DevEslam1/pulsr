@@ -66,9 +66,7 @@ abstract class AppBlur {
 
   /// Returns `true` when backdrop/image blur is allowed for the current frame.
   static bool canBlur(BuildContext context, {bool enableBlur = true}) {
-    if (!enableBlur ||
-        !GpuBudget.shouldUseLiveBlur ||
-        isBlurDisabled) {
+    if (!enableBlur || !GpuBudget.shouldUseLiveBlur || isBlurDisabled) {
       return false;
     }
     // Suspend live BackdropFilter / ImageFilter.blur passes on routes covered

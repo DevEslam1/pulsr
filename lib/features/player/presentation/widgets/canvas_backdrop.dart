@@ -245,8 +245,11 @@ class _CanvasBackdropState extends State<CanvasBackdrop>
         try {
           await controller.dispose();
         } catch (disposeErr, disposeSt) {
-          ErrorLogger.log('Failed to dispose Canvas VideoPlayerController after init error',
-              error: disposeErr, stackTrace: disposeSt, category: 'CanvasBackdrop');
+          ErrorLogger.log(
+              'Failed to dispose Canvas VideoPlayerController after init error',
+              error: disposeErr,
+              stackTrace: disposeSt,
+              category: 'CanvasBackdrop');
         }
       }
       ErrorLogger.log('Canvas VideoPlayerController initialization failed',

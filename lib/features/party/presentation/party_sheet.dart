@@ -323,7 +323,8 @@ class _PartySheetState extends State<PartySheet> {
                             _partyService.inParty) ...[
                           const SizedBox(width: AppSpacing.xs),
                           TextButton.icon(
-                            key: const ValueKey<String>('party_retry_reconnect'),
+                            key:
+                                const ValueKey<String>('party_retry_reconnect'),
                             onPressed: () {
                               PulsrHaptics.lightImpact();
                               _partyService.retryReconnect();
@@ -731,30 +732,30 @@ class _PartySheetState extends State<PartySheet> {
               child: Row(
                 children: [
                   ExcludeSemantics(
-                    child: member.avatarUrl != null &&
-                            member.avatarUrl!.isNotEmpty
-                        ? ClipOval(
-                            child: CachedArtwork(
-                              id: 0,
-                              remoteUrl: member.avatarUrl,
-                              size: 36,
-                              borderRadius: 18,
-                              fallbackIcon: Icons.person_rounded,
-                            ),
-                          )
-                        : CircleAvatar(
-                            radius: 18,
-                            backgroundColor: p.surfaceContainerHigh,
-                            child: Text(
-                              member.displayName.isNotEmpty
-                                  ? member.displayName[0].toUpperCase()
-                                  : '?',
-                              style: TextStyle(
-                                color: p.textPrimary,
-                                fontWeight: FontWeight.w800,
+                    child:
+                        member.avatarUrl != null && member.avatarUrl!.isNotEmpty
+                            ? ClipOval(
+                                child: CachedArtwork(
+                                  id: 0,
+                                  remoteUrl: member.avatarUrl,
+                                  size: 36,
+                                  borderRadius: 18,
+                                  fallbackIcon: Icons.person_rounded,
+                                ),
+                              )
+                            : CircleAvatar(
+                                radius: 18,
+                                backgroundColor: p.surfaceContainerHigh,
+                                child: Text(
+                                  member.displayName.isNotEmpty
+                                      ? member.displayName[0].toUpperCase()
+                                      : '?',
+                                  style: TextStyle(
+                                    color: p.textPrimary,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(

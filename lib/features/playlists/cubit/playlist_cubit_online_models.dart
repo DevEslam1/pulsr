@@ -1,6 +1,5 @@
 part of 'playlist_cubit.dart';
 
-
 enum YtmFetchStatus { idle, loading, error, done }
 
 /// A single fetched online (YouTube Music) playlist held in memory.

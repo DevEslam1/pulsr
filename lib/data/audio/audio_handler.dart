@@ -607,9 +607,8 @@ class PulsrAudioHandler extends BaseAudioHandler
     if (!Platform.isAndroid || _lastPlaybackTilePlaying == playing) return;
     _lastPlaybackTilePlaying = playing;
     try {
-      const MethodChannel(PulsrChannels.playbackTile)
-          .invokeMethod<bool>('setPlaying', {'playing': playing})
-          .catchError((Object _) => false);
+      const MethodChannel(PulsrChannels.playbackTile).invokeMethod<bool>(
+          'setPlaying', {'playing': playing}).catchError((Object _) => false);
     } catch (e, st) {
       ErrorLogger.logSwallowed('PulsrAudioHandler._syncPlaybackTile', e, st);
     }
@@ -2019,7 +2018,8 @@ class PulsrAudioHandler extends BaseAudioHandler
         scaled = (scaled * factor).clamp(0.0, 1.0);
       }
     } catch (e, st) {
-      ErrorLogger.logSwallowed('PulsrAudioHandler._calculateReplayGainVolume', e, st);
+      ErrorLogger.logSwallowed(
+          'PulsrAudioHandler._calculateReplayGainVolume', e, st);
     }
     if (dvc && song.id == currentSong?.id) {
       unawaited(_pushDvcGain(_volume));
@@ -2783,7 +2783,8 @@ class PulsrAudioHandler extends BaseAudioHandler
     try {
       await saveCurrentPositionImmediate();
     } catch (e, st) {
-      ErrorLogger.logSwallowed('PulsrAudioHandler.onTaskRemoved.savePosition', e, st);
+      ErrorLogger.logSwallowed(
+          'PulsrAudioHandler.onTaskRemoved.savePosition', e, st);
     }
   }
 

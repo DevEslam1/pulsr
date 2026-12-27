@@ -38,7 +38,8 @@ class AudioMemoryManager {
         return;
       }
     } catch (e, st) {
-      ErrorLogger.logSwallowed('AudioMemoryManager.adaptBudgetToSystemRam', e, st);
+      ErrorLogger.logSwallowed(
+          'AudioMemoryManager.adaptBudgetToSystemRam', e, st);
     }
     maxPreloadBudgetBytes = computeAdaptiveBudget();
   }

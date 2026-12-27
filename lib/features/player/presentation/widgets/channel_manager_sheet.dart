@@ -89,8 +89,8 @@ class _ChannelManagerSheetState extends State<ChannelManagerSheet> {
       final enabled = prefs.getBool(PrefsKeys.channelManagerEnabled) ?? false;
       final count = (prefs.getInt(PrefsKeys.channelManagerChannelCount) ??
               ChannelManagerSheet.minChannels)
-          .clamp(ChannelManagerSheet.minChannels,
-              ChannelManagerSheet.maxChannels);
+          .clamp(
+              ChannelManagerSheet.minChannels, ChannelManagerSheet.maxChannels);
       final trims = _decodeList(
         prefs.getString(PrefsKeys.channelManagerTrims),
         ChannelManagerSheet.minTrimDb,
@@ -146,8 +146,7 @@ class _ChannelManagerSheetState extends State<ChannelManagerSheet> {
   Future<void> _persistAndPushChannel(int ch) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-          PrefsKeys.channelManagerTrims, json.encode(_trims));
+      await prefs.setString(PrefsKeys.channelManagerTrims, json.encode(_trims));
       await prefs.setString(
           PrefsKeys.channelManagerDelays, json.encode(_delays));
       await _channel.setChannelManagerChannel(
@@ -173,8 +172,7 @@ class _ChannelManagerSheetState extends State<ChannelManagerSheet> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(PrefsKeys.channelManagerEnabled, false);
       await prefs.setInt(PrefsKeys.channelManagerChannelCount, _channelCount);
-      await prefs.setString(
-          PrefsKeys.channelManagerTrims, json.encode(_trims));
+      await prefs.setString(PrefsKeys.channelManagerTrims, json.encode(_trims));
       await prefs.setString(
           PrefsKeys.channelManagerDelays, json.encode(_delays));
       await _channel.setChannelManagerEnabled(false,
@@ -248,8 +246,8 @@ class _ChannelManagerSheetState extends State<ChannelManagerSheet> {
             else
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsetsDirectional.fromSTEB(
-                      AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.md),
+                  padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.md,
+                      AppSpacing.xs, AppSpacing.md, AppSpacing.md),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

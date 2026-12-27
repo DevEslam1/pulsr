@@ -21,7 +21,8 @@ extension _YtmAccountRequest on YtmAccountService {
     if (_cookies != null && _cookies!.isNotEmpty) {
       headers['x-goog-authuser'] = '0';
       headers['Cookie'] = _cookies!;
-      final authHeader = YtmAccountService.buildAuthorizationHeader(_cookies!, origin: origin);
+      final authHeader =
+          YtmAccountService.buildAuthorizationHeader(_cookies!, origin: origin);
       if (authHeader != null) {
         headers['Authorization'] = authHeader;
       }
@@ -77,7 +78,8 @@ extension _YtmAccountRequest on YtmAccountService {
     if (jar == null || jar.isEmpty) return headers;
     final origin =
         headers['x-origin'] ?? headers['Origin'] ?? 'https://music.youtube.com';
-    final fresh = YtmAccountService.buildAuthorizationHeader(jar, origin: origin);
+    final fresh =
+        YtmAccountService.buildAuthorizationHeader(jar, origin: origin);
     if (fresh == null) return headers;
     final visitorId = _sessionVisitorData;
     return {

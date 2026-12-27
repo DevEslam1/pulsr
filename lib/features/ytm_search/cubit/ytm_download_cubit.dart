@@ -176,7 +176,8 @@ class YtmDownloadCubit extends PulsrCubit<YtmDownloadState> {
       if (isCanceling ||
           (_canceledVideoIds.contains(task.videoId) &&
               task.status != DownloadStatus.queued)) {
-        final nextItem = const YtDownloadItem(status: YtDownloadStatus.canceled);
+        final nextItem =
+            const YtDownloadItem(status: YtDownloadStatus.canceled);
         mapped[task.videoId] = nextItem;
         if (prev.status != YtDownloadStatus.canceled) {
           hasStatusTransition = true;

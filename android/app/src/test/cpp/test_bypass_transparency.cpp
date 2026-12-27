@@ -351,7 +351,7 @@ int main() {
         engine->setSampleRate(48000.0);
         engine->setAutoDegradeMonitorEnabled(false);
         engine->publishParams(snap);
-        const auto input = makeSignal(frames, channels);
+        const auto input = makeLoopSignal(frames, channels);
         for (int b = 0; b < 40; ++b) {
             auto work = input;
             engine->processInterleaved(work.data(), frames, channels);
@@ -466,15 +466,16 @@ int main() {
         eqSnap->eq.bands[0].q = 1.0;
         engine->publishParams(eqSnap);
         std::vector<float> work;
+        const auto loopInput = makeLoopSignal(frames, channels);
         for (int b = 0; b < 8; ++b) {
-            work = makeSignal(frames, channels);
+            work = loopInput;
             engine->processInterleaved(work.data(), frames, channels);
         }
         check(!engine->isLowPowerBypassed(), "active EQ keeps low-power bypass disengaged");
 
         engine->triggerStageAutoDegrade(STAGE_EQ);
         for (int b = 0; b < 16; ++b) {
-            work = makeSignal(frames, channels);
+            work = loopInput;
             engine->processInterleaved(work.data(), frames, channels);
         }
         check(!engine->eq().isRamping(),
@@ -488,7 +489,7 @@ int main() {
         cleanSnap->lowPower.enabled = true;
         engine->publishParams(cleanSnap);
         for (int b = 0; b < 24; ++b) {
-            work = makeSignal(frames, channels);
+            work = loopInput;
             engine->processInterleaved(work.data(), frames, channels);
         }
         check(engine->isLowPowerBypassed(),

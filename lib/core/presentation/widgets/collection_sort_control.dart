@@ -57,9 +57,7 @@ class CollectionSortControl<T> extends StatelessWidget {
         color: p.surfaceContainer,
         borderRadius: AppRadii.r12All,
         border: Border.all(
-          color: p.isDark
-              ? Colors.white.withValues(alpha: 0.07)
-              : p.hairline,
+          color: p.isDark ? Colors.white.withValues(alpha: 0.07) : p.hairline,
         ),
       ),
       child: Material(

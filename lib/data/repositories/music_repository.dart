@@ -1531,7 +1531,6 @@ class MusicRepository
     }
     return companions;
   }
-
 }
 
 String _normalizeDirPath(String path) {
@@ -1548,4 +1547,3 @@ String _parentDirPath(String path) {
   final i = slash > backslash ? slash : backslash;
   return i <= 0 ? path : path.substring(0, i);
 }
-

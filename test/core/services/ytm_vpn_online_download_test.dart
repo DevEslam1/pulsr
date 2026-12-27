@@ -31,7 +31,8 @@ void _mockYtmChannel(Future<Object?> Function(MethodCall call) handler) {
 
 Map<String, Object?> _nativeStreamPayload({
   String videoId = 'dQw4w9WgXcQ',
-  String url = 'https://rr1---sn-vpn.googlevideo.com/videoplayback?expire=4102444800',
+  String url =
+      'https://rr1---sn-vpn.googlevideo.com/videoplayback?expire=4102444800',
   String activeClient = 'ANDROID_VR',
 }) =>
     {
@@ -64,7 +65,8 @@ void main() {
   });
 
   group('Online Mode + VPN (Logged Out / Guest)', () {
-    test('resolves stream via native extractor while VPN is active and caches it',
+    test(
+        'resolves stream via native extractor while VPN is active and caches it',
         () async {
       final calls = <MethodCall>[];
       _mockYtmChannel((call) async {
@@ -85,7 +87,8 @@ void main() {
       expect(urlCache.get('guestVpn001', quality: 'high'), isNotNull);
     });
 
-    test('handleNetworkChange clears URL cache, bot cooldown, circuit breaker, and native caches',
+    test(
+        'handleNetworkChange clears URL cache, bot cooldown, circuit breaker, and native caches',
         () async {
       var nativeClearCount = 0;
       _mockYtmChannel((call) async {
@@ -120,7 +123,8 @@ void main() {
       expect(service.breaker.shouldAllow(YtmBlockSignal.ipBlocked), isTrue);
     });
 
-    test('forceRefresh after in-place VPN country switch lifts stale bot cooldown and forwards forceRefresh to native',
+    test(
+        'forceRefresh after in-place VPN country switch lifts stale bot cooldown and forwards forceRefresh to native',
         () async {
       var attempt = 0;
       var nativeClearCalls = 0;
@@ -143,7 +147,8 @@ void main() {
           }
           return _nativeStreamPayload(
             videoId: 'vpnCountry1',
-            url: 'https://rr2---sn-newcountry.googlevideo.com/videoplayback?expire=4102444800',
+            url:
+                'https://rr2---sn-newcountry.googlevideo.com/videoplayback?expire=4102444800',
           );
         }
         return null;
@@ -172,7 +177,8 @@ void main() {
   });
 
   group('Online Mode + VPN (Logged In)', () {
-    test('uses Tier-1 account-bound stream when logged in with dataSyncId on VPN',
+    test(
+        'uses Tier-1 account-bound stream when logged in with dataSyncId on VPN',
         () async {
       final account = _MockAccountService();
       when(() => account.isLoggedIn).thenReturn(true);
@@ -180,7 +186,8 @@ void main() {
       when(() => account.resolvePlayerStream('loggedInVpn1', quality: 'high'))
           .thenAnswer((_) async => YtmStream(
                 videoId: 'loggedInVpn1',
-                url: 'https://rr3---sn-auth.googlevideo.com/videoplayback?expire=4102444800',
+                url:
+                    'https://rr3---sn-auth.googlevideo.com/videoplayback?expire=4102444800',
                 mimeType: 'audio/mp4',
                 container: 'm4a',
                 bitrateKbps: 256,
@@ -204,7 +211,8 @@ void main() {
       expect(stream.bitrateKbps, 256);
     });
 
-    test('falls back cleanly to native extractor when logged-in Tier-1 hits auth failure on VPN',
+    test(
+        'falls back cleanly to native extractor when logged-in Tier-1 hits auth failure on VPN',
         () async {
       final account = _MockAccountService();
       when(() => account.isLoggedIn).thenReturn(true);
@@ -231,7 +239,8 @@ void main() {
   });
 
   group('Downloads + VPN (Policy & Logged-in / Logged-out)', () {
-    test('downloadPolicyBlock respects Wi-Fi Only over VPN via underlying Wi-Fi check',
+    test(
+        'downloadPolicyBlock respects Wi-Fi Only over VPN via underlying Wi-Fi check',
         () async {
       SharedPreferences.setMockInitialValues({'setting_wifi_only_mode': true});
 
@@ -259,9 +268,11 @@ void main() {
       expect(blocked!.message, contains('Wi-Fi Only'));
     });
 
-    test('downloadPolicyBlock blocks downloads when Offline Only mode is active',
+    test(
+        'downloadPolicyBlock blocks downloads when Offline Only mode is active',
         () async {
-      SharedPreferences.setMockInitialValues({'setting_offline_only_mode': true});
+      SharedPreferences.setMockInitialValues(
+          {'setting_offline_only_mode': true});
       final ytm = YtmService();
       final dl = YtDownloadService(
         HttpClient(),

@@ -56,9 +56,7 @@ extension _EqShellHeader on _EqualizerSheetState {
                     : p.accent,
                 size: 20),
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(
-                minWidth: 40,
-                minHeight: 40),
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
             onPressed: dspBlockedGlobal != null
                 ? null
                 : () => _resetAllDspDefaults(context, cubit),
@@ -84,9 +82,7 @@ extension _EqShellHeader on _EqualizerSheetState {
               ],
             ),
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(
-                minWidth: 40,
-                minHeight: 40),
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
             onPressed: () {
               PulsrHaptics.selectionClick();
               if (state.currentSong != null) {
@@ -269,9 +265,8 @@ extension _EqShellHeader on _EqualizerSheetState {
                                 fontWeight: !isStudio
                                     ? FontWeight.w700
                                     : FontWeight.w600,
-                                color: !isStudio
-                                    ? p.textPrimary
-                                    : p.textSecondary,
+                                color:
+                                    !isStudio ? p.textPrimary : p.textSecondary,
                               ),
                             ),
                           ),

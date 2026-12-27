@@ -137,8 +137,8 @@ extension PlayerDspFollowRate on PlayerDspController {
           await _settingsCubit!
               .syncTapSrcRate(trackSampleRate: song.sampleRate ?? 0);
         } on NoSuchMethodError catch (e, st) {
-      ErrorLogger.logSwallowed('PlayerDspFollowRate.syncTapSrcRate', e, st);
-    }
+          ErrorLogger.logSwallowed('PlayerDspFollowRate.syncTapSrcRate', e, st);
+        }
         if (_isClosed() || _isStaleFollowRequest(song)) return;
         final following = settings.strictBitPerfect ||
             (settings.outputFormatNegotiationEnabled &&

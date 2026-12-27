@@ -1214,8 +1214,8 @@ class AuraTheme {
           fontSize: AppFontSize.label,
           fontWeight: FontWeight.w500,
         ),
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(tileR)),
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(tileR)),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: isDark ? p.surfaceContainerHigh : p.surfaceElevated,
@@ -1305,8 +1305,8 @@ class AuraTheme {
         inactiveTrackColor: (p.isDark ? Colors.white : Colors.black)
             .withValues(alpha: isHighContrast ? 0.36 : 0.14),
         disabledActiveTrackColor: p.accent.withValues(alpha: 0.35),
-        disabledInactiveTrackColor: (p.isDark ? Colors.white : Colors.black)
-            .withValues(alpha: 0.07),
+        disabledInactiveTrackColor:
+            (p.isDark ? Colors.white : Colors.black).withValues(alpha: 0.07),
         thumbColor: Colors.transparent,
         disabledThumbColor: Colors.transparent,
         overlayColor: Colors.transparent,
@@ -1672,8 +1672,10 @@ class _PulsrAppleCapsuleSliderTrackShape extends SliderTrackShape
     final isRtl = textDirection == TextDirection.rtl;
     final clampedX = thumbCenter.dx.clamp(trackRect.left, trackRect.right);
     final activeRect = isRtl
-        ? Rect.fromLTRB(clampedX, trackRect.top, trackRect.right, trackRect.bottom)
-        : Rect.fromLTRB(trackRect.left, trackRect.top, clampedX, trackRect.bottom);
+        ? Rect.fromLTRB(
+            clampedX, trackRect.top, trackRect.right, trackRect.bottom)
+        : Rect.fromLTRB(
+            trackRect.left, trackRect.top, clampedX, trackRect.bottom);
 
     if (activeRect.width > 0.5) {
       final activeRRect = RRect.fromRectAndRadius(activeRect, radius);

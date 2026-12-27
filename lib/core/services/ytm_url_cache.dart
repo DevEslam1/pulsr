@@ -365,7 +365,8 @@ class YtmUrlCache {
         });
       }
       final payload = jsonEncode(list);
-      final uniqueSuffix = '${DateTime.now().microsecondsSinceEpoch}_$generation';
+      final uniqueSuffix =
+          '${DateTime.now().microsecondsSinceEpoch}_$generation';
       tempFile = File('${file.path}.$uniqueSuffix.tmp');
       await tempFile.writeAsString(payload, flush: true);
       if (_mutationGeneration != generation) {

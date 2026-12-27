@@ -447,12 +447,16 @@ class FtpSession {
           ? 'anonymous'
           : configuredUser;
       final pass = _password ?? '';
-      if (user.contains('\r') || user.contains('\n') || user.contains('\u0000')) {
+      if (user.contains('\r') ||
+          user.contains('\n') ||
+          user.contains('\u0000')) {
         throw ArgumentError(
           'FTP username must not contain CR, LF, or NUL characters.',
         );
       }
-      if (pass.contains('\r') || pass.contains('\n') || pass.contains('\u0000')) {
+      if (pass.contains('\r') ||
+          pass.contains('\n') ||
+          pass.contains('\u0000')) {
         throw ArgumentError(
           'FTP password must not contain CR, LF, or NUL characters.',
         );

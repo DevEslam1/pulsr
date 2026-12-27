@@ -163,8 +163,7 @@ class GlassContainer extends StatelessWidget {
             : null);
 
     final isHighContrast =
-        (MediaQuery.maybeHighContrastOf(context) ?? false) ||
-            p.isHighContrast;
+        (MediaQuery.maybeHighContrastOf(context) ?? false) || p.isHighContrast;
 
     // Apply the user's Glass Intensity (0 = solid, 1 = full glass) and
     // preset opacity so glass surfaces respond live to user settings.

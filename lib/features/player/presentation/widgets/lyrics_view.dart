@@ -429,7 +429,8 @@ class _LyricsViewState extends State<LyricsView> {
         try {
           pos = context.read<PlayerCubit>().state.position;
         } catch (e, st) {
-          ErrorLogger.log('Failed to read player position for lyrics', error: e, stackTrace: st, category: 'Lyrics');
+          ErrorLogger.log('Failed to read player position for lyrics',
+              error: e, stackTrace: st, category: 'Lyrics');
         }
       }
       if (pos != null) _updateProgress(pos);
@@ -445,7 +446,6 @@ class _LyricsViewState extends State<LyricsView> {
   }
 
   void _setState(VoidCallback fn) => setState(fn);
-
 
   @override
   Widget build(BuildContext context) {
@@ -466,7 +466,8 @@ class _LyricsViewState extends State<LyricsView> {
       });
       _syncManualOffset(songKey);
     } catch (e, st) {
-      ErrorLogger.log('Failed to sync manual lyrics offset', error: e, stackTrace: st, category: 'Lyrics');
+      ErrorLogger.log('Failed to sync manual lyrics offset',
+          error: e, stackTrace: st, category: 'Lyrics');
     }
 
     if (widget.isLoading) {
@@ -527,7 +528,8 @@ class _LyricsViewState extends State<LyricsView> {
                             try {
                               context.read<PlayerCubit>().refreshLyrics();
                             } catch (e, st) {
-                              ErrorLogger.log('Failed to refresh lyrics on tap', error: e, stackTrace: st, category: 'Lyrics');
+                              ErrorLogger.log('Failed to refresh lyrics on tap',
+                                  error: e, stackTrace: st, category: 'Lyrics');
                             }
                           },
                           child: Ink(
@@ -564,7 +566,11 @@ class _LyricsViewState extends State<LyricsView> {
                         try {
                           context.read<PlayerCubit>().refreshLyrics();
                         } catch (e, st) {
-                          ErrorLogger.log('Failed to refresh lyrics on button press', error: e, stackTrace: st, category: 'Lyrics');
+                          ErrorLogger.log(
+                              'Failed to refresh lyrics on button press',
+                              error: e,
+                              stackTrace: st,
+                              category: 'Lyrics');
                         }
                       },
                       icon: const Icon(Icons.refresh_rounded, size: 16),
@@ -604,7 +610,11 @@ class _LyricsViewState extends State<LyricsView> {
             try {
               curPos = context.read<PlayerCubit>().state.position;
             } catch (e, st) {
-              ErrorLogger.log('Failed to read current position for lyrics gesture', error: e, stackTrace: st, category: 'Lyrics');
+              ErrorLogger.log(
+                  'Failed to read current position for lyrics gesture',
+                  error: e,
+                  stackTrace: st,
+                  category: 'Lyrics');
             }
           }
           if (curPos != null) {
@@ -614,7 +624,8 @@ class _LyricsViewState extends State<LyricsView> {
         child: content,
       );
     } catch (e, st) {
-      ErrorLogger.log('Failed to wrap lyrics view with PlayerCubit listener', error: e, stackTrace: st, category: 'Lyrics');
+      ErrorLogger.log('Failed to wrap lyrics view with PlayerCubit listener',
+          error: e, stackTrace: st, category: 'Lyrics');
     }
 
     // When currentPosition is not explicitly passed, listen to PlayerCubit position ticks
@@ -636,7 +647,8 @@ class _LyricsViewState extends State<LyricsView> {
           child: content,
         );
       } catch (e, st) {
-        ErrorLogger.log('Failed to wrap lyrics view with fallback handler', error: e, stackTrace: st, category: 'Lyrics');
+        ErrorLogger.log('Failed to wrap lyrics view with fallback handler',
+            error: e, stackTrace: st, category: 'Lyrics');
       }
     }
 

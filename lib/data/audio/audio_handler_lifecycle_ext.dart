@@ -43,7 +43,8 @@ extension _PulsrAudioLifecycleExt on PulsrAudioHandler {
     try {
       await saveCurrentPositionImmediate();
     } catch (e, st) {
-      ErrorLogger.log('Failed to save current position immediately during stop', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to save current position immediately during stop',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     // Release the DSD alt setting only after the position is persisted; the
     // session is the position source while it owns the DAC.
@@ -91,7 +92,8 @@ extension _PulsrAudioLifecycleExt on PulsrAudioHandler {
       final session = await AudioSession.instance;
       await session.setActive(false);
     } catch (e, st) {
-      ErrorLogger.log('Failed to deactivate audio session during stop', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to deactivate audio session during stop',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     playbackState.add(
       playbackState.value.copyWith(
@@ -155,7 +157,8 @@ extension _PulsrAudioLifecycleExt on PulsrAudioHandler {
       try {
         WidgetsBinding.instance.removeObserver(lifecycleObserver);
       } catch (e, st) {
-        ErrorLogger.log('Failed to remove lifecycle observer during dispose', error: e, stackTrace: st, category: 'AudioHandler');
+        ErrorLogger.log('Failed to remove lifecycle observer during dispose',
+            error: e, stackTrace: st, category: 'AudioHandler');
       }
       _lifecycleObserver = null;
     }
@@ -173,7 +176,8 @@ extension _PulsrAudioLifecycleExt on PulsrAudioHandler {
       try {
         await sub.cancel();
       } catch (e, st) {
-        ErrorLogger.log('Failed to cancel stream subscription during dispose', error: e, stackTrace: st, category: 'AudioHandler');
+        ErrorLogger.log('Failed to cancel stream subscription during dispose',
+            error: e, stackTrace: st, category: 'AudioHandler');
       }
     }
     _subscriptions.clear();
@@ -181,59 +185,70 @@ extension _PulsrAudioLifecycleExt on PulsrAudioHandler {
     try {
       _sleepTimerManager.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose sleep timer manager', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to dispose sleep timer manager',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       _gaplessMonitor.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose gapless monitor', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to dispose gapless monitor',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       abLoopManager.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose A-B loop manager', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to dispose A-B loop manager',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       multiOutputRouter.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose multi-output router', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to dispose multi-output router',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       await silenceSkipController.persist();
     } catch (e, st) {
-      ErrorLogger.log('Failed to persist silence skip controller state', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to persist silence skip controller state',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     // Guarded: dispose() can run before the async _init() assigned this late
     // field (hot restart / test teardown / early init failure).
     try {
       _streamPreResolver.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose stream pre-resolver', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to dispose stream pre-resolver',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       _preloadScheduler.clear();
     } catch (e, st) {
-      ErrorLogger.log('Failed to clear preload scheduler', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to clear preload scheduler',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       _adaptiveBufferEngine.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose adaptive buffer engine', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to dispose adaptive buffer engine',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       _memoryManager.clearAll();
     } catch (e, st) {
-      ErrorLogger.log('Failed to clear audio memory manager', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to clear audio memory manager',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       adaptiveQualityManager.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose adaptive quality manager', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to dispose adaptive quality manager',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       _volumeController?.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose volume controller', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to dispose volume controller',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     _playbackStateCoordinator.dispose();
     if (!_audioSessionIdSubject.isClosed) _audioSessionIdSubject.close();
@@ -243,12 +258,14 @@ extension _PulsrAudioLifecycleExt on PulsrAudioHandler {
     try {
       _equalizerManager.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose equalizer manager', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to dispose equalizer manager',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       _crossfadeManager.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose crossfade manager', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to dispose crossfade manager',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     // Don't leave disposed objects registered in DI: a later consumer (or a
     // rebuilt handler) would otherwise resolve a dead EqualizerManager.
@@ -262,7 +279,8 @@ extension _PulsrAudioLifecycleExt on PulsrAudioHandler {
         getIt.unregister<AdaptiveBufferEngine>();
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed during handler resource cleanup', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed during handler resource cleanup',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       await AudioEffectsChannel().releaseEffects();
@@ -278,27 +296,32 @@ extension _PulsrAudioLifecycleExt on PulsrAudioHandler {
       final session = await AudioSession.instance;
       await session.setActive(false);
     } catch (e, st) {
-      ErrorLogger.log('Failed to deactivate audio session during dispose', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to deactivate audio session during dispose',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       await _playerA.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose playerA', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to dispose playerA',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       await _playerB.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose playerB', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to dispose playerB',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       await _prefetchPlayer.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose prefetchPlayer', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to dispose prefetchPlayer',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       platformBridgeDegraded.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose platformBridgeDegraded notifier', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to dispose platformBridgeDegraded notifier',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
   }
 
@@ -349,7 +372,8 @@ extension _PulsrAudioLifecycleExt on PulsrAudioHandler {
             _activePlayer.setVolume(restoreActive.clamp(0.0, 1.0)),
           ]);
         } catch (e, st) {
-          ErrorLogger.log('Failed to restore pre-duck volumes', error: e, stackTrace: st, category: 'AudioHandler');
+          ErrorLogger.log('Failed to restore pre-duck volumes',
+              error: e, stackTrace: st, category: 'AudioHandler');
         }
         if (!_crossfadeManager.isCrossfading &&
             _preDuckInactiveVolume != null) {
@@ -357,7 +381,8 @@ extension _PulsrAudioLifecycleExt on PulsrAudioHandler {
             await _inactivePlayer
                 .setVolume(_preDuckInactiveVolume!.clamp(0.0, 1.0));
           } catch (e, st) {
-            ErrorLogger.log('Failed to restore pre-duck inactive player volume', error: e, stackTrace: st, category: 'AudioHandler');
+            ErrorLogger.log('Failed to restore pre-duck inactive player volume',
+                error: e, stackTrace: st, category: 'AudioHandler');
           }
         }
         _preDuckVolume = null;

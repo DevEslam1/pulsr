@@ -102,7 +102,8 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
         markers.add(seg.end.inMilliseconds.toDouble());
       }
     } catch (e, st) {
-      ErrorLogger.logSwallowed('_PlayerSeekBarState._checkHapticBoundaries', e, st);
+      ErrorLogger.logSwallowed(
+          '_PlayerSeekBarState._checkHapticBoundaries', e, st);
     }
 
     final minV = math.min(oldVal, newVal);
@@ -267,8 +268,8 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
   /// Adds the "Up Next" strip below the seek bar (shared by every theme).
   Widget _withUpNext(Widget seek) {
     if (!widget.showUpNext) return seek;
-    final nextTrackInfo = context.select<
-        PlayerCubit, ({String title, String? artist, bool isRepeatOne})?>((c) {
+    final nextTrackInfo = context.select<PlayerCubit,
+        ({String title, String? artist, bool isRepeatOne})?>((c) {
       final q = c.state.queue;
       final i = c.state.currentIndex;
       final repeat = c.state.repeatMode;
@@ -341,7 +342,8 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
               end: AlignmentDirectional.centerEnd,
               colors: [
                 Color.alphaBlend(
-                  (widget.activeColor ?? p.accent).withValues(alpha: p.isDark ? 0.12 : 0.08),
+                  (widget.activeColor ?? p.accent)
+                      .withValues(alpha: p.isDark ? 0.12 : 0.08),
                   p.surfaceContainerHigh.withValues(alpha: 0.72),
                 ),
                 p.surfaceContainer.withValues(alpha: 0.50),
@@ -361,7 +363,8 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                   vertical: 2.0,
                 ),
                 decoration: BoxDecoration(
-                  color: (widget.activeColor ?? p.accent).withValues(alpha: 0.16),
+                  color:
+                      (widget.activeColor ?? p.accent).withValues(alpha: 0.16),
                   borderRadius: AppRadii.r6All,
                 ),
                 child: Row(
@@ -671,8 +674,9 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                     AnimatedDefaultTextStyle(
                       duration: context.motionMs(120),
                       style: TextStyle(
-                        color:
-                            isDragging ? (widget.activeColor ?? p.accent) : p.textSecondary,
+                        color: isDragging
+                            ? (widget.activeColor ?? p.accent)
+                            : p.textSecondary,
                         fontSize: AppFontSize.label,
                         fontWeight:
                             isDragging ? FontWeight.w700 : FontWeight.w600,

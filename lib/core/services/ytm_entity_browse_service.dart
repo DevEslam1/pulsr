@@ -146,12 +146,13 @@ class YtmEntityBrowseService {
     final name = _runsText(header?['title']?['runs']) ?? 'Artist';
     final description = _runsText(header?['description']?['runs']);
     final subBtn = header?['subscriptionButton']?['subscribeButtonRenderer'];
-    final subscribersText = _runsText(subBtn?['subscriberCountText']?['runs']) ??
-        _runsText(subBtn?['longSubscriberCountText']?['runs']);
+    final subscribersText =
+        _runsText(subBtn?['subscriberCountText']?['runs']) ??
+            _runsText(subBtn?['longSubscriberCountText']?['runs']);
     final isSubscribed = subBtn?['subscribed'] == true;
     final artwork = _bestThumb(
-      header?['thumbnail']?['musicThumbnailRenderer']?['thumbnail']?['thumbnails']
-          as List?,
+      header?['thumbnail']?['musicThumbnailRenderer']?['thumbnail']
+          ?['thumbnails'] as List?,
     );
 
     final topSongs = <YtmTrack>[];
@@ -186,12 +187,13 @@ class YtmEntityBrowseService {
             .toLowerCase();
         final contents = carousel['contents'] as List? ?? const [];
         for (final entry in contents) {
-          final twoRow = entry?['musicTwoRowItemRenderer'] as Map<String, dynamic>?;
+          final twoRow =
+              entry?['musicTwoRowItemRenderer'] as Map<String, dynamic>?;
           if (twoRow == null) continue;
           final title = _runsText(twoRow['title']?['runs']);
           final sub = _runsText(twoRow['subtitle']?['runs']) ?? '';
-          final bid = twoRow['navigationEndpoint']?['browseEndpoint']?['browseId']
-              as String?;
+          final bid = twoRow['navigationEndpoint']?['browseEndpoint']
+              ?['browseId'] as String?;
           if (title == null || bid == null || bid.isEmpty) continue;
           final thumb = _bestThumb(
             twoRow['thumbnailRenderer']?['musicThumbnailRenderer']?['thumbnail']
@@ -212,7 +214,8 @@ class YtmEntityBrowseService {
               subtitle: sub,
               artworkUrl: thumb,
             ));
-          } else if (bid.startsWith('MPREb_') || headerTitle.contains('album')) {
+          } else if (bid.startsWith('MPREb_') ||
+              headerTitle.contains('album')) {
             albums.add(YtmAlbumSummary(
               browseId: bid,
               title: title,
@@ -255,10 +258,11 @@ class YtmEntityBrowseService {
     final artist = _extractFirstLinkedText(subtitleRuns) ??
         (subtitle?.split('•').first.trim() ?? 'Unknown Artist');
     final artistChannelId = _extractArtistChannelId(subtitleRuns);
-    final year = RegExp(r'\b(19|20)\d{2}\b').firstMatch(subtitle ?? '')?.group(0);
+    final year =
+        RegExp(r'\b(19|20)\d{2}\b').firstMatch(subtitle ?? '')?.group(0);
     final artwork = _bestThumb(
-      header?['thumbnail']?['musicThumbnailRenderer']?['thumbnail']?['thumbnails']
-          as List?,
+      header?['thumbnail']?['musicThumbnailRenderer']?['thumbnail']
+          ?['thumbnails'] as List?,
     );
 
     final tracks = <YtmTrack>[];
@@ -406,9 +410,8 @@ class YtmEntityBrowseService {
     required String browseId,
     String? params,
   }) async {
-    final cacheKey = params != null && params.isNotEmpty
-        ? '$browseId|$params'
-        : browseId;
+    final cacheKey =
+        params != null && params.isNotEmpty ? '$browseId|$params' : browseId;
     final cached = _cache[cacheKey];
     if (cached != null && DateTime.now().difference(cached.at) < _cacheTtl) {
       _cache.remove(cacheKey);
@@ -530,7 +533,7 @@ class YtmEntityBrowseService {
     if (renderer == null) return null;
     final videoId = renderer['playlistItemData']?['videoId'] as String? ??
         renderer['overlay']?['musicItemThumbnailOverlayRenderer']?['content']
-            ?['musicPlayButtonRenderer']?['playNavigationEndpoint']
+                ?['musicPlayButtonRenderer']?['playNavigationEndpoint']
             ?['watchEndpoint']?['videoId'] as String?;
     if (videoId == null || videoId.isEmpty) return null;
 

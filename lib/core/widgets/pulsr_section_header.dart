@@ -282,9 +282,7 @@ class _SectionActionButtonState extends State<_SectionActionButton> {
                       size: 16,
                       color: isCapsule
                           ? PulsrCapsuleStyle.secondaryForegroundColor(p)
-                          : (_hovered
-                              ? p.accent
-                              : p.textTertiary),
+                          : (_hovered ? p.accent : p.textTertiary),
                     ),
                   ),
                 ],

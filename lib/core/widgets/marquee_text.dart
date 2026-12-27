@@ -196,12 +196,14 @@ class _MarqueeTextState extends State<MarqueeText> {
               );
               cycle();
             } catch (e, st) {
-      ErrorLogger.logSwallowed('MarqueeText._startScrolling.animate', e, st);
-    }
+              ErrorLogger.logSwallowed(
+                  'MarqueeText._startScrolling.animate', e, st);
+            }
           });
         } catch (e, st) {
-      ErrorLogger.logSwallowed('MarqueeText._startScrolling.schedule', e, st);
-    }
+          ErrorLogger.logSwallowed(
+              'MarqueeText._startScrolling.schedule', e, st);
+        }
       });
     }
 

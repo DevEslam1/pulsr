@@ -106,12 +106,9 @@ class DiscordSuperProperties {
     String? clientUuid,
     String? launchId,
   }) {
-    final resolvedVendorId =
-        vendorId ?? (_deviceVendorId ??= generateUuidV4());
-    final resolvedClientUuid =
-        clientUuid ?? (_clientUuid ??= generateUuidV4());
-    final resolvedLaunchId =
-        launchId ?? (_clientLaunchId ??= generateUuidV4());
+    final resolvedVendorId = vendorId ?? (_deviceVendorId ??= generateUuidV4());
+    final resolvedClientUuid = clientUuid ?? (_clientUuid ??= generateUuidV4());
+    final resolvedLaunchId = launchId ?? (_clientLaunchId ??= generateUuidV4());
     return {
       'os': 'Android',
       'browser': 'Discord Android',

@@ -282,149 +282,148 @@ class _RemoteSourceEditorDialogState extends State<RemoteSourceEditorDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-              DropdownButtonFormField<RemoteSourceKind>(
-                initialValue: _kind,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: RemoteSourcesStrings.kindLabel,
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  for (final kind in RemoteSourceKind.values)
-                    if (!kind.isDiscovered)
-                      DropdownMenuItem<RemoteSourceKind>(
-                        value: kind,
-                        child: Text(RemoteSourcesStrings.kindLabelFor(kind)),
-                      ),
-                ],
-                onChanged: (kind) {
-                  if (kind != null) _handleKindChanged(kind);
-                },
+            DropdownButtonFormField<RemoteSourceKind>(
+              initialValue: _kind,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: RemoteSourcesStrings.kindLabel,
+                border: OutlineInputBorder(),
               ),
-              const SizedBox(height: 6),
-              Text(
-                RemoteSourcesStrings.kindDescriptionFor(_kind),
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: palette.textSecondary),
-              ),
-              const SizedBox(height: 16),
+              items: [
+                for (final kind in RemoteSourceKind.values)
+                  if (!kind.isDiscovered)
+                    DropdownMenuItem<RemoteSourceKind>(
+                      value: kind,
+                      child: Text(RemoteSourcesStrings.kindLabelFor(kind)),
+                    ),
+              ],
+              onChanged: (kind) {
+                if (kind != null) _handleKindChanged(kind);
+              },
+            ),
+            const SizedBox(height: 6),
+            Text(
+              RemoteSourcesStrings.kindDescriptionFor(_kind),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: palette.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            _Field(
+              controller: _name,
+              label: RemoteSourcesStrings.nameLabel,
+              hint: RemoteSourcesStrings.nameHint,
+              textInputAction: TextInputAction.next,
+            ),
+            if (_isSubsonic)
               _Field(
-                controller: _name,
-                label: RemoteSourcesStrings.nameLabel,
-                hint: RemoteSourcesStrings.nameHint,
+                controller: _subsonicUrl,
+                label: RemoteSourcesStrings.subsonicUrlLabel,
+                hint: RemoteSourcesStrings.subsonicUrlHint,
+                errorText: _subsonicUrlError,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.next,
+              )
+            else ...[
+              _Field(
+                controller: _host,
+                label: RemoteSourcesStrings.hostLabel,
+                hint: RemoteSourcesStrings.hostHint,
+                errorText: _hostError,
+                keyboardType: TextInputType.url,
                 textInputAction: TextInputAction.next,
               ),
-              if (_isSubsonic)
-                _Field(
-                  controller: _subsonicUrl,
-                  label: RemoteSourcesStrings.subsonicUrlLabel,
-                  hint: RemoteSourcesStrings.subsonicUrlHint,
-                  errorText: _subsonicUrlError,
-                  keyboardType: TextInputType.url,
-                  textInputAction: TextInputAction.next,
-                )
-              else ...[
-                _Field(
-                  controller: _host,
-                  label: RemoteSourcesStrings.hostLabel,
-                  hint: RemoteSourcesStrings.hostHint,
-                  errorText: _hostError,
-                  keyboardType: TextInputType.url,
-                  textInputAction: TextInputAction.next,
+              _Field(
+                controller: _port,
+                label: RemoteSourcesStrings.portLabel,
+                errorText: _portError,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.next,
+              ),
+              if (_kind == RemoteSourceKind.webdav) ...[
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(RemoteSourcesStrings.tlsLabel),
+                  value: _useTls,
+                  onChanged: (value) => setState(() {
+                    final currentPort = _port.text.trim();
+                    final previousDefault = _useTls ? '443' : '80';
+                    _useTls = value;
+                    if (currentPort == previousDefault || currentPort.isEmpty) {
+                      _port.text = _useTls ? '443' : '80';
+                    }
+                  }),
                 ),
-                _Field(
-                  controller: _port,
-                  label: RemoteSourcesStrings.portLabel,
-                  errorText: _portError,
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.next,
-                ),
-                if (_kind == RemoteSourceKind.webdav) ...[
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(RemoteSourcesStrings.tlsLabel),
-                    value: _useTls,
-                    onChanged: (value) => setState(() {
-                      final currentPort = _port.text.trim();
-                      final previousDefault = _useTls ? '443' : '80';
-                      _useTls = value;
-                      if (currentPort == previousDefault ||
-                          currentPort.isEmpty) {
-                        _port.text = _useTls ? '443' : '80';
-                      }
-                    }),
-                  ),
-                  if (!_useTls)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        RemoteSourcesStrings.cleartextWarning,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                      ),
+                if (!_useTls)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      RemoteSourcesStrings.cleartextWarning,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                     ),
-                ],
-                _Field(
-                  controller: _root,
-                  label: RemoteSourcesStrings.rootLabel,
-                  hint: _kind == RemoteSourceKind.smb
-                      ? RemoteSourcesStrings.rootHintShare
-                      : RemoteSourcesStrings.rootHint,
-                  errorText: _rootError,
-                  textInputAction: TextInputAction.next,
-                ),
+                  ),
               ],
               _Field(
-                controller: _username,
-                label: RemoteSourcesStrings.usernameLabel,
+                controller: _root,
+                label: RemoteSourcesStrings.rootLabel,
+                hint: _kind == RemoteSourceKind.smb
+                    ? RemoteSourcesStrings.rootHintShare
+                    : RemoteSourcesStrings.rootHint,
+                errorText: _rootError,
                 textInputAction: TextInputAction.next,
               ),
-              _Field(
-                controller: _password,
-                label: RemoteSourcesStrings.passwordLabel,
-                hint: _isEditing
-                    ? (_clearPassword
-                        ? RemoteSourcesStrings.anonymous
-                        : RemoteSourcesStrings.passwordKeepHint)
-                    : null,
-                obscureText: true,
-                textInputAction: TextInputAction.done,
-                onChanged: (_) {
-                  if (_clearPassword && _password.text.isNotEmpty) {
-                    setState(() => _clearPassword = false);
-                  }
-                },
-                suffixIcon: _isEditing
-                    ? IconButton(
-                        tooltip: _clearPassword
-                            ? RemoteSourcesStrings.passwordKeepHint
-                            : MaterialLocalizations.of(context)
-                                .deleteButtonTooltip,
-                        icon: Icon(
-                          _clearPassword
-                              ? Icons.undo_rounded
-                              : Icons.clear_rounded,
-                        ),
-                        onPressed: () {
-                          setState(() {
-                            if (_clearPassword) {
-                              _clearPassword = false;
-                            } else {
-                              _password.clear();
-                              _clearPassword = true;
-                            }
-                          });
-                        },
-                      )
-                    : null,
-                onSubmitted: (_) => _submit(),
-              ),
             ],
-          ),
+            _Field(
+              controller: _username,
+              label: RemoteSourcesStrings.usernameLabel,
+              textInputAction: TextInputAction.next,
+            ),
+            _Field(
+              controller: _password,
+              label: RemoteSourcesStrings.passwordLabel,
+              hint: _isEditing
+                  ? (_clearPassword
+                      ? RemoteSourcesStrings.anonymous
+                      : RemoteSourcesStrings.passwordKeepHint)
+                  : null,
+              obscureText: true,
+              textInputAction: TextInputAction.done,
+              onChanged: (_) {
+                if (_clearPassword && _password.text.isNotEmpty) {
+                  setState(() => _clearPassword = false);
+                }
+              },
+              suffixIcon: _isEditing
+                  ? IconButton(
+                      tooltip: _clearPassword
+                          ? RemoteSourcesStrings.passwordKeepHint
+                          : MaterialLocalizations.of(context)
+                              .deleteButtonTooltip,
+                      icon: Icon(
+                        _clearPassword
+                            ? Icons.undo_rounded
+                            : Icons.clear_rounded,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          if (_clearPassword) {
+                            _clearPassword = false;
+                          } else {
+                            _password.clear();
+                            _clearPassword = true;
+                          }
+                        });
+                      },
+                    )
+                  : null,
+              onSubmitted: (_) => _submit(),
+            ),
+          ],
         ),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),

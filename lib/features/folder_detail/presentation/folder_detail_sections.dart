@@ -40,9 +40,7 @@ extension _FolderDetailSections on _FolderDetailScreenState {
           color: p.surfaceContainer.withValues(alpha: 0.45),
           borderRadius: AppRadii.r12All,
           border: Border.all(
-            color: p.isDark
-                ? Colors.white.withValues(alpha: 0.06)
-                : p.hairline,
+            color: p.isDark ? Colors.white.withValues(alpha: 0.06) : p.hairline,
           ),
         ),
         child: Row(

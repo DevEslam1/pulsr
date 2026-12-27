@@ -113,7 +113,11 @@ class PulsrCapsuleStyle {
         : isFlat
             ? 0.10
             : (p.isAmoled ? 0.18 : 0.14);
-    final lightAlpha = isCrisp ? 0.20 : isFlat ? 0.10 : 0.14;
+    final lightAlpha = isCrisp
+        ? 0.20
+        : isFlat
+            ? 0.10
+            : 0.14;
     return Border.all(
       color: p.isDark
           ? Colors.white.withValues(alpha: darkAlpha)

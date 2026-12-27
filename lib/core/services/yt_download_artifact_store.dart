@@ -24,7 +24,8 @@ class YtDownloadArtifactStore {
         }
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to verify committed download artifact', error: e, stackTrace: st, category: 'Download');
+      ErrorLogger.log('Failed to verify committed download artifact',
+          error: e, stackTrace: st, category: 'Download');
     }
     return true;
   }
@@ -74,11 +75,13 @@ class YtDownloadArtifactStore {
             await entity.delete();
           }
         } catch (e, st) {
-          ErrorLogger.log('Failed to delete orphan download artifact', error: e, stackTrace: st, category: 'Download');
+          ErrorLogger.log('Failed to delete orphan download artifact',
+              error: e, stackTrace: st, category: 'Download');
         }
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to prune orphan download artifacts', error: e, stackTrace: st, category: 'Download');
+      ErrorLogger.log('Failed to prune orphan download artifacts',
+          error: e, stackTrace: st, category: 'Download');
     }
   }
 
@@ -115,11 +118,13 @@ class YtDownloadArtifactStore {
         try {
           await entity.delete();
         } catch (e, st) {
-          ErrorLogger.log('Failed to delete stale download temp file', error: e, stackTrace: st, category: 'Download');
+          ErrorLogger.log('Failed to delete stale download temp file',
+              error: e, stackTrace: st, category: 'Download');
         }
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to clean stale download temp directory', error: e, stackTrace: st, category: 'Download');
+      ErrorLogger.log('Failed to clean stale download temp directory',
+          error: e, stackTrace: st, category: 'Download');
     }
   }
 
@@ -169,7 +174,8 @@ class YtDownloadArtifactStore {
         if (minExpectedBytes != null && len < minExpectedBytes) continue;
         return (file: cand, ext: candExt);
       } catch (e, st) {
-        ErrorLogger.log('Failed to inspect existing download candidate', error: e, stackTrace: st, category: 'Download');
+        ErrorLogger.log('Failed to inspect existing download candidate',
+            error: e, stackTrace: st, category: 'Download');
       }
     }
     return null;
@@ -193,7 +199,8 @@ class YtDownloadArtifactStore {
               : videoId;
       await File('${temp.path}.committed.stamp').writeAsString(stampValue);
     } catch (e, st) {
-      ErrorLogger.log('Failed to write committed download stamp', error: e, stackTrace: st, category: 'Download');
+      ErrorLogger.log('Failed to write committed download stamp',
+          error: e, stackTrace: st, category: 'Download');
     }
   }
 
@@ -218,7 +225,8 @@ class YtDownloadArtifactStore {
           }
         }
       } catch (e, st) {
-        ErrorLogger.log('Failed to rollback committed artwork file', error: e, stackTrace: st, category: 'Download');
+        ErrorLogger.log('Failed to rollback committed artwork file',
+            error: e, stackTrace: st, category: 'Download');
       }
     }
 
@@ -230,7 +238,8 @@ class YtDownloadArtifactStore {
         try {
           if (await file.exists()) await file.delete();
         } catch (e, st) {
-          ErrorLogger.log('Failed to delete temp download or stamp file', error: e, stackTrace: st, category: 'Download');
+          ErrorLogger.log('Failed to delete temp download or stamp file',
+              error: e, stackTrace: st, category: 'Download');
         }
       }
     }
@@ -238,7 +247,8 @@ class YtDownloadArtifactStore {
       try {
         if (await tempArt.exists()) await tempArt.delete();
       } catch (e, st) {
-        ErrorLogger.log('Failed to delete temp artwork file', error: e, stackTrace: st, category: 'Download');
+        ErrorLogger.log('Failed to delete temp artwork file',
+            error: e, stackTrace: st, category: 'Download');
       }
     }
   }

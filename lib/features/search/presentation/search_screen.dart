@@ -681,9 +681,8 @@ class _SearchViewState extends State<_SearchView> {
     final restingBorderColor = p.isHighContrast
         ? p.borderStrong
         : (p.isDark ? Colors.white.withValues(alpha: 0.07) : p.hairline);
-    final focusedBorderColor = p.isHighContrast
-        ? p.accent
-        : p.accent.withValues(alpha: 0.65);
+    final focusedBorderColor =
+        p.isHighContrast ? p.accent : p.accent.withValues(alpha: 0.65);
 
     final hint = tab == 2
         ? context.l10n.searchOnline
@@ -1264,14 +1263,14 @@ Widget _buildRecentSectionHeader({
 String _formatSectionTitle(String raw) {
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return raw;
-  final isAllCapsAscii =
-      RegExp(r'^[A-Z0-9\s\-&/]+$').hasMatch(trimmed) &&
-          RegExp(r'[A-Z]').hasMatch(trimmed);
+  final isAllCapsAscii = RegExp(r'^[A-Z0-9\s\-&/]+$').hasMatch(trimmed) &&
+      RegExp(r'[A-Z]').hasMatch(trimmed);
   if (!isAllCapsAscii) return trimmed;
   return trimmed
       .split(RegExp(r'\s+'))
-      .map((w) =>
-          w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+      .map((w) => w.isEmpty
+          ? w
+          : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
       .join(' ');
 }
 

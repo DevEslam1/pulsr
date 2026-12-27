@@ -323,8 +323,11 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
           }
         }
       } catch (e, st) {
-        ErrorLogger.log('Failed to pause PlayerCubit before room correction sweep',
-            error: e, stackTrace: st, category: 'RoomCorrectionSheet');
+        ErrorLogger.log(
+            'Failed to pause PlayerCubit before room correction sweep',
+            error: e,
+            stackTrace: st,
+            category: 'RoomCorrectionSheet');
       }
       if (token != _runToken || !mounted) throw const _CaptureCancelled();
 
@@ -879,8 +882,8 @@ class _RoomCorrectionSheetState extends State<RoomCorrectionSheet> {
                                 const SizedBox(height: AppSpacing.xxs),
                                 TextButton.icon(
                                   onPressed: () {
-                                    unawaited(openAppSettings().catchError(
-                                        (Object e, StackTrace st) {
+                                    unawaited(openAppSettings()
+                                        .catchError((Object e, StackTrace st) {
                                       ErrorLogger.log(
                                           'Failed to open app settings from room correction',
                                           error: e,

@@ -716,7 +716,8 @@ class CloudSyncService {
             localSongDocIds.add(songDocId);
             final songPayloadRaw =
                 '${song.title}|${song.artist}|${song.album}|${song.path}|${song.remoteId}|${song.remoteArtworkUrl}|${song.durationMs}|${song.source}';
-            final sHash = sha256.convert(utf8.encode(songPayloadRaw)).toString();
+            final sHash =
+                sha256.convert(utf8.encode(songPayloadRaw)).toString();
             final fullKey = '${plDocId}_$songDocId';
 
             if (_syncedDocHashes[fullKey] != sHash) {
@@ -1056,7 +1057,8 @@ class CloudSyncService {
     if (syncPlaylists) {
       final plSnapshot = await userDoc.collection('playlists').get();
       final existingPlaylistsRes = await _repository.getPlaylists();
-      final existingPlaylists = existingPlaylistsRes.fold<List<PlaylistsTableData>?>(
+      final existingPlaylists =
+          existingPlaylistsRes.fold<List<PlaylistsTableData>?>(
         (l) {
           ErrorLogger.log(
             'CloudSync: aborting playlists merge; failed to read local playlists ($l)',

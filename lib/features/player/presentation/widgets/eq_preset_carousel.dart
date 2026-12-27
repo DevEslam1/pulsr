@@ -380,8 +380,7 @@ extension _EqPresetCarousel on _EqualizerSheetState {
     if (!mounted) return;
     PulsrToast.show(
       context,
-      message:
-          loaded ? context.l10n.dspFirLoaded : context.l10n.dspFirRejected,
+      message: loaded ? context.l10n.dspFirLoaded : context.l10n.dspFirRejected,
       isSuccess: loaded,
       isError: !loaded,
     );

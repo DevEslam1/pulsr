@@ -715,37 +715,37 @@ class _CassetteBodyState extends State<_CassetteBody> {
               turns: widget.spoolController,
               child: Container(
                 width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: PlayerMaterialColors.cassetteReelHub,
-                    border: Border.all(
-                      color: PlayerMaterialColors.cassetteReelRim,
-                      width: 3,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: surface.shadowAt(0.45),
-                        blurRadius: 6,
-                      ),
-                    ],
+                height: 52,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: PlayerMaterialColors.cassetteReelHub,
+                  border: Border.all(
+                    color: PlayerMaterialColors.cassetteReelRim,
+                    width: 3,
                   ),
-                  child: Center(
-                    child: Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        color: surface.tapeWindow,
-                        shape: BoxShape.circle,
-                      ),
-                      child: CustomPaint(
-                        painter: _SpoolTeethPainter(surface: surface),
-                      ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: surface.shadowAt(0.45),
+                      blurRadius: 6,
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: surface.tapeWindow,
+                      shape: BoxShape.circle,
+                    ),
+                    child: CustomPaint(
+                      painter: _SpoolTeethPainter(surface: surface),
                     ),
                   ),
                 ),
               ),
             ),
+          ),
         ],
       ),
     );

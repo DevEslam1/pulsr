@@ -91,8 +91,8 @@ int main() {
         check(engine->processInterleaved(work.data(), frames, channels, gains.data()) == frames,
               "gain block must preserve frame count");
         check(onGrid16(work), "output must sit on the 16-bit grid (gain applied pre-dither)");
-        // Noise-shaped dither legitimately deviates per-sample: error feedback
-        // is clamped to +/-0.49 LSB, TPDF adds +/-1 LSB, rounding +/-0.5 LSB.
+        // Noise-shaped dither (2nd-order Lipshitz-Wannamaker) clamps error
+        // feedback to +/-4.0 LSB, TPDF adds +/-1.0 LSB, rounding +/-0.5 LSB.
         double maxErr = 0.0, sumSq = 0.0;
         for (size_t i = 0; i < work.size(); ++i) {
             const double err = std::abs(static_cast<double>(work[i]) -
@@ -101,7 +101,7 @@ int main() {
             sumSq += err * err;
         }
         const double rmsErr = std::sqrt(sumSq / static_cast<double>(work.size()));
-        check(maxErr < 2.6 / 32768.0, "output must equal input*gain within the dither bound");
+        check(maxErr < 5.5 / 32768.0, "output must equal input*gain within the dither bound");
         check(rmsErr < 1.2 / 32768.0, "RMS error must stay near 1 LSB (no gain mismatch)");
     }
 
@@ -133,7 +133,7 @@ int main() {
                 sumSq += err * err;
             }
         }
-        check(maxErr < 2.6 / 32768.0, "per-frame ramp gain must track each frame's gain");
+        check(maxErr < 5.5 / 32768.0, "per-frame ramp gain must track each frame's gain");
         check(std::sqrt(sumSq / static_cast<double>(work.size())) < 1.2 / 32768.0,
               "ramp RMS error must stay near 1 LSB");
         check(onGrid16(work), "ramped output must still sit on the 16-bit grid");

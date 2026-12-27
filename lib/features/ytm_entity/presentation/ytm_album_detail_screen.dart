@@ -120,8 +120,7 @@ class _YtmAlbumDetailScreenState extends State<YtmAlbumDetailScreen> {
       final songs = _trackSongData.isNotEmpty
           ? _trackSongData
           : album.tracks.map((t) => t.toSongData()).toList(growable: false);
-      final report =
-          await getIt<YtmDownloadCubit>().downloadAllDetailed(songs);
+      final report = await getIt<YtmDownloadCubit>().downloadAllDetailed(songs);
       if (!mounted) return;
       final isAr = Localizations.localeOf(context).languageCode == 'ar';
       final String message;
@@ -133,16 +132,14 @@ class _YtmAlbumDetailScreenState extends State<YtmAlbumDetailScreen> {
         message = report.firstError ??
             (isAr ? 'تعذّر تحميل الألبوم' : 'Could not download album');
       } else if (report.skippedLocal > 0 && report.alreadyActive == 0) {
-        message =
-            isAr ? 'الألبوم محمّل بالفعل' : 'Album is already downloaded';
+        message = isAr ? 'الألبوم محمّل بالفعل' : 'Album is already downloaded';
       } else if (report.alreadyActive > 0) {
         message = isAr
             ? 'الألبوم قيد التحميل بالفعل'
             : 'Album is already downloading';
       } else {
-        message = isAr
-            ? 'لا توجد أغاني جديدة للتحميل'
-            : 'No new tracks to download';
+        message =
+            isAr ? 'لا توجد أغاني جديدة للتحميل' : 'No new tracks to download';
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),

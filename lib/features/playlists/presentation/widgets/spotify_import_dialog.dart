@@ -400,7 +400,8 @@ class _SpotifyImportDialogState extends State<SpotifyImportDialog> {
               ),
               const SizedBox(height: AppSpacing.xs),
               Container(
-                height: math.min(160.0, res.unmatchedTracks.length * 44.0 + 16.0),
+                height:
+                    math.min(160.0, res.unmatchedTracks.length * 44.0 + 16.0),
                 decoration: BoxDecoration(
                   color: p.surfaceContainer,
                   borderRadius: AppRadii.r12All,

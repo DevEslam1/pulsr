@@ -248,7 +248,8 @@ class DatabaseOptimizer {
       pageSize = (sizeRow?.data.values.first as num?)?.toInt() ?? 4096;
       pagesBefore = (countRow?.data.values.first as num?)?.toInt() ?? 0;
     } catch (e, st) {
-      ErrorLogger.log('Failed to read database page stats before vacuum', error: e, stackTrace: st, category: 'Database');
+      ErrorLogger.log('Failed to read database page stats before vacuum',
+          error: e, stackTrace: st, category: 'Database');
     }
 
     // 1. ANALYZE query planner statistics
@@ -285,7 +286,8 @@ class DatabaseOptimizer {
       pagesAfter =
           (countAfterRow?.data.values.first as num?)?.toInt() ?? pagesBefore;
     } catch (e, st) {
-      ErrorLogger.log('Failed to read database page stats after vacuum', error: e, stackTrace: st, category: 'Database');
+      ErrorLogger.log('Failed to read database page stats after vacuum',
+          error: e, stackTrace: st, category: 'Database');
     }
 
     sw.stop();
@@ -398,7 +400,8 @@ class DatabaseMigrationValidator {
           await _db.customSelect('PRAGMA user_version;').getSingleOrNull();
       currentVersion = (verRow?.data.values.first as num?)?.toInt() ?? 0;
     } catch (e, st) {
-      ErrorLogger.log('Failed to read PRAGMA user_version', error: e, stackTrace: st, category: 'Database');
+      ErrorLogger.log('Failed to read PRAGMA user_version',
+          error: e, stackTrace: st, category: 'Database');
     }
 
     final missingTables = <String>[];
@@ -416,7 +419,8 @@ class DatabaseMigrationValidator {
         if (name != null) existingTables.add(name);
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to inspect existing database tables', error: e, stackTrace: st, category: 'Database');
+      ErrorLogger.log('Failed to inspect existing database tables',
+          error: e, stackTrace: st, category: 'Database');
     }
 
     for (final tbl in requiredTables) {
@@ -443,7 +447,8 @@ class DatabaseMigrationValidator {
           }
         }
       } catch (e, st) {
-        ErrorLogger.log('Failed to inspect columns for table $tbl', error: e, stackTrace: st, category: 'Database');
+        ErrorLogger.log('Failed to inspect columns for table $tbl',
+            error: e, stackTrace: st, category: 'Database');
       }
     }
 
@@ -458,7 +463,8 @@ class DatabaseMigrationValidator {
         if (name != null) existingIndexes.add(name);
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to inspect existing database indexes', error: e, stackTrace: st, category: 'Database');
+      ErrorLogger.log('Failed to inspect existing database indexes',
+          error: e, stackTrace: st, category: 'Database');
     }
 
     for (final idx in requiredIndexes) {

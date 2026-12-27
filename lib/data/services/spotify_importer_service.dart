@@ -152,7 +152,8 @@ class SpotifyImporterService {
       throw const FormatException('Invalid Spotify playlist ID.');
     }
     if (await NetworkAccessGuard.isBlocked(category: 'SpotifyImporter')) {
-      throw Exception('Network access is disabled in Pure / Offline-only mode.');
+      throw Exception(
+          'Network access is disabled in Pure / Offline-only mode.');
     }
     final embedUrl =
         Uri.parse('https://open.spotify.com/embed/playlist/$playlistId');
@@ -249,8 +250,9 @@ class SpotifyImporterService {
           playlistTitle = oembedData['title'] as String?;
         }
       } catch (e, st) {
-      ErrorLogger.logSwallowed('SpotifyImporterService.fetchPlaylistTracks.oembed', e, st);
-    }
+        ErrorLogger.logSwallowed(
+            'SpotifyImporterService.fetchPlaylistTracks.oembed', e, st);
+      }
     }
 
     playlistTitle ??= 'Imported Spotify Playlist';

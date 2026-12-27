@@ -32,7 +32,8 @@ class SpeedPickerSheet extends StatefulWidget {
     try {
       settingsCubit = context.read<SettingsCubit>();
     } catch (e, st) {
-      ErrorLogger.logSwallowed('SpeedPickerSheet.show.readSettingsCubit', e, st);
+      ErrorLogger.logSwallowed(
+          'SpeedPickerSheet.show.readSettingsCubit', e, st);
     }
 
     return PulsrSheetHelper.showPulsrSheet<void>(

@@ -313,7 +313,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(service.exportCalls, 1);
-    expect(service.cleanedExports.map((f) => f.path), <String>[exportFile.path]);
+    expect(
+        service.cleanedExports.map((f) => f.path), <String>[exportFile.path]);
     expect(find.text(AudioProfileStrings.shareFailed), findsOneWidget);
   });
 

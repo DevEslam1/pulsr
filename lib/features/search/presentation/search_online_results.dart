@@ -27,7 +27,6 @@ class _OnlineResults extends StatelessWidget {
 
     return BlocBuilder<YtmSearchCubit, YtmSearchState>(
       builder: (context, state) {
-
         final cubit = context.read<YtmSearchCubit>();
         final pending = cubit.isDebouncing;
 

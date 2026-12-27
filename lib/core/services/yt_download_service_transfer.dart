@@ -28,7 +28,8 @@ extension _YtDownloadServiceTransfer on YtDownloadService {
         // Re-resolve anything that cannot survive the whole transfer. The
         // 5-minute playback default was the wrong bar for a download: a long
         // track on a slow link outlived it and died at 403 mid-file.
-        if (currentStream.isExpiringSoon(YtDownloadService.requiredLifetime(currentStream))) {
+        if (currentStream.isExpiringSoon(
+            YtDownloadService.requiredLifetime(currentStream))) {
           debugPrint(
               '[YtDownloadService] Stream for $videoId cannot outlive the download, re-resolving...');
           currentStream = await _resolveDownloadStream(videoId, quality,
@@ -164,7 +165,9 @@ extension _YtDownloadServiceTransfer on YtDownloadService {
     var rangesSupported = false;
 
     try {
-      final probeReq = await _http.openUrl('GET', uri).timeout(YtDownloadService._stallTimeout);
+      final probeReq = await _http
+          .openUrl('GET', uri)
+          .timeout(YtDownloadService._stallTimeout);
       _trackRequest(task.runId, probeReq);
       try {
         YtDownloadTransferPolicy.applyHeaders(probeReq, userAgent,
@@ -255,7 +258,8 @@ extension _YtDownloadServiceTransfer on YtDownloadService {
     // Android scoped storage can deny direct sibling writes inside public
     // /Music directories; try platform helper and /Music/Lyrics fallback.
     try {
-      await YtDownloadService._downloadChannel.invokeMethod<Object?>('writeSidecarLrc', {
+      await YtDownloadService._downloadChannel
+          .invokeMethod<Object?>('writeSidecarLrc', {
         'audioPath': finalPath,
         'contentUri': contentUri,
         'lrcContent': lrcText,

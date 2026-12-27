@@ -490,8 +490,11 @@ class AppDatabase extends _$AppDatabase {
               await customStatement(
                   'UPDATE playlist_entries SET added_at = $now WHERE added_at <= 0;');
             } catch (e, st) {
-              ErrorLogger.log('Migration playlist_entries.added_at backfill failed',
-                  error: e, stackTrace: st, category: 'AppDatabase');
+              ErrorLogger.log(
+                  'Migration playlist_entries.added_at backfill failed',
+                  error: e,
+                  stackTrace: st,
+                  category: 'AppDatabase');
             }
           }
           if (from == 12) {

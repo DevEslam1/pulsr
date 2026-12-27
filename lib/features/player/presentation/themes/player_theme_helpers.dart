@@ -290,7 +290,8 @@ class PlayerIconActionButton extends StatelessWidget {
       buttonBody = RepaintBoundary(
         child: ClipOval(
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: clampedSigma, sigmaY: clampedSigma),
+            filter:
+                ImageFilter.blur(sigmaX: clampedSigma, sigmaY: clampedSigma),
             child: buttonBody,
           ),
         ),

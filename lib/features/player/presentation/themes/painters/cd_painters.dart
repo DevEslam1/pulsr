@@ -551,7 +551,8 @@ class _CdPickupSledPainter extends CustomPainter {
   static final Paint _railPaint = Paint()
     ..color = PlayerMaterialColors.cdWeightLow;
   static final Paint _grooveLinePaint = Paint()..strokeWidth = 1.0;
-  static final Paint _stopPaint = Paint()..color = PlayerMaterialColors.cdCollar;
+  static final Paint _stopPaint = Paint()
+    ..color = PlayerMaterialColors.cdCollar;
   static final Paint _beamPaint = Paint()..strokeWidth = 1.1;
   static final Paint _spotPaint = Paint();
 

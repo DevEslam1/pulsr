@@ -337,6 +337,7 @@ class AudioEffectsChannel
     }
     return _hasPcmDspPath;
   }
+
   // The playback processor cannot emit a variable number of output frames;
   // planar sinc conversion stays internal to the reverb.
   bool get isPlaybackSincResamplerSupported => false;
@@ -386,7 +387,8 @@ class AudioEffectsChannel
               .timeout(const Duration(seconds: 8));
           _isPcmDspAttached = pipeline?['isPcmDspAttached'] == true;
           if (pipeline != null) {
-            _setHasPcmDspPath(pipeline['hasPcmDspPath'] == true || _hasPcmDspPath);
+            _setHasPcmDspPath(
+                pipeline['hasPcmDspPath'] == true || _hasPcmDspPath);
           }
         } catch (e, st) {
           ErrorLogger.log(

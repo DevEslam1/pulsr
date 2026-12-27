@@ -1006,10 +1006,9 @@ class _LibraryScreenState extends State<LibraryScreen>
                                                 borderRadius: AppRadii.r20All,
                                                 border: Border.all(
                                                   color: p.isDark
-                                                      ? Colors.white
-                                                          .withValues(
-                                                            alpha: 0.06,
-                                                          )
+                                                      ? Colors.white.withValues(
+                                                          alpha: 0.06,
+                                                        )
                                                       : p.hairline,
                                                 ),
                                               ),
@@ -1443,7 +1442,6 @@ class _LibraryScreenState extends State<LibraryScreen>
       child: tabContent,
     );
   }
-
 
   @override
   Future<void> _handleRefresh(BuildContext context) async {

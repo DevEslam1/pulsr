@@ -68,8 +68,9 @@ extension _YtDownloadServiceExecution on YtDownloadService {
           title: song.title, artist: song.artist);
 
       var ext = YtDownloadService.safeExtension(stream.container);
-      final minExpected =
-          stream.duration.inSeconds > 0 ? YtDownloadService.estimateBytes(stream) ~/ 2 : null;
+      final minExpected = stream.duration.inSeconds > 0
+          ? YtDownloadService.estimateBytes(stream) ~/ 2
+          : null;
       final committed = await YtDownloadArtifactStore.findCommittedTemp(
         dir,
         videoId,
@@ -248,11 +249,12 @@ extension _YtDownloadServiceExecution on YtDownloadService {
       // 180 *bytes* and dodges the Windows reserved device names. Capping at 120
       // characters let a CJK or emoji title exceed the filesystem's byte limit
       // and MediaStore refused the insert with an opaque failure.
-      final displayName =
-          YtDownloadService.sanitizeFilename(effectiveSong.artist, effectiveSong.title, ext);
+      final displayName = YtDownloadService.sanitizeFilename(
+          effectiveSong.artist, effectiveSong.title, ext);
       Object? saved;
       try {
-        saved = await YtDownloadService._downloadChannel.invokeMethod<Object?>('saveToMusic', {
+        saved = await YtDownloadService._downloadChannel
+            .invokeMethod<Object?>('saveToMusic', {
           'sourcePath': temp.path,
           'displayName': displayName,
           'title': effectiveSong.title,

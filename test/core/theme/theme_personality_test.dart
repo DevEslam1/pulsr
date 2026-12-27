@@ -65,7 +65,8 @@ void main() {
   });
 
   group('Radius scaling and button style differentiation', () {
-    test('buttonRadius and PulsrCapsuleStyle keep rectangular < classic < capsule',
+    test(
+        'buttonRadius and PulsrCapsuleStyle keep rectangular < classic < capsule',
         () {
       for (final id in PulsrThemePersonalityId.values) {
         final personality = PulsrThemePersonality.forId(id);
@@ -105,7 +106,8 @@ void main() {
       expect(classicBorder.topLeft.x, lessThan(capsuleBorder.topLeft.x));
     });
 
-    test('cardRadius, sheetRadius, and dialogRadius scale with customThemeRadius',
+    test(
+        'cardRadius, sheetRadius, and dialogRadius scale with customThemeRadius',
         () {
       final aurora =
           PulsrThemePersonality.forId(PulsrThemePersonalityId.auroraGlass);

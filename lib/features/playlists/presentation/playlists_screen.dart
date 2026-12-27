@@ -337,7 +337,8 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
       if (context.mounted) {
         PulsrToast.show(
           context,
-          message: context.l10n.importPlaylistFailed('Invalid or inaccessible file path'),
+          message: context.l10n
+              .importPlaylistFailed('Invalid or inaccessible file path'),
           isError: true,
         );
       }
@@ -1017,4 +1018,3 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
     );
   }
 }
-

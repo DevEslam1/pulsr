@@ -20,14 +20,19 @@ extension _EqualizerPersistenceOps on EqualizerManager {
     comparisonSlots[ComparisonSlot.slotA] = currentPreset;
     volumeBoost = DspParamRanges.volumeBoost
         .clampRaw(volumeBoost.isFinite ? volumeBoost : 0.0);
-    virtualizerStrength = EqualizerManager._finiteClamp(virtualizerStrength, 0.0, 1.0, 0.0);
-    crossfeedDelayUs = EqualizerManager._finiteClamp(crossfeedDelayUs, 200.0, 700.0, 350.0);
-    crossfeedFeedDb = EqualizerManager._finiteClamp(crossfeedFeedDb, -15.0, -6.0, -9.0);
-    crossfeedFcut = EqualizerManager._finiteClamp(crossfeedFcut, 200.0, 2000.0, 650.0);
+    virtualizerStrength =
+        EqualizerManager._finiteClamp(virtualizerStrength, 0.0, 1.0, 0.0);
+    crossfeedDelayUs =
+        EqualizerManager._finiteClamp(crossfeedDelayUs, 200.0, 700.0, 350.0);
+    crossfeedFeedDb =
+        EqualizerManager._finiteClamp(crossfeedFeedDb, -15.0, -6.0, -9.0);
+    crossfeedFcut =
+        EqualizerManager._finiteClamp(crossfeedFcut, 200.0, 2000.0, 650.0);
     crossfeedMode =
         crossfeedMode < 0 ? 0 : (crossfeedMode > 3 ? 3 : crossfeedMode);
     hrtfAzimuth = EqualizerManager._finiteClamp(hrtfAzimuth, -90.0, 90.0, 30.0);
-    hrtfElevation = EqualizerManager._finiteClamp(hrtfElevation, -45.0, 45.0, 0.0);
+    hrtfElevation =
+        EqualizerManager._finiteClamp(hrtfElevation, -45.0, 45.0, 0.0);
     limiterThresholdDb =
         DspParamRanges.limiterThresholdDb.clamp(limiterThresholdDb);
     limiterReleaseMs = DspParamRanges.limiterReleaseMs.clamp(limiterReleaseMs);
@@ -39,15 +44,20 @@ extension _EqualizerPersistenceOps on EqualizerManager {
     compressorMakeupGainDb =
         DspParamRanges.compressorMakeupGainDb.clamp(compressorMakeupGainDb);
     reverbWetDry = EqualizerManager._finiteClamp(reverbWetDry, 0.0, 1.0, 0.20);
-    reverbPredelayMs = EqualizerManager._finiteClamp(reverbPredelayMs, 0.0, 150.0, 0.0);
+    reverbPredelayMs =
+        EqualizerManager._finiteClamp(reverbPredelayMs, 0.0, 150.0, 0.0);
     reverbDamping = EqualizerManager._finiteClamp(reverbDamping, 0.0, 1.0, 0.5);
     reverbCrossChannel =
         DspParamRanges.reverbCrossChannel.clamp(reverbCrossChannel);
-    stereoBalance = EqualizerManager._finiteClamp(stereoBalance, -1.0, 1.0, 0.0);
+    stereoBalance =
+        EqualizerManager._finiteClamp(stereoBalance, -1.0, 1.0, 0.0);
     stereoWidth = EqualizerManager._finiteClamp(stereoWidth, 0.0, 2.0, 1.0);
-    stereoWidthLow = EqualizerManager._finiteClamp(stereoWidthLow, 0.0, 2.0, 1.0);
-    stereoWidthMid = EqualizerManager._finiteClamp(stereoWidthMid, 0.0, 2.0, 1.0);
-    stereoWidthHigh = EqualizerManager._finiteClamp(stereoWidthHigh, 0.0, 2.0, 1.0);
+    stereoWidthLow =
+        EqualizerManager._finiteClamp(stereoWidthLow, 0.0, 2.0, 1.0);
+    stereoWidthMid =
+        EqualizerManager._finiteClamp(stereoWidthMid, 0.0, 2.0, 1.0);
+    stereoWidthHigh =
+        EqualizerManager._finiteClamp(stereoWidthHigh, 0.0, 2.0, 1.0);
     stereoWidthLowCrossoverHz = DspParamRanges.stereoWidthLowCrossoverHz
         .clamp(stereoWidthLowCrossoverHz);
     stereoWidthHighCrossoverHz = DspParamRanges.stereoWidthHighCrossoverHz

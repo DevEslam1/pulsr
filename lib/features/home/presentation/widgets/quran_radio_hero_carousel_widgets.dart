@@ -284,8 +284,8 @@ class _QuranHeroCard extends StatelessWidget {
                                               color: isPlaying
                                                   ? p.accent
                                                       .withValues(alpha: 0.40)
-                                                  : gilt
-                                                      .withValues(alpha: 0.24),
+                                                  : gilt.withValues(
+                                                      alpha: 0.24),
                                               width: 0.8,
                                             ),
                                           ),

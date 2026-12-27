@@ -116,7 +116,8 @@ class YtmBrowseService {
         _sectionLastFetchTime[s.id] = snapshot.fetchedAt;
       }
     } catch (e, st) {
-      ErrorLogger.logSwallowed('YtmBrowseService._hydrateFromDiskIfNeeded', e, st);
+      ErrorLogger.logSwallowed(
+          'YtmBrowseService._hydrateFromDiskIfNeeded', e, st);
     }
   }
 

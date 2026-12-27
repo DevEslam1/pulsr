@@ -3,7 +3,8 @@ import 'package:pulsr/data/audio/audio_handler.dart';
 
 void main() {
   group('PulsrAudioHandler.buildAudioServiceConfig', () {
-    test('default keepOnPause=true satisfies AudioServiceConfig foreground invariant',
+    test(
+        'default keepOnPause=true satisfies AudioServiceConfig foreground invariant',
         () {
       final config = PulsrAudioHandler.buildAudioServiceConfig(
         channelName: 'Pulsr Audio Playback',

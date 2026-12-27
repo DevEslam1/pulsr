@@ -306,8 +306,7 @@ extension PlayerPlaybackOptionsQuran on PlayerPlaybackOptionsController {
   }
 
   Future<void> setQuranModeEnabled(bool enabled,
-      {bool isAutoTriggered = false,
-      bool bypassUserOverride = false}) async {
+      {bool isAutoTriggered = false, bool bypassUserOverride = false}) async {
     // Automatic activation is a metadata heuristic (`isQuranTrack` matches
     // "quran", "surah", reciter names, ...). It may switch the mode on and off
     // for a user who never touched the toggle, but it must never override a

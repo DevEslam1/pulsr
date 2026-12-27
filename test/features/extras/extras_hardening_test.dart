@@ -46,7 +46,8 @@ void main() {
     });
 
     test('round-trips JSON and redacts password in toString', () {
-      const creds = RemoteCredentials(username: 'alice', password: 'super-secret');
+      const creds =
+          RemoteCredentials(username: 'alice', password: 'super-secret');
       final decoded = RemoteCredentials.fromJson(creds.toJson());
       expect(decoded.username, 'alice');
       expect(decoded.password, 'super-secret');
@@ -90,7 +91,8 @@ void main() {
       expect(await store.read('nas-1'), isNull);
     });
 
-    test('read returns null for malformed JSON, non-Map JSON, or storage error', () async {
+    test('read returns null for malformed JSON, non-Map JSON, or storage error',
+        () async {
       storage.values[RemoteCredentialsStore.keyFor('bad-json')] = '{broken';
       expect(await store.read('bad-json'), isNull);
 
@@ -112,7 +114,9 @@ void main() {
       );
     });
 
-    test('mergeAndSave preserves stored password when incoming password is blank', () async {
+    test(
+        'mergeAndSave preserves stored password when incoming password is blank',
+        () async {
       await store.save(
         'nas-1',
         const RemoteCredentials(username: 'alice', password: 'old-pw'),
@@ -129,7 +133,8 @@ void main() {
       expect(stored?.password, 'old-pw');
     });
 
-    test('mergeAndSave with clearPassword deletes slot when merged is empty', () async {
+    test('mergeAndSave with clearPassword deletes slot when merged is empty',
+        () async {
       await store.save(
         'nas-1',
         const RemoteCredentials(username: 'alice', password: 'old-pw'),
@@ -145,7 +150,9 @@ void main() {
   });
 
   group('RemotePlaybackRuntime', () {
-    test('starts stopped, invalidates missing source safely, and disposes cleanly', () async {
+    test(
+        'starts stopped, invalidates missing source safely, and disposes cleanly',
+        () async {
       final storage = _InMemoryCredentialStorage();
       final runtime = RemotePlaybackRuntime(
         credentials: RemoteCredentialsStore(storage),

@@ -240,7 +240,8 @@ mixin PulsrAudioPlaybackExtras on BaseAudioHandler {
       await _playerA.setSkipSilenceEnabled(enabled);
       await _playerB.setSkipSilenceEnabled(enabled);
     } catch (e, st) {
-      ErrorLogger.logSwallowed('PulsrAudioPlaybackExtras.setSilenceSkipSensitivity', e, st);
+      ErrorLogger.logSwallowed(
+          'PulsrAudioPlaybackExtras.setSilenceSkipSensitivity', e, st);
     }
     await silenceSkipController.persist();
   }

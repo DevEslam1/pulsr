@@ -117,8 +117,9 @@ extension _YtDownloadServiceParallel on YtDownloadService {
       // FIX-A02: Outer try to catch _RangeIgnored outside the inner try/finally
       try {
         try {
-          final freeBytes =
-              await YtDownloadService._downloadChannel.invokeMethod<int>('getFreeDiskSpace') ?? 0;
+          final freeBytes = await YtDownloadService._downloadChannel
+                  .invokeMethod<int>('getFreeDiskSpace') ??
+              0;
           if (freeBytes > 0 && freeBytes < total * 2) {
             throw const StorageFailure('Insufficient storage space');
           }
@@ -156,13 +157,16 @@ extension _YtDownloadServiceParallel on YtDownloadService {
               throw const DownloadFailure('Download canceled');
             }
 
-            final req = await _http.getUrl(uri).timeout(YtDownloadService._stallTimeout);
+            final req = await _http
+                .getUrl(uri)
+                .timeout(YtDownloadService._stallTimeout);
             _trackRequest(task.runId, req);
             chunkRequests.add(req);
             try {
               YtDownloadTransferPolicy.applyHeaders(req, userAgent,
                   cookies: cookies, range: 'bytes=${start + have}-$end');
-              final resp = await req.close().timeout(YtDownloadService._stallTimeout);
+              final resp =
+                  await req.close().timeout(YtDownloadService._stallTimeout);
 
               if (resp.statusCode == 429) {
                 final retryAfter =
@@ -198,7 +202,8 @@ extension _YtDownloadServiceParallel on YtDownloadService {
               var unflushedBytes = 0;
               const flushThresholdBytes = 512 * 1024;
               try {
-                await for (final chunk in resp.timeout(YtDownloadService._stallTimeout)) {
+                await for (final chunk
+                    in resp.timeout(YtDownloadService._stallTimeout)) {
                   if (task.isCanceled) {
                     throw const DownloadFailure('Download canceled');
                   }

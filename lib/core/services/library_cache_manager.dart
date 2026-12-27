@@ -128,8 +128,8 @@ class LibraryCacheManager {
           try {
             await tmpFile.delete();
           } catch (e, st) {
-      ErrorLogger.logSwallowed('LibraryCacheManager.saveSnapshot', e, st);
-    }
+            ErrorLogger.logSwallowed('LibraryCacheManager.saveSnapshot', e, st);
+          }
         }
         if (epoch == _cacheEpoch) {
           _inMemorySnapshot = snapshot;

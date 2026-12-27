@@ -46,7 +46,8 @@ void main() {
       expect(playFavorites.matches('  fav\tplay  '), isTrue);
     });
 
-    test('matches tokens distributed across title, subtitle, shortcut, and keywords',
+    test(
+        'matches tokens distributed across title, subtitle, shortcut, and keywords',
         () {
       final qualityItem = buildItem(
         id: 'action_audio_quality',

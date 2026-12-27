@@ -711,5 +711,4 @@ mixin _MusicRepositoryPlaylistsAndOnline {
       return Left(DatabaseFailure('Failed to update queue position', e));
     }
   }
-
 }

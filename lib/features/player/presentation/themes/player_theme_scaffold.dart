@@ -509,8 +509,9 @@ class PlayerThemeScaffold extends StatelessWidget {
           mode = context.select<SettingsCubit, ExperienceMode>(
               (c) => c.state.experienceMode);
         } catch (e, st) {
-      ErrorLogger.logSwallowed('PlayerThemeScaffold.readExperienceMode', e, st);
-    }
+          ErrorLogger.logSwallowed(
+              'PlayerThemeScaffold.readExperienceMode', e, st);
+        }
         final showAbControls = !isPreview &&
             (mode == ExperienceMode.professional ||
                 state.abPointA != null ||

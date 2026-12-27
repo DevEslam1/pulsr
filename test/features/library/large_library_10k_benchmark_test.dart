@@ -41,7 +41,8 @@ void main() {
     library = _generate10kSongs();
   });
 
-  test('LibraryTabSort.sortSongs sorts 10k tracks deterministically under budget',
+  test(
+      'LibraryTabSort.sortSongs sorts 10k tracks deterministically under budget',
       () {
     final sw = Stopwatch()..start();
     final byTitle = LibraryTabSort.sortSongs(

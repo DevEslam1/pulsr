@@ -218,8 +218,7 @@ class _EqualizerSheetState extends State<EqualizerSheet>
           error: e, stackTrace: st, category: 'EqualizerSheet');
     }
     try {
-      _autoPreampFallback =
-          _cachedEqualizerManager?.autoPreampEnabled ?? false;
+      _autoPreampFallback = _cachedEqualizerManager?.autoPreampEnabled ?? false;
     } catch (e, st) {
       _autoPreampFallback = false;
       ErrorLogger.log('Failed to read auto-preamp state',

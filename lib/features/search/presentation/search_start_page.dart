@@ -406,9 +406,8 @@ class _StartPage extends StatelessWidget {
             color: p.surfaceContainer.withValues(alpha: 0.65),
             borderRadius: AppRadii.r16All,
             border: Border.all(
-              color: p.isDark
-                  ? Colors.white.withValues(alpha: 0.06)
-                  : p.hairline,
+              color:
+                  p.isDark ? Colors.white.withValues(alpha: 0.06) : p.hairline,
             ),
           ),
           clipBehavior: Clip.antiAlias,

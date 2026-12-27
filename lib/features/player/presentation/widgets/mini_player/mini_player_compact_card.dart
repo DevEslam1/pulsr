@@ -280,7 +280,8 @@ class MiniPlayerCompactCard extends StatelessWidget {
                                 height: 40,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: p.isDark ? p.textPrimary : activeAccent,
+                                  color:
+                                      p.isDark ? p.textPrimary : activeAccent,
                                 ),
                                 alignment: Alignment.center,
                                 child: AnimatedSwitcher(

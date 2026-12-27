@@ -136,7 +136,8 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                 : (info.activeDeviceType.trim().isNotEmpty
                     ? info.activeDeviceType.trim()
                     : 'wired');
-        final name = info.deviceName.trim().isEmpty ? 'unknown' : info.deviceName;
+        final name =
+            info.deviceName.trim().isEmpty ? 'unknown' : info.deviceName;
         return '${type}_$name';
       }
     }

@@ -201,8 +201,8 @@ class _DspInspectorSheetState extends State<DspInspectorSheet>
               0;
           if (rate > 0) fallbackRate = rate.toDouble();
         } catch (e, st) {
-      ErrorLogger.logSwallowed('_DspInspectorSheetState._resyncDsp', e, st);
-    }
+          ErrorLogger.logSwallowed('_DspInspectorSheetState._resyncDsp', e, st);
+        }
         await AudioEffectsChannel().resyncForTrack(fallbackRate);
       }
       if (mounted) {
@@ -433,8 +433,7 @@ class _DspInspectorSheetState extends State<DspInspectorSheet>
                                 Container(
                                   margin: const EdgeInsets.only(
                                       bottom: AppSpacing.sm),
-                                  padding:
-                                      const EdgeInsets.all(AppSpacing.s12),
+                                  padding: const EdgeInsets.all(AppSpacing.s12),
                                   decoration: BoxDecoration(
                                     color: p.warning.withValues(alpha: 0.12),
                                     borderRadius: AppRadii.r12All,

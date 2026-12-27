@@ -379,8 +379,7 @@ class PulsrBottomSheetContainer extends StatelessWidget {
     }
 
     final isHighContrast =
-        (MediaQuery.maybeHighContrastOf(context) ?? false) ||
-            p.isHighContrast;
+        (MediaQuery.maybeHighContrastOf(context) ?? false) || p.isHighContrast;
 
     final personality = context.personality;
     final customRadius = context.select<SettingsCubit?, double>(
@@ -393,9 +392,7 @@ class PulsrBottomSheetContainer extends StatelessWidget {
     final topBlendColor = isHighContrast
         ? baseSurfaceColor
         : Color.alphaBlend(
-            p.isDark
-                ? AppColors.specularAt(0.025)
-                : AppColors.scrimAt(0.01),
+            p.isDark ? AppColors.specularAt(0.025) : AppColors.scrimAt(0.01),
             baseSurfaceColor,
           );
 
@@ -446,98 +443,97 @@ class PulsrBottomSheetContainer extends StatelessWidget {
               ),
             ),
             child: PulsrSheetScope(
-                isDialog: isDialog,
-                child: SafeArea(
-                      top: false,
-                      left: false,
-                      right: false,
-                      bottom: !isDialog,
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: FocusTraversalGroup(
-                          policy: OrderedTraversalPolicy(),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (showDragHandle && !isDialog) ...[
-                                const SizedBox(height: AppSpacing.s10),
-                                Center(
-                                  child: Semantics(
-                                    label: context.l10n.sheetDragHandle,
-                                    hint: context.l10n.sheetDragDownToDismiss,
-                                    child: Container(
-                                      width: 36,
-                                      height: 4.0,
-                                      decoration: BoxDecoration(
-                                        color: p.textTertiary.withValues(
-                                          alpha: isHighContrast ? 0.70 : 0.28,
-                                        ),
-                                        borderRadius: AppRadii.full,
-                                      ),
-                                    ),
+              isDialog: isDialog,
+              child: SafeArea(
+                top: false,
+                left: false,
+                right: false,
+                bottom: !isDialog,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: FocusTraversalGroup(
+                    policy: OrderedTraversalPolicy(),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (showDragHandle && !isDialog) ...[
+                          const SizedBox(height: AppSpacing.s10),
+                          Center(
+                            child: Semantics(
+                              label: context.l10n.sheetDragHandle,
+                              hint: context.l10n.sheetDragDownToDismiss,
+                              child: Container(
+                                width: 36,
+                                height: 4.0,
+                                decoration: BoxDecoration(
+                                  color: p.textTertiary.withValues(
+                                    alpha: isHighContrast ? 0.70 : 0.28,
                                   ),
-                                ),
-                                const SizedBox(height: AppSpacing.s8),
-                              ],
-                              if (headerTitle != null ||
-                                  (isDialog &&
-                                      showDialogCloseButton &&
-                                      trailing == null))
-                                FocusTraversalOrder(
-                                  order: const NumericFocusOrder(1.0),
-                                  child: _buildHeader(
-                                    context,
-                                    p,
-                                    headerTitle,
-                                    effectiveIsDialog: isDialog,
-                                  ),
-                                ),
-                              Flexible(
-                                child: FocusTraversalOrder(
-                                  order: const NumericFocusOrder(2.0),
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    child: ListTileTheme(
-                                      data: ListTileThemeData(
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.s20,
-                                          vertical: 2,
-                                        ),
-                                        horizontalTitleGap: AppSpacing.s14,
-                                        minLeadingWidth: 24,
-                                        iconColor: p.textSecondary,
-                                        shape: const RoundedRectangleBorder(
-                                          borderRadius: AppRadii.r14All,
-                                        ),
-                                        titleTextStyle: TextStyle(
-                                          color: p.textPrimary,
-                                          fontSize: AppFontSize.callout,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: -0.15,
-                                        ),
-                                        subtitleTextStyle: TextStyle(
-                                          color: p.textSecondary,
-                                          fontSize: AppFontSize.caption,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                      child: child,
-                                    ),
-                                  ),
+                                  borderRadius: AppRadii.full,
                                 ),
                               ),
-                            ],
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.s8),
+                        ],
+                        if (headerTitle != null ||
+                            (isDialog &&
+                                showDialogCloseButton &&
+                                trailing == null))
+                          FocusTraversalOrder(
+                            order: const NumericFocusOrder(1.0),
+                            child: _buildHeader(
+                              context,
+                              p,
+                              headerTitle,
+                              effectiveIsDialog: isDialog,
+                            ),
+                          ),
+                        Flexible(
+                          child: FocusTraversalOrder(
+                            order: const NumericFocusOrder(2.0),
+                            child: Material(
+                              color: Colors.transparent,
+                              child: ListTileTheme(
+                                data: ListTileThemeData(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.s20,
+                                    vertical: 2,
+                                  ),
+                                  horizontalTitleGap: AppSpacing.s14,
+                                  minLeadingWidth: 24,
+                                  iconColor: p.textSecondary,
+                                  shape: const RoundedRectangleBorder(
+                                    borderRadius: AppRadii.r14All,
+                                  ),
+                                  titleTextStyle: TextStyle(
+                                    color: p.textPrimary,
+                                    fontSize: AppFontSize.callout,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -0.15,
+                                  ),
+                                  subtitleTextStyle: TextStyle(
+                                    color: p.textSecondary,
+                                    fontSize: AppFontSize.caption,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                child: child,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      );
+      ),
+    );
 
     if (isDialog) {
       return sheetSurface;
@@ -604,9 +600,7 @@ class PulsrSheetActionTile extends StatelessWidget {
         ? p.error.withValues(alpha: p.isDark ? 0.14 : 0.10)
         : (iconColor != null
             ? iconColor!.withValues(alpha: p.isDark ? 0.14 : 0.10)
-            : (p.isDark
-                ? AppColors.specularAt(0.06)
-                : p.surfaceContainerHigh));
+            : (p.isDark ? AppColors.specularAt(0.06) : p.surfaceContainerHigh));
 
     return Padding(
       padding: const EdgeInsets.symmetric(

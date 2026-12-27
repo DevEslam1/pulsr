@@ -858,7 +858,8 @@ class SmartPlaylistEngine implements ISmartPlaylistEngine {
         return getIt<SongRatingStore>();
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to resolve SongRatingStore', error: e, stackTrace: st, category: 'SmartPlaylist');
+      ErrorLogger.log('Failed to resolve SongRatingStore',
+          error: e, stackTrace: st, category: 'SmartPlaylist');
     }
     return null;
   }
@@ -872,7 +873,8 @@ class SmartPlaylistEngine implements ISmartPlaylistEngine {
         return getIt<BpmOverrideStore>();
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to resolve BpmOverrideStore', error: e, stackTrace: st, category: 'SmartPlaylist');
+      ErrorLogger.log('Failed to resolve BpmOverrideStore',
+          error: e, stackTrace: st, category: 'SmartPlaylist');
     }
     return null;
   }
@@ -884,7 +886,8 @@ class SmartPlaylistEngine implements ISmartPlaylistEngine {
         return getIt<PulsrAudioHandler>();
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to resolve PulsrAudioHandler', error: e, stackTrace: st, category: 'SmartPlaylist');
+      ErrorLogger.log('Failed to resolve PulsrAudioHandler',
+          error: e, stackTrace: st, category: 'SmartPlaylist');
     }
     return null;
   }
@@ -1032,7 +1035,8 @@ class SmartPlaylistEngine implements ISmartPlaylistEngine {
         return s.getRating(song.id.toString());
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to read song rating for smart playlist', error: e, stackTrace: st, category: 'SmartPlaylist');
+      ErrorLogger.log('Failed to read song rating for smart playlist',
+          error: e, stackTrace: st, category: 'SmartPlaylist');
     }
     return 0;
   }
@@ -1115,7 +1119,8 @@ class SmartPlaylistEngine implements ISmartPlaylistEngine {
         return s.getBpmForTrack(PulsrAudioHandler.trackKeyFor(song));
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to read track BPM override for smart playlist', error: e, stackTrace: st, category: 'SmartPlaylist');
+      ErrorLogger.log('Failed to read track BPM override for smart playlist',
+          error: e, stackTrace: st, category: 'SmartPlaylist');
     }
     return null;
   }

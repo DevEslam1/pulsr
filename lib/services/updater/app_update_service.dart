@@ -140,6 +140,7 @@ class UpdateInfo {
           if (n.contains('x86_64')) return 3;
           return 4;
         }
+
         uploadedApks.sort((a, b) => rankApk(a).compareTo(rankApk(b)));
         final best = uploadedApks.first;
         apkUrl = best['browser_download_url'] as String?;

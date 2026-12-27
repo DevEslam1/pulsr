@@ -65,7 +65,8 @@ void main() {
     expect(await handler!.setTrackBpm(song, null), isTrue);
   });
 
-  test('audio normalization toggles without hidden +3.5 dB boost and clears legacy boost',
+  test(
+      'audio normalization toggles without hidden +3.5 dB boost and clears legacy boost',
       () async {
     handler = await buildTestHandler(repository: repo, ytmService: ytm);
     expect(handler!.isAudioNormalizationEnabled, isFalse);

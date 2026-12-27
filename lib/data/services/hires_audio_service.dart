@@ -322,8 +322,11 @@ class HiResAudioService {
       try {
         await getAudioOutputInfo();
       } catch (e, st) {
-      ErrorLogger.logSwallowed('HiResAudioService.setBitPerfectModeDetailed.refreshOutputInfo', e, st);
-    }
+        ErrorLogger.logSwallowed(
+            'HiResAudioService.setBitPerfectModeDetailed.refreshOutputInfo',
+            e,
+            st);
+      }
       return (false, 'channel_error');
     }
   }

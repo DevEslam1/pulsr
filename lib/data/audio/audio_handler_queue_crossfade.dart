@@ -21,17 +21,20 @@ extension PulsrAudioQueueCrossfade on PulsrAudioQueueEngine {
     try {
       await _inactivePlayer.dspClearGainCurve();
     } catch (e, st) {
-      ErrorLogger.log('Failed to clear gain curve on inactive player', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to clear gain curve on inactive player',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       await _activePlayer.dspClearGainCurve();
     } catch (e, st) {
-      ErrorLogger.log('Failed to clear gain curve on active player', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to clear gain curve on active player',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       await _inactivePlayer.stop();
     } catch (e, st) {
-      ErrorLogger.log('Failed to stop inactive player', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to stop inactive player',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
     try {
       await _inactivePlayer.setSpeed(_userBaseSpeed);
@@ -42,7 +45,8 @@ extension PulsrAudioQueueCrossfade on PulsrAudioQueueEngine {
     try {
       await _activePlayer.setVolume(restoreVolume);
     } catch (e, st) {
-      ErrorLogger.log('Failed to restore active player volume', error: e, stackTrace: st, category: 'AudioHandler');
+      ErrorLogger.log('Failed to restore active player volume',
+          error: e, stackTrace: st, category: 'AudioHandler');
     }
   }
 
@@ -154,7 +158,11 @@ extension PulsrAudioQueueCrossfade on PulsrAudioQueueEngine {
                   category: 'AudioHandler');
               rethrow;
             } catch (e, st) {
-              ErrorLogger.log('Inactive player retry play failed during crossfade', error: e, stackTrace: st, category: 'AudioHandler');
+              ErrorLogger.log(
+                  'Inactive player retry play failed during crossfade',
+                  error: e,
+                  stackTrace: st,
+                  category: 'AudioHandler');
             }
           }
 
@@ -412,7 +420,8 @@ extension PulsrAudioQueueCrossfade on PulsrAudioQueueEngine {
           try {
             await outgoing.dspClearGainCurve();
           } catch (e, st) {
-            ErrorLogger.log('Failed to clear gain curve on outgoing player', error: e, stackTrace: st, category: 'AudioHandler');
+            ErrorLogger.log('Failed to clear gain curve on outgoing player',
+                error: e, stackTrace: st, category: 'AudioHandler');
           }
           await Future.delayed(const Duration(milliseconds: 80));
           if (_disposed || _crossfadeManager.currentFadeId != currentFadeId) {
@@ -422,7 +431,11 @@ extension PulsrAudioQueueCrossfade on PulsrAudioQueueEngine {
           try {
             await outgoingAfterDelay.stop();
           } catch (e, st) {
-            ErrorLogger.log('Failed to stop outgoing player after crossfade delay', error: e, stackTrace: st, category: 'AudioHandler');
+            ErrorLogger.log(
+                'Failed to stop outgoing player after crossfade delay',
+                error: e,
+                stackTrace: st,
+                category: 'AudioHandler');
           }
           try {
             await outgoingAfterDelay.setVolume(_volume);
@@ -447,7 +460,11 @@ extension PulsrAudioQueueCrossfade on PulsrAudioQueueEngine {
             try {
               await _inactivePlayer.stop();
             } catch (e, st) {
-              ErrorLogger.log('Failed to stop inactive player during transition cleanup', error: e, stackTrace: st, category: 'AudioHandler');
+              ErrorLogger.log(
+                  'Failed to stop inactive player during transition cleanup',
+                  error: e,
+                  stackTrace: st,
+                  category: 'AudioHandler');
             }
             await _crossfadeManager.cancel(_inactivePlayer, _activePlayer,
                 restoreVolume: _volume);

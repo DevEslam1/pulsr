@@ -727,8 +727,9 @@ extension PlayerQueueSlotsExtension on PlayerQueueController {
           try {
             await _audioHandler.setSpeed(state.playbackSpeed);
           } catch (e, st) {
-      ErrorLogger.logSwallowed('PlayerQueueSlotsExtension.setSpeed', e, st);
-    }
+            ErrorLogger.logSwallowed(
+                'PlayerQueueSlotsExtension.setSpeed', e, st);
+          }
         }
       }
     } finally {

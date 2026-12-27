@@ -122,14 +122,16 @@ class ArtworkCacheManager {
                     .catchError((_) => file));
               }
             } catch (e, st) {
-              ErrorLogger.log('Failed to touch artwork cache entry', error: e, stackTrace: st, category: 'ArtworkCache');
+              ErrorLogger.log('Failed to touch artwork cache entry',
+                  error: e, stackTrace: st, category: 'ArtworkCache');
             }
             return bytes;
           }
         }
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to read cached artwork', error: e, stackTrace: st, category: 'ArtworkCache');
+      ErrorLogger.log('Failed to read cached artwork',
+          error: e, stackTrace: st, category: 'ArtworkCache');
     }
     return null;
   }
@@ -233,7 +235,8 @@ class ArtworkCacheManager {
           try {
             total += await entity.length();
           } catch (e, st) {
-            ErrorLogger.log('Failed to read artwork file length during scan', error: e, stackTrace: st, category: 'ArtworkCache');
+            ErrorLogger.log('Failed to read artwork file length during scan',
+                error: e, stackTrace: st, category: 'ArtworkCache');
           }
         }
       }
@@ -283,7 +286,8 @@ class ArtworkCacheManager {
         }
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to remove artwork cache entry', error: e, stackTrace: st, category: 'ArtworkCache');
+      ErrorLogger.log('Failed to remove artwork cache entry',
+          error: e, stackTrace: st, category: 'ArtworkCache');
     }
   }
 
@@ -380,7 +384,8 @@ class ArtworkCacheManager {
       try {
         await get(key);
       } catch (e, st) {
-        ErrorLogger.log('Failed to prefetch artwork cache entry', error: e, stackTrace: st, category: 'ArtworkCache');
+        ErrorLogger.log('Failed to prefetch artwork cache entry',
+            error: e, stackTrace: st, category: 'ArtworkCache');
       }
     }
   }

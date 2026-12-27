@@ -153,10 +153,13 @@ void main() {
     expect(find.text('legacy-secret'), findsOneWidget);
     expect(find.text('legacy-session'), findsOneWidget);
 
-    expect(secureValues[ScrobblerService.keyListenBrainzTokenSecure], 'legacy-lb');
+    expect(
+        secureValues[ScrobblerService.keyListenBrainzTokenSecure], 'legacy-lb');
     expect(secureValues[ScrobblerService.keyLastFmApiKeySecure], 'legacy-key');
-    expect(secureValues[ScrobblerService.keyLastFmSecretSecure], 'legacy-secret');
-    expect(secureValues[ScrobblerService.keyLastFmSessionKeySecure], 'legacy-session');
+    expect(
+        secureValues[ScrobblerService.keyLastFmSecretSecure], 'legacy-secret');
+    expect(secureValues[ScrobblerService.keyLastFmSessionKeySecure],
+        'legacy-session');
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(ScrobblerService.keyListenBrainzToken), isNull);

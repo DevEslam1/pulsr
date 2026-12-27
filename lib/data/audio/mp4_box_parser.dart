@@ -152,8 +152,9 @@ abstract final class Mp4BoxParser {
       try {
         await handle?.close();
       } catch (e, st) {
-      ErrorLogger.logSwallowed('Mp4AudioProbeResult.probeFile.closeHandle', e, st);
-    }
+        ErrorLogger.logSwallowed(
+            'Mp4AudioProbeResult.probeFile.closeHandle', e, st);
+      }
     }
   }
 

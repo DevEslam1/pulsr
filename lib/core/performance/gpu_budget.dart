@@ -47,7 +47,8 @@ class GpuBudget {
 
   /// When true, power/GPU-saving budget mode is active: expensive blurs,
   /// shaders, and continuous re-renders fall back to solid/cheap surfaces.
-  static bool get isEnabled => enabled.value || tier.value == PerformanceTier.low;
+  static bool get isEnabled =>
+      enabled.value || tier.value == PerformanceTier.low;
 
   /// Semantic alias for [isEnabled].
   static bool get isGpuSaverActive => isEnabled;

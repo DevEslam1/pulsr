@@ -177,7 +177,7 @@ void main() {
         }
         getIt.registerSingleton<PulsrAudioHandler>(_MockAudioHandler());
         getIt.registerSingleton<PlayerCubit>(_MockPlayerCubit());
-      getIt.registerSingleton<DownloadsCubit>(_MockDownloadsCubit());
+        getIt.registerSingleton<DownloadsCubit>(_MockDownloadsCubit());
         if (AppConfig.ytmEnabled) {
           getIt.registerSingleton<YtmDownloadCubit>(_MockYtmDownloadCubit());
         }

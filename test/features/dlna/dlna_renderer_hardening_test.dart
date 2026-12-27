@@ -86,15 +86,20 @@ void main() {
       );
       expect(env, contains('<u:SetNextAVTransportURI'));
       expect(env, contains('<InstanceID>1</InstanceID>'));
-      expect(env, contains('<NextURI>http://192.168.1.5:8080/next.flac</NextURI>'));
+      expect(env,
+          contains('<NextURI>http://192.168.1.5:8080/next.flac</NextURI>'));
     });
 
-    test('buildPlayEnvelope, buildPauseEnvelope, buildStopEnvelope, next, previous', () {
-      expect(AvTransportClient.buildPlayEnvelope(speed: '1'), contains('<Speed>1</Speed>'));
+    test(
+        'buildPlayEnvelope, buildPauseEnvelope, buildStopEnvelope, next, previous',
+        () {
+      expect(AvTransportClient.buildPlayEnvelope(speed: '1'),
+          contains('<Speed>1</Speed>'));
       expect(AvTransportClient.buildPauseEnvelope(), contains('<u:Pause'));
       expect(AvTransportClient.buildStopEnvelope(), contains('<u:Stop'));
       expect(AvTransportClient.buildNextEnvelope(), contains('<u:Next'));
-      expect(AvTransportClient.buildPreviousEnvelope(), contains('<u:Previous'));
+      expect(
+          AvTransportClient.buildPreviousEnvelope(), contains('<u:Previous'));
     });
 
     test('buildSeekEnvelope formats target duration as HH:MM:SS', () {
@@ -105,7 +110,8 @@ void main() {
       expect(env, contains('<Target>01:02:05</Target>'));
     });
 
-    test('buildDidlLiteMetadata handles defaults, escaping, size and duration', () {
+    test('buildDidlLiteMetadata handles defaults, escaping, size and duration',
+        () {
       final didl = AvTransportClient.buildDidlLiteMetadata(
         url: 'http://192.168.1.2:9000/song.mp3?x=1&y=2',
         title: 'A < B & C',
@@ -123,10 +129,12 @@ void main() {
       expect(didl, contains('protocolInfo="http-get:*:audio/mpeg:*"'));
       expect(didl, contains('size="1024"'));
       expect(didl, contains('duration="00:03:42"'));
-      expect(didl, contains('>http://192.168.1.2:9000/song.mp3?x=1&amp;y=2</res>'));
+      expect(didl,
+          contains('>http://192.168.1.2:9000/song.mp3?x=1&amp;y=2</res>'));
     });
 
-    test('buildDidlLiteMetadata omits negative size and empty optional tags', () {
+    test('buildDidlLiteMetadata omits negative size and empty optional tags',
+        () {
       final didl = AvTransportClient.buildDidlLiteMetadata(
         url: 'http://192.168.1.2:9000/song.mp3',
         title: '',
@@ -151,7 +159,9 @@ void main() {
       );
     });
 
-    test('parseUpnpDuration parses H:MM:SS, MM:SS, fractional seconds, rejects invalid', () {
+    test(
+        'parseUpnpDuration parses H:MM:SS, MM:SS, fractional seconds, rejects invalid',
+        () {
       expect(
         AvTransportClient.parseUpnpDuration('1:05:09'),
         const Duration(hours: 1, minutes: 5, seconds: 9),
@@ -177,7 +187,8 @@ void main() {
       expect(AvTransportClient.elementText(xml, 'missing'), isNull);
     });
 
-    test('messageForErrorCode returns clear text for known and unknown codes', () {
+    test('messageForErrorCode returns clear text for known and unknown codes',
+        () {
       expect(AvTransportClient.messageForErrorCode(401), contains('rejected'));
       expect(AvTransportClient.messageForErrorCode(501), contains('support'));
       expect(AvTransportClient.messageForErrorCode(714), contains('seek'));
@@ -194,14 +205,16 @@ void main() {
           'st: urn:schemas-upnp-org:device:MediaRenderer:1\n'
           'USN: uuid:renderer-1::urn:schemas-upnp-org:device:MediaRenderer:1\n'
           'server: Linux/5.0 UPnP/1.1\n\n';
-      final parsed = SsdpClient.parseResponse(raw, sourceAddress: '192.168.1.42');
+      final parsed =
+          SsdpClient.parseResponse(raw, sourceAddress: '192.168.1.42');
       expect(parsed, isNotNull);
       expect(parsed!.location, 'http://192.168.1.42:49152/desc.xml');
       expect(parsed.maxAgeSeconds, 1800);
       expect(parsed.sourceAddress, '192.168.1.42');
     });
 
-    test('parseResponse ignores NOTIFY, M-SEARCH, and public host locations', () {
+    test('parseResponse ignores NOTIFY, M-SEARCH, and public host locations',
+        () {
       expect(
         SsdpClient.parseResponse(
           'NOTIFY * HTTP/1.1\r\nLOCATION: http://192.168.1.42/desc.xml\r\n\r\n',
@@ -218,7 +231,9 @@ void main() {
       );
     });
 
-    test('isAllowedDescriptionLocation blocks loopback spoofing from LAN source', () {
+    test(
+        'isAllowedDescriptionLocation blocks loopback spoofing from LAN source',
+        () {
       expect(
         SsdpClient.isAllowedDescriptionLocation(
           Uri.parse('http://127.0.0.1:8080/desc.xml'),
@@ -244,7 +259,8 @@ void main() {
   });
 
   group('UpnpDeviceDescription.parse', () {
-    test('parses namespace-prefixed XML with CDATA and relative controlURL', () {
+    test('parses namespace-prefixed XML with CDATA and relative controlURL',
+        () {
       const xml = '''
 <r:root xmlns:r="urn:schemas-upnp-org:device-1-0">
   <r:URLBase>http://192.168.1.50:8080/</r:URLBase>
@@ -275,7 +291,8 @@ void main() {
       );
     });
 
-    test('throws typed UpnpParseError for empty XML and missing friendlyName', () {
+    test('throws typed UpnpParseError for empty XML and missing friendlyName',
+        () {
       expect(
         () => UpnpDeviceDescription.parse(
           '   ',

@@ -51,8 +51,9 @@ extension PlayerQueueWarmingExtension on PlayerQueueController {
         try {
           _audioHandler.streamPreResolver.onTrackEnqueuedOrTapped(song);
         } catch (e, st) {
-      ErrorLogger.logSwallowed('PlayerQueueWarmingExtension.warmStreams', e, st);
-    }
+          ErrorLogger.logSwallowed(
+              'PlayerQueueWarmingExtension.warmStreams', e, st);
+        }
       }));
     }
   }

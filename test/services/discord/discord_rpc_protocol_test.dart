@@ -108,7 +108,8 @@ void main() {
       expect(payload['afk'], isTrue);
     });
 
-    test('buildListeningPresencePayload computes speed-adjusted timestamps', () {
+    test('buildListeningPresencePayload computes speed-adjusted timestamps',
+        () {
       final song = _testSong(
         title: 'Midnight',
         artist: 'Pulsr Artist',

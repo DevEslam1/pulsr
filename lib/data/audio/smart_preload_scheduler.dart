@@ -39,7 +39,8 @@ class SmartPreloadScheduler {
       final prefs = await SharedPreferences.getInstance();
       _preloadDataUsageBytes = prefs.getInt(_prefDataUsageKey) ?? 0;
     } catch (e, st) {
-      ErrorLogger.log('Failed to load preload data usage counter', error: e, stackTrace: st, category: 'Preload');
+      ErrorLogger.log('Failed to load preload data usage counter',
+          error: e, stackTrace: st, category: 'Preload');
     }
   }
 
@@ -49,7 +50,8 @@ class SmartPreloadScheduler {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_prefDataUsageKey, 0);
     } catch (e, st) {
-      ErrorLogger.log('Failed to reset preload data usage counter', error: e, stackTrace: st, category: 'Preload');
+      ErrorLogger.log('Failed to reset preload data usage counter',
+          error: e, stackTrace: st, category: 'Preload');
     }
   }
 
@@ -61,7 +63,8 @@ class SmartPreloadScheduler {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setInt(_prefDataUsageKey, _preloadDataUsageBytes);
       } catch (e, st) {
-        ErrorLogger.log('Failed to persist preload data usage counter', error: e, stackTrace: st, category: 'Preload');
+        ErrorLogger.log('Failed to persist preload data usage counter',
+            error: e, stackTrace: st, category: 'Preload');
       }
     }());
   }
@@ -190,7 +193,8 @@ class SmartPreloadScheduler {
     try {
       _meteredCache = await ConnectivityGuard.isMeteredConnection();
     } catch (e, st) {
-      ErrorLogger.log('Failed to refresh metered network state', error: e, stackTrace: st, category: 'Preload');
+      ErrorLogger.log('Failed to refresh metered network state',
+          error: e, stackTrace: st, category: 'Preload');
     }
   }
 

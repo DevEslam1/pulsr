@@ -826,8 +826,8 @@ mixin PulsrAudioMediaBrowser on BaseAudioHandler {
           results.add(PulsrAudioHandler._songToMediaItem(song, artUri));
         }
       } catch (e, st) {
-      ErrorLogger.logSwallowed('PulsrAudioMediaBrowser.playFromUri', e, st);
-    }
+        ErrorLogger.logSwallowed('PulsrAudioMediaBrowser.playFromUri', e, st);
+      }
     }
 
     return results;
@@ -910,8 +910,9 @@ mixin PulsrAudioMediaBrowser on BaseAudioHandler {
           return;
         }
       } catch (e, st) {
-      ErrorLogger.logSwallowed('PulsrAudioMediaBrowser.playFromSearch', e, st);
-    }
+        ErrorLogger.logSwallowed(
+            'PulsrAudioMediaBrowser.playFromSearch', e, st);
+      }
     }
   }
 

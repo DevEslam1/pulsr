@@ -403,10 +403,9 @@ class AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   child: ValueListenableBuilder<double>(
                     valueListenable: PulsrDockTracker.dockHeight,
                     builder: (context, dockHeight, _) {
-                      final scrimHeight =
-                          (dockHeight > 0 ? dockHeight : 76.0) +
-                              bottomInset +
-                              28.0;
+                      final scrimHeight = (dockHeight > 0 ? dockHeight : 76.0) +
+                          bottomInset +
+                          28.0;
                       return Container(
                         height: scrimHeight,
                         decoration: BoxDecoration(

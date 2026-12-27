@@ -250,8 +250,8 @@ mixin SettingsSearchResults
 
     // Group results into the <=7 canonical settings clusters so every match
     // sits under a predictable topical banner and supports AppRouter deep-links.
-    final List<({bool isHeader, String clusterId, int count, _SearchItem? item})>
-        rows;
+    final List<
+        ({bool isHeader, String clusterId, int count, _SearchItem? item})> rows;
     if (_memoizedGroupedRows != null) {
       rows = _memoizedGroupedRows!;
     } else {
@@ -274,19 +274,16 @@ mixin SettingsSearchResults
         (grouped[cid] ??= <_SearchItem>[]).add(item);
       }
 
-      final builtRows = <({
-        bool isHeader,
-        String clusterId,
-        int count,
-        _SearchItem? item
-      })>[];
+      final builtRows =
+          <({bool isHeader, String clusterId, int count, _SearchItem? item})>[];
       for (final cid in clusterOrder) {
         final bucket = grouped[cid];
         if (bucket == null || bucket.isEmpty) continue;
         builtRows.add(
             (isHeader: true, clusterId: cid, count: bucket.length, item: null));
         for (final item in bucket) {
-          builtRows.add((isHeader: false, clusterId: cid, count: 0, item: item));
+          builtRows
+              .add((isHeader: false, clusterId: cid, count: 0, item: item));
         }
       }
       rows = _memoizedGroupedRows = builtRows;

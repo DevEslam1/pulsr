@@ -60,8 +60,7 @@ Future<void> _handleQueueMenuAction(BuildContext context, String value) async {
       // 20k-track library cannot stall the tap.
       final songsRes = await getIt<GetSongsUseCase>().getAllSongs(limit: 1500);
       if (!context.mounted) break;
-      final all =
-          songsRes.fold<List<SongsTableData>?>((l) => null, (r) => r);
+      final all = songsRes.fold<List<SongsTableData>?>((l) => null, (r) => r);
       if (all == null) {
         PulsrToast.show(
           context,

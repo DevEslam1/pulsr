@@ -193,7 +193,8 @@ extension _LyricsViewWidgets on _LyricsViewState {
     try {
       cubit = context.read<PlayerCubit>();
     } catch (e, st) {
-      ErrorLogger.log('Failed to read PlayerCubit for current song', error: e, stackTrace: st, category: 'Lyrics');
+      ErrorLogger.log('Failed to read PlayerCubit for current song',
+          error: e, stackTrace: st, category: 'Lyrics');
     }
     final song = cubit?.state.currentSong;
     final effective = _displayLyrics;
@@ -274,7 +275,8 @@ extension _LyricsViewWidgets on _LyricsViewState {
     try {
       cubit = context.read<PlayerCubit>();
     } catch (e, st) {
-      ErrorLogger.log('Failed to read PlayerCubit for hasSong', error: e, stackTrace: st, category: 'Lyrics');
+      ErrorLogger.log('Failed to read PlayerCubit for hasSong',
+          error: e, stackTrace: st, category: 'Lyrics');
     }
     final hasSong = cubit?.state.currentSong != null;
     final hasLyrics = widget.lyrics.isNotEmpty;
@@ -479,7 +481,8 @@ extension _LyricsViewWidgets on _LyricsViewState {
                     try {
                       context.read<PlayerCubit>().seek(effectiveSeek);
                     } catch (e, st) {
-                      ErrorLogger.log('Failed to seek player from lyrics line', error: e, stackTrace: st, category: 'Lyrics');
+                      ErrorLogger.log('Failed to seek player from lyrics line',
+                          error: e, stackTrace: st, category: 'Lyrics');
                     }
                   }
                   _updateProgress(effectiveSeek);

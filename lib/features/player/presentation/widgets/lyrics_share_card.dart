@@ -91,8 +91,9 @@ class LyricsShareCardRenderer {
                 entity.deleteSync();
               }
             } catch (e, st) {
-      ErrorLogger.logSwallowed('LyricsShareCardRenderer.pruneStaleStoryFiles', e, st);
-    }
+              ErrorLogger.logSwallowed(
+                  'LyricsShareCardRenderer.pruneStaleStoryFiles', e, st);
+            }
           }
         }
       }

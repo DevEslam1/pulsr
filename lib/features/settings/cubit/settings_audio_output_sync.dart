@@ -56,8 +56,11 @@ extension SettingsAudioOutputSync on SettingsAudioActions {
         // A handler that cannot report its transport (early boot, test
         // doubles) is treated as paused: resuming on a guess would be worse
         // than the unmuted swap this envelope removes.
-        ErrorLogger.log('Failed to read playback transport state before output sync',
-            error: e, stackTrace: st, category: 'SettingsAudioOutputSync');
+        ErrorLogger.log(
+            'Failed to read playback transport state before output sync',
+            error: e,
+            stackTrace: st,
+            category: 'SettingsAudioOutputSync');
       }
     }
     if (wasPlaying) {
@@ -65,8 +68,11 @@ extension SettingsAudioOutputSync on SettingsAudioActions {
         await handler!.pause();
       } catch (e, st) {
         // Keep applying the policy; a failed pause only costs the mute.
-        ErrorLogger.log('Failed to pause playback before applying output policy',
-            error: e, stackTrace: st, category: 'SettingsAudioOutputSync');
+        ErrorLogger.log(
+            'Failed to pause playback before applying output policy',
+            error: e,
+            stackTrace: st,
+            category: 'SettingsAudioOutputSync');
       }
     }
     final prevSuppress = _suppressTapSrcSync;
@@ -115,8 +121,11 @@ extension SettingsAudioOutputSync on SettingsAudioActions {
           await handler!.play();
         } catch (e, st) {
           // Resume is best-effort: the policy change itself already landed.
-          ErrorLogger.log('Failed to resume playback after applying output policy',
-              error: e, stackTrace: st, category: 'SettingsAudioOutputSync');
+          ErrorLogger.log(
+              'Failed to resume playback after applying output policy',
+              error: e,
+              stackTrace: st,
+              category: 'SettingsAudioOutputSync');
         }
       }
     }

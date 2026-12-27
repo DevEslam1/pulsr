@@ -37,8 +37,7 @@ class HeadphoneProfilesRepository {
           .loadString('assets/eq_profiles/headphone_profiles.json');
       // Parse the ~915 KB AutoEq JSON off the main UI isolate so opening
       // EqualizerSheet does not drop frames during its entrance animation.
-      final bundled =
-          await compute(_parseBundledHeadphoneProfiles, jsonString);
+      final bundled = await compute(_parseBundledHeadphoneProfiles, jsonString);
 
       // Load custom user profiles from SharedPreferences
       final prefs = await SharedPreferences.getInstance();

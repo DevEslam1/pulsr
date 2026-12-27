@@ -40,7 +40,8 @@ extension YtDownloadServiceSequential on YtDownloadService {
                 await stampFile.readAsString(), resumeStamp);
           }
         } catch (e, st) {
-          ErrorLogger.log('Failed to read resume stamp file', error: e, stackTrace: st, category: 'Download');
+          ErrorLogger.log('Failed to read resume stamp file',
+              error: e, stackTrace: st, category: 'Download');
         }
         if (resumeOffset > 0 && !stampMatches) {
           // Written for a different body, or by a build without the stamp:
@@ -48,7 +49,8 @@ extension YtDownloadServiceSequential on YtDownloadService {
           try {
             await partFile.delete();
           } catch (e, st) {
-            ErrorLogger.log('Failed to delete mismatched partial download', error: e, stackTrace: st, category: 'Download');
+            ErrorLogger.log('Failed to delete mismatched partial download',
+                error: e, stackTrace: st, category: 'Download');
           }
           resumeOffset = 0;
         } else if (resumeOffset < 64 * 1024) {
@@ -56,7 +58,8 @@ extension YtDownloadServiceSequential on YtDownloadService {
           try {
             await partFile.delete();
           } catch (e, st) {
-            ErrorLogger.log('Failed to delete tiny partial download', error: e, stackTrace: st, category: 'Download');
+            ErrorLogger.log('Failed to delete tiny partial download',
+                error: e, stackTrace: st, category: 'Download');
           }
           resumeOffset = 0;
         }
@@ -64,7 +67,8 @@ extension YtDownloadServiceSequential on YtDownloadService {
       try {
         await stampFile.writeAsString(resumeStamp, flush: true);
       } catch (e, st) {
-        ErrorLogger.log('Failed to write resume stamp file', error: e, stackTrace: st, category: 'Download');
+        ErrorLogger.log('Failed to write resume stamp file',
+            error: e, stackTrace: st, category: 'Download');
       }
     } catch (_) {
       resumeOffset = 0;
@@ -110,12 +114,14 @@ extension YtDownloadServiceSequential on YtDownloadService {
         try {
           await partFile.delete();
         } catch (e, st) {
-          ErrorLogger.log('Failed to delete partial file after range error', error: e, stackTrace: st, category: 'Download');
+          ErrorLogger.log('Failed to delete partial file after range error',
+              error: e, stackTrace: st, category: 'Download');
         }
         try {
           if (await stampFile.exists()) await stampFile.delete();
         } catch (e, st) {
-          ErrorLogger.log('Failed to delete stamp file after range error', error: e, stackTrace: st, category: 'Download');
+          ErrorLogger.log('Failed to delete stamp file after range error',
+              error: e, stackTrace: st, category: 'Download');
         }
         if (retryCount >= 1) {
           throw const DownloadFailure('Server rejected the resume range');
@@ -137,12 +143,14 @@ extension YtDownloadServiceSequential on YtDownloadService {
           try {
             await partFile.delete();
           } catch (e, st) {
-            ErrorLogger.log('Failed to delete partial file on ignored range', error: e, stackTrace: st, category: 'Download');
+            ErrorLogger.log('Failed to delete partial file on ignored range',
+                error: e, stackTrace: st, category: 'Download');
           }
           try {
             if (await stampFile.exists()) await stampFile.delete();
           } catch (e, st) {
-            ErrorLogger.log('Failed to delete stamp file on ignored range', error: e, stackTrace: st, category: 'Download');
+            ErrorLogger.log('Failed to delete stamp file on ignored range',
+                error: e, stackTrace: st, category: 'Download');
           }
           // FIX-A01: On second occurrence, throw DownloadFailure('Server does not support resume')
           if (retryCount >= 1) {
@@ -297,7 +305,8 @@ extension YtDownloadServiceSequential on YtDownloadService {
           await raf.flush();
           await raf.close();
         } catch (e, st) {
-          ErrorLogger.log('Failed to flush partial download file', error: e, stackTrace: st, category: 'Download');
+          ErrorLogger.log('Failed to flush partial download file',
+              error: e, stackTrace: st, category: 'Download');
         }
         if (await dest.exists()) {
           await dest.delete();
@@ -308,7 +317,8 @@ extension YtDownloadServiceSequential on YtDownloadService {
             await stampFile.delete();
           }
         } catch (e, st) {
-          ErrorLogger.log('Failed to delete completed resume stamp file', error: e, stackTrace: st, category: 'Download');
+          ErrorLogger.log('Failed to delete completed resume stamp file',
+              error: e, stackTrace: st, category: 'Download');
         }
       }
       return _TransferOutcome(

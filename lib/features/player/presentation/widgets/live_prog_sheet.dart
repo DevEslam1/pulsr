@@ -131,8 +131,9 @@ spl1 = spl1 + lp1 * amount;''',
           encodeLiveProgSliders(_sliderValues),
         );
       } catch (e, st) {
-      ErrorLogger.logSwallowed('_LiveProgSheetState._debouncedPersistSliders', e, st);
-    }
+        ErrorLogger.logSwallowed(
+            '_LiveProgSheetState._debouncedPersistSliders', e, st);
+      }
     });
   }
 

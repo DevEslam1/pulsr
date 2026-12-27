@@ -146,299 +146,238 @@ class _SongInfoSheetState extends State<SongInfoSheet> {
         padding: const EdgeInsetsDirectional.fromSTEB(
             AppSpacing.s20, AppSpacing.xs, AppSpacing.s20, AppSpacing.lg),
         child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Hero Track Identity Card
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.s14),
-                decoration: BoxDecoration(
-                  color: p.surfaceContainer,
-                  borderRadius: AppRadii.r18All,
-                  border: Border.all(color: p.hairline),
-                ),
-                child: Row(
-                  children: [
-                    CachedArtwork(
-                      id: song.id,
-                      remoteUrl: song.remoteArtworkUrl,
-                      type: ArtworkType.AUDIO,
-                      size: 68,
-                      borderRadius: 16,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            song.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: p.textPrimary,
-                                ),
-                          ),
-                          const SizedBox(height: AppSpacing.xxs),
-                          Text(
-                            song.artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: p.textSecondary,
-                              fontSize: AppFontSize.bodySmall,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Hero Track Identity Card
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.s14),
+              decoration: BoxDecoration(
+                color: p.surfaceContainer,
+                borderRadius: AppRadii.r18All,
+                border: Border.all(color: p.hairline),
               ),
-              const SizedBox(height: AppSpacing.sm),
-
-              // Quality & Codec Bento Card
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.s14),
-                decoration: BoxDecoration(
-                  color: p.surfaceContainer.withValues(alpha: 0.72),
-                  borderRadius: AppRadii.r16All,
-                  border: Border.all(color: p.hairline),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            context.l10n.qualityAndCodec,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: AppFontSize.caption,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: AppTracking.wide,
-                              color: p.textSecondary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        AudioQualityBadge(
-                            song: song, activeColor: p.accent, compact: true),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Divider(color: p.hairline, height: 1),
-                    const SizedBox(height: AppSpacing.xs),
-                    _buildInfoRow(context.l10n.audioFormat, quality.format, p),
-                    if (quality.bitrateKbps != null)
-                      _buildInfoRow(
-                          context.l10n.bitrate,
-                          '${quality.bitrateKbps} kbps (${quality.tierLabel})',
-                          p),
-                    _buildInfoRow(
-                      context.l10n.sampleRate,
-                      quality.sampleRate != 'Unknown'
-                          ? ((quality.bitDepth.isNotEmpty &&
-                                  quality.bitDepth != 'Unknown')
-                              ? '${quality.sampleRate} / ${quality.bitDepth}'
-                              : quality.sampleRate)
-                          : (quality.bitDepth.isNotEmpty &&
-                                  quality.bitDepth != 'Unknown'
-                              ? quality.bitDepth
-                              : context.l10n.dspUnknown),
-                      p,
-                    ),
-                    _buildInfoRow(context.l10n.channels, quality.channels, p),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-
-              // Metadata & File Info Card
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.s14),
-                decoration: BoxDecoration(
-                  color: p.surfaceContainer.withValues(alpha: 0.72),
-                  borderRadius: AppRadii.r16All,
-                  border: Border.all(color: p.hairline),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildInfoRow(context.l10n.album, song.album, p),
-                    _buildInfoRow(
-                        context.l10n.duration,
-                        Formatters.formatDuration(
-                            Duration(milliseconds: song.durationMs)),
-                        p),
-                    _buildInfoRow(context.l10n.playCount,
-                        context.l10n.playCountTimes(song.playCount), p),
-                    if (song.fileSize != null)
-                      _buildInfoRow(
-                          context.l10n.fileSize,
-                          '${(song.fileSize! / (1024 * 1024)).toStringAsFixed(2)} MB',
-                          p),
-                    _buildInfoRow(context.l10n.filePath, song.path, p),
-                  ],
-                ),
-              ),
-
-              // FIX-M6: Use _AudioOverridesSection with cached stores
-              _AudioOverridesSection(song: song),
-              _buildPlaybackToolsSection(context, p),
-              Row(
+              child: Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        backgroundColor:
-                            p.surfaceContainer.withValues(alpha: 0.65),
-                        padding:
-                            const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppRadii.r14All,
-                        ),
-                        side: BorderSide(color: p.hairline),
-                      ),
-                      onPressed: () => _shareSong(context),
-                      icon:
-                          Icon(Icons.share_rounded, size: 19, color: p.accent),
-                      label: Text(
-                        context.l10n.share,
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700, color: p.textPrimary),
-                      ),
-                    ),
+                  CachedArtwork(
+                    id: song.id,
+                    remoteUrl: song.remoteArtworkUrl,
+                    type: ArtworkType.AUDIO,
+                    size: 68,
+                    borderRadius: 16,
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        backgroundColor:
-                            p.surfaceContainer.withValues(alpha: 0.65),
-                        padding:
-                            const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppRadii.r14All,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          song.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: p.textPrimary,
+                                  ),
                         ),
-                        side: BorderSide(color: p.hairline),
-                      ),
-                      onPressed: PlatformCapabilities.hasRingtoneManager
-                          ? () => _showRingtoneOptions(context)
-                          : () {
-                              ScaffoldMessenger.of(context).clearSnackBars();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content:
-                                      Text(context.l10n.ringtoneAndroidOnly),
-                                ),
-                              );
-                            },
-                      icon: Icon(Icons.ring_volume_rounded,
-                          size: 19,
-                          color: PlatformCapabilities.hasRingtoneManager
-                              ? p.accent
-                              : p.textTertiary),
-                      label: Text(
-                        context.l10n.ringtone,
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: PlatformCapabilities.hasRingtoneManager
-                                ? p.textPrimary
-                                : p.textTertiary),
-                      ),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          song.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: p.textSecondary,
+                            fontSize: AppFontSize.bodySmall,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.xs),
-              SizedBox(
-                width: double.infinity,
-                child: Builder(
-                  builder: (context) {
-                    final inParty = getIt.isRegistered<ListenTogetherService>() &&
-                        getIt<ListenTogetherService>().inParty;
-                    return OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        backgroundColor: inParty
-                            ? p.accent.withValues(alpha: 0.12)
-                            : p.surfaceContainer.withValues(alpha: 0.65),
-                        padding:
-                            const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppRadii.r14All,
-                        ),
-                        side: BorderSide(
-                          color: inParty
-                              ? p.accent.withValues(alpha: 0.5)
-                              : p.hairline,
-                        ),
-                      ),
-                      onPressed: () {
-                        final env = CapturedSheetContext.capture(
-                          context,
-                          parentContext: widget.parentContext,
-                        );
-                        env.popSheet();
-                        final host = env.liveHostContext;
-                        if (host != null) {
-                          PartySheet.show(host);
-                        }
-                      },
-                      icon: Icon(Icons.group_rounded, size: 20, color: p.accent),
-                      label: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              context.l10n.listenTogetherPartyMode,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: p.textPrimary,
-                              ),
-                            ),
-                          ),
-                          if (inParty) ...[
-                            const SizedBox(width: AppSpacing.xs),
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: p.accent,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
-                ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+
+            // Quality & Codec Bento Card
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.s14),
+              decoration: BoxDecoration(
+                color: p.surfaceContainer.withValues(alpha: 0.72),
+                borderRadius: AppRadii.r16All,
+                border: Border.all(color: p.hairline),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              if (PlatformCapabilities.hasTagEditor)
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          context.l10n.qualityAndCodec,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppFontSize.caption,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: AppTracking.wide,
+                            color: p.textSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      AudioQualityBadge(
+                          song: song, activeColor: p.accent, compact: true),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Divider(color: p.hairline, height: 1),
+                  const SizedBox(height: AppSpacing.xs),
+                  _buildInfoRow(context.l10n.audioFormat, quality.format, p),
+                  if (quality.bitrateKbps != null)
+                    _buildInfoRow(
+                        context.l10n.bitrate,
+                        '${quality.bitrateKbps} kbps (${quality.tierLabel})',
+                        p),
+                  _buildInfoRow(
+                    context.l10n.sampleRate,
+                    quality.sampleRate != 'Unknown'
+                        ? ((quality.bitDepth.isNotEmpty &&
+                                quality.bitDepth != 'Unknown')
+                            ? '${quality.sampleRate} / ${quality.bitDepth}'
+                            : quality.sampleRate)
+                        : (quality.bitDepth.isNotEmpty &&
+                                quality.bitDepth != 'Unknown'
+                            ? quality.bitDepth
+                            : context.l10n.dspUnknown),
+                    p,
+                  ),
+                  _buildInfoRow(context.l10n.channels, quality.channels, p),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+
+            // Metadata & File Info Card
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.s14),
+              decoration: BoxDecoration(
+                color: p.surfaceContainer.withValues(alpha: 0.72),
+                borderRadius: AppRadii.r16All,
+                border: Border.all(color: p.hairline),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildInfoRow(context.l10n.album, song.album, p),
+                  _buildInfoRow(
+                      context.l10n.duration,
+                      Formatters.formatDuration(
+                          Duration(milliseconds: song.durationMs)),
+                      p),
+                  _buildInfoRow(context.l10n.playCount,
+                      context.l10n.playCountTimes(song.playCount), p),
+                  if (song.fileSize != null)
+                    _buildInfoRow(
+                        context.l10n.fileSize,
+                        '${(song.fileSize! / (1024 * 1024)).toStringAsFixed(2)} MB',
+                        p),
+                  _buildInfoRow(context.l10n.filePath, song.path, p),
+                ],
+              ),
+            ),
+
+            // FIX-M6: Use _AudioOverridesSection with cached stores
+            _AudioOverridesSection(song: song),
+            _buildPlaybackToolsSection(context, p),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 48),
-                      backgroundColor: p.accent,
-                      foregroundColor: p.onAccent,
+                      backgroundColor:
+                          p.surfaceContainer.withValues(alpha: 0.65),
                       padding:
-                          const EdgeInsets.symmetric(vertical: AppSpacing.s14),
+                          const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                       shape: RoundedRectangleBorder(
                         borderRadius: AppRadii.r14All,
+                      ),
+                      side: BorderSide(color: p.hairline),
+                    ),
+                    onPressed: () => _shareSong(context),
+                    icon: Icon(Icons.share_rounded, size: 19, color: p.accent),
+                    label: Text(
+                      context.l10n.share,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700, color: p.textPrimary),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      backgroundColor:
+                          p.surfaceContainer.withValues(alpha: 0.65),
+                      padding:
+                          const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRadii.r14All,
+                      ),
+                      side: BorderSide(color: p.hairline),
+                    ),
+                    onPressed: PlatformCapabilities.hasRingtoneManager
+                        ? () => _showRingtoneOptions(context)
+                        : () {
+                            ScaffoldMessenger.of(context).clearSnackBars();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(context.l10n.ringtoneAndroidOnly),
+                              ),
+                            );
+                          },
+                    icon: Icon(Icons.ring_volume_rounded,
+                        size: 19,
+                        color: PlatformCapabilities.hasRingtoneManager
+                            ? p.accent
+                            : p.textTertiary),
+                    label: Text(
+                      context.l10n.ringtone,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: PlatformCapabilities.hasRingtoneManager
+                              ? p.textPrimary
+                              : p.textTertiary),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            SizedBox(
+              width: double.infinity,
+              child: Builder(
+                builder: (context) {
+                  final inParty = getIt.isRegistered<ListenTogetherService>() &&
+                      getIt<ListenTogetherService>().inParty;
+                  return OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      backgroundColor: inParty
+                          ? p.accent.withValues(alpha: 0.12)
+                          : p.surfaceContainer.withValues(alpha: 0.65),
+                      padding:
+                          const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRadii.r14All,
+                      ),
+                      side: BorderSide(
+                        color: inParty
+                            ? p.accent.withValues(alpha: 0.5)
+                            : p.hairline,
                       ),
                     ),
                     onPressed: () {
@@ -447,21 +386,78 @@ class _SongInfoSheetState extends State<SongInfoSheet> {
                         parentContext: widget.parentContext,
                       );
                       env.popSheet();
-                      env.pushRoute('/tag-editor', extra: song);
+                      final host = env.liveHostContext;
+                      if (host != null) {
+                        PartySheet.show(host);
+                      }
                     },
-                    icon: const Icon(Icons.edit_note_rounded, size: 20),
-                    label: Text(
-                      context.l10n.editTags,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: AppFontSize.callout),
+                    icon: Icon(Icons.group_rounded, size: 20, color: p.accent),
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            context.l10n.listenTogetherPartyMode,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: p.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (inParty) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: p.accent,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            if (PlatformCapabilities.hasTagEditor)
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    backgroundColor: p.accent,
+                    foregroundColor: p.onAccent,
+                    padding:
+                        const EdgeInsets.symmetric(vertical: AppSpacing.s14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadii.r14All,
                     ),
                   ),
+                  onPressed: () {
+                    final env = CapturedSheetContext.capture(
+                      context,
+                      parentContext: widget.parentContext,
+                    );
+                    env.popSheet();
+                    env.pushRoute('/tag-editor', extra: song);
+                  },
+                  icon: const Icon(Icons.edit_note_rounded, size: 20),
+                  label: Text(
+                    context.l10n.editTags,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: AppFontSize.callout),
+                  ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
-      );
+      ),
+    );
   }
 
   /// F-28 (save DSP snapshot) + F-57 (per-track bookmark controls).

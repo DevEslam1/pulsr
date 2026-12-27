@@ -485,99 +485,99 @@ class _QuranMushafViewState extends State<QuranMushafView> {
                   }
                 }
               },
-            child: AnimatedContainer(
-              duration: context.motionMs(260),
-              curve: context.motionCurve(PulsrMotion.enter),
-              padding: const EdgeInsets.all(AppSpacing.s12),
-              decoration: BoxDecoration(
-                color: isCurrent
-                    ? p.accent.withValues(alpha: 0.14)
-                    : p.surfaceContainerHigh.withValues(alpha: 0.5),
-                borderRadius: AppRadii.r14All,
-                border: Border.all(
-                  color: isCurrent ? p.accent : p.hairline,
-                  width: isCurrent ? 1.6 : 1.0,
-                ),
-                boxShadow: isCurrent
-                    ? [
-                        BoxShadow(
-                          color: p.accent.withValues(alpha: 0.15),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        )
-                      ]
-                    : null,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Directionality(
-                    textDirection: TextDirection.rtl,
-                    child: Stack(
-                      children: [
-                        ExcludeSemantics(
-                          excluding: shouldBlur,
-                          child: Text(
-                            '${ayah.textArabic} ﴿${ayah.ayahNumber}﴾',
-                            style: TextStyle(
-                              fontSize: AppFontSize.titleLarge,
-                              fontWeight: FontWeight.w700,
-                              color: isCurrent ? p.accent : p.textPrimary,
-                              fontFamily: 'serif',
-                              height: 1.8,
-                            ),
-                          ),
-                        ),
-                        if (shouldBlur)
-                          Positioned.fill(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: p.surfaceContainer,
-                                borderRadius: AppRadii.r10All,
-                              ),
-                              alignment: Alignment.center,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.touch_app_rounded,
-                                      size: 16, color: p.accent),
-                                  const SizedBox(width: AppSpacing.xxs),
-                                  Text(
-                                    context.l10n.quranTapToReveal,
-                                    style: TextStyle(
-                                      fontSize: AppFontSize.caption,
-                                      fontWeight: FontWeight.w700,
-                                      color: p.accent,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+              child: AnimatedContainer(
+                duration: context.motionMs(260),
+                curve: context.motionCurve(PulsrMotion.enter),
+                padding: const EdgeInsets.all(AppSpacing.s12),
+                decoration: BoxDecoration(
+                  color: isCurrent
+                      ? p.accent.withValues(alpha: 0.14)
+                      : p.surfaceContainerHigh.withValues(alpha: 0.5),
+                  borderRadius: AppRadii.r14All,
+                  border: Border.all(
+                    color: isCurrent ? p.accent : p.hairline,
+                    width: isCurrent ? 1.6 : 1.0,
                   ),
-                  if (!shouldBlur && ayah.textEnglish.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.xs),
+                  boxShadow: isCurrent
+                      ? [
+                          BoxShadow(
+                            color: p.accent.withValues(alpha: 0.15),
+                            blurRadius: 10,
+                            offset: const Offset(0, 2),
+                          )
+                        ]
+                      : null,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: Text(
-                        ayah.textEnglish,
-                        style: TextStyle(
-                          fontSize: AppFontSize.caption,
-                          color: isCurrent ? p.textPrimary : p.textSecondary,
-                          fontStyle: FontStyle.italic,
-                          height: 1.35,
-                        ),
+                      textDirection: TextDirection.rtl,
+                      child: Stack(
+                        children: [
+                          ExcludeSemantics(
+                            excluding: shouldBlur,
+                            child: Text(
+                              '${ayah.textArabic} ﴿${ayah.ayahNumber}﴾',
+                              style: TextStyle(
+                                fontSize: AppFontSize.titleLarge,
+                                fontWeight: FontWeight.w700,
+                                color: isCurrent ? p.accent : p.textPrimary,
+                                fontFamily: 'serif',
+                                height: 1.8,
+                              ),
+                            ),
+                          ),
+                          if (shouldBlur)
+                            Positioned.fill(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: p.surfaceContainer,
+                                  borderRadius: AppRadii.r10All,
+                                ),
+                                alignment: Alignment.center,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.touch_app_rounded,
+                                        size: 16, color: p.accent),
+                                    const SizedBox(width: AppSpacing.xxs),
+                                    Text(
+                                      context.l10n.quranTapToReveal,
+                                      style: TextStyle(
+                                        fontSize: AppFontSize.caption,
+                                        fontWeight: FontWeight.w700,
+                                        color: p.accent,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
+                    if (!shouldBlur && ayah.textEnglish.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          ayah.textEnglish,
+                          style: TextStyle(
+                            fontSize: AppFontSize.caption,
+                            color: isCurrent ? p.textPrimary : p.textSecondary,
+                            fontStyle: FontStyle.italic,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
       ),
     );
     if (!_userScrolling || activeAyah == null) {

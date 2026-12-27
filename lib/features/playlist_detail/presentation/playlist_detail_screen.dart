@@ -588,7 +588,6 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     final p = context.palette;

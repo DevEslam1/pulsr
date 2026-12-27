@@ -782,7 +782,6 @@ class _OnlinePlaylistDetailScreenState
 
   void _setState(VoidCallback fn) => setState(fn);
 
-
   void _ensureNormalizedIndex() {
     if (identical(_normalizedForTracks, _tracks)) return;
     _normalizedForTracks = _tracks;

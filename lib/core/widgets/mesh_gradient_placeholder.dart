@@ -401,9 +401,7 @@ class _MeshGradientPainter extends CustomPainter {
       final groovePaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 0.75
-        ..color = isDark
-            ? AppColors.specularAt(0.06)
-            : AppColors.scrimAt(0.05);
+        ..color = isDark ? AppColors.specularAt(0.06) : AppColors.scrimAt(0.05);
       canvas.drawCircle(center, minDim * 0.34, groovePaint);
       canvas.drawCircle(center, minDim * 0.44, groovePaint);
     }

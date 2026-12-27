@@ -135,21 +135,20 @@ class ActiveAudioOutputPill extends StatelessWidget {
     } on ProviderNotFoundException {
       currentSong = null;
     }
-    currentSong ??=
-        SongsTableData(
-          id: 0,
-          title: context.l10n.settingsHardwareAudioOutput,
-          artist: context.l10n.settingsMasterAudioEngine,
-          album: context.l10n.settingsInternalUsbDac,
-          durationMs: 0,
-          path: '',
-          source: SongSource.local,
-          isFavorite: false,
-          isMissing: false,
-          isDownloaded: false,
-          playCount: 0,
-          lastPositionMs: 0,
-        );
+    currentSong ??= SongsTableData(
+      id: 0,
+      title: context.l10n.settingsHardwareAudioOutput,
+      artist: context.l10n.settingsMasterAudioEngine,
+      album: context.l10n.settingsInternalUsbDac,
+      durationMs: 0,
+      path: '',
+      source: SongSource.local,
+      isFavorite: false,
+      isMissing: false,
+      isDownloaded: false,
+      playCount: 0,
+      lastPositionMs: 0,
+    );
     AudioQualitySheet.show(context, currentSong, p.accent);
   }
 

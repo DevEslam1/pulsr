@@ -235,7 +235,8 @@ class ExportBackupUseCase {
       try {
         customEqProfilesData = jsonDecode(customEqProfilesJson);
       } catch (e, st) {
-        ErrorLogger.log('Failed to decode custom EQ profiles for backup', error: e, stackTrace: st, category: 'Backup');
+        ErrorLogger.log('Failed to decode custom EQ profiles for backup',
+            error: e, stackTrace: st, category: 'Backup');
       }
     }
 
@@ -246,7 +247,8 @@ class ExportBackupUseCase {
       try {
         automationRulesData = jsonDecode(rulesJson);
       } catch (e, st) {
-        ErrorLogger.log('Failed to decode automation rules for backup', error: e, stackTrace: st, category: 'Backup');
+        ErrorLogger.log('Failed to decode automation rules for backup',
+            error: e, stackTrace: st, category: 'Backup');
       }
     }
 
@@ -1273,7 +1275,8 @@ class ImportBackupUseCase {
           await prefs.setString('usb_quirks_v1', usbQuirks);
           restoredSettingsCount++;
         } catch (e, st) {
-          ErrorLogger.log('Failed to restore usb_quirks_v1 backup entry', error: e, stackTrace: st, category: 'Backup');
+          ErrorLogger.log('Failed to restore usb_quirks_v1 backup entry',
+              error: e, stackTrace: st, category: 'Backup');
         }
       }
 
@@ -1292,7 +1295,8 @@ class ImportBackupUseCase {
           await prefs.setString('remote_sources_v1', remoteSources);
           restoredSettingsCount++;
         } catch (e, st) {
-          ErrorLogger.log('Failed to restore remote_sources_v1 backup entry', error: e, stackTrace: st, category: 'Backup');
+          ErrorLogger.log('Failed to restore remote_sources_v1 backup entry',
+              error: e, stackTrace: st, category: 'Backup');
         }
       }
 
@@ -1312,7 +1316,11 @@ class ImportBackupUseCase {
           await prefs.setString('setting_bt_latency_by_device', btLatency);
           restoredSettingsCount++;
         } catch (e, st) {
-          ErrorLogger.log('Failed to restore setting_bt_latency_by_device backup entry', error: e, stackTrace: st, category: 'Backup');
+          ErrorLogger.log(
+              'Failed to restore setting_bt_latency_by_device backup entry',
+              error: e,
+              stackTrace: st,
+              category: 'Backup');
         }
       }
 

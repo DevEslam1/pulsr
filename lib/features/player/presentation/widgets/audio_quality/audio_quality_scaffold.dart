@@ -42,7 +42,8 @@ class _AudioQualityTabbedScaffoldState
         setState(() => _showDiagnostics = saved);
       }
     } catch (e, st) {
-      ErrorLogger.logSwallowed('_AudioQualityTabbedScaffoldState._loadShowDiagnostics', e, st);
+      ErrorLogger.logSwallowed(
+          '_AudioQualityTabbedScaffoldState._loadShowDiagnostics', e, st);
     }
   }
 
@@ -60,7 +61,8 @@ class _AudioQualityTabbedScaffoldState
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(PrefsKeys.audioQualityShowDiagnostics, value);
     } catch (e, st) {
-      ErrorLogger.logSwallowed('_AudioQualityTabbedScaffoldState._setShowDiagnostics', e, st);
+      ErrorLogger.logSwallowed(
+          '_AudioQualityTabbedScaffoldState._setShowDiagnostics', e, st);
     }
   }
 

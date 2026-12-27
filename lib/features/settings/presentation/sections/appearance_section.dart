@@ -164,28 +164,27 @@ mixin SettingsAppearanceSection
                                 border: Border.all(
                                   color: isSelected
                                       ? p.accent
-                                      : item.signatureAccent.withValues(
-                                          alpha: 0.35),
+                                      : item.signatureAccent
+                                          .withValues(alpha: 0.35),
                                   width: isSelected
                                       ? (item.borderWidth < 1.5
                                           ? 2.0
                                           : item.borderWidth + 0.5)
                                       : item.borderWidth,
                                 ),
-                                boxShadow:
-                                    isSelected && item.glowMultiplier > 0.0
-                                        ? [
-                                            BoxShadow(
-                                              color: p.accent.withValues(
-                                                alpha: (0.28 *
-                                                        item.glowMultiplier)
-                                                    .clamp(0.0, 0.45),
-                                              ),
-                                              blurRadius: 12,
-                                              spreadRadius: 0.5,
-                                            ),
-                                          ]
-                                        : null,
+                                boxShadow: isSelected &&
+                                        item.glowMultiplier > 0.0
+                                    ? [
+                                        BoxShadow(
+                                          color: p.accent.withValues(
+                                            alpha: (0.28 * item.glowMultiplier)
+                                                .clamp(0.0, 0.45),
+                                          ),
+                                          blurRadius: 12,
+                                          spreadRadius: 0.5,
+                                        ),
+                                      ]
+                                    : null,
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,13 +235,12 @@ mixin SettingsAppearanceSection
                                     ),
                                     decoration: BoxDecoration(
                                       color: miniSurface,
-                                      borderRadius: BorderRadius.circular(
-                                          miniCardRadius),
+                                      borderRadius:
+                                          BorderRadius.circular(miniCardRadius),
                                       border: Border.all(
                                         color: item.signatureAccent
                                             .withValues(alpha: 0.2),
-                                        width: item.borderWidth
-                                            .clamp(0.5, 1.5),
+                                        width: item.borderWidth.clamp(0.5, 1.5),
                                       ),
                                     ),
                                     child: Row(

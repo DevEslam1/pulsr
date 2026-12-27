@@ -99,8 +99,8 @@ class _GestureHintOverlayState extends State<GestureHintOverlay> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool(_storageKey, true);
       } catch (e, st) {
-      ErrorLogger.logSwallowed('GestureHintOverlay._dismiss.persist', e, st);
-    }
+        ErrorLogger.logSwallowed('GestureHintOverlay._dismiss.persist', e, st);
+      }
     });
   }
 

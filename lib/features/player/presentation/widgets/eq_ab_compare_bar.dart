@@ -147,8 +147,7 @@ extension _EqAbCompareBar on _EqualizerSheetState {
                     child: Center(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.s8,
-                            vertical: AppSpacing.s4),
+                            horizontal: AppSpacing.s8, vertical: AppSpacing.s4),
                         decoration: BoxDecoration(
                           color: isSelected ? p.accent : Colors.transparent,
                           borderRadius: AppRadii.r8All,
@@ -161,7 +160,8 @@ extension _EqAbCompareBar on _EqualizerSheetState {
                               style: TextStyle(
                                 fontSize: AppFontSize.caption,
                                 fontWeight: FontWeight.w700,
-                                color: isSelected ? p.onAccent : p.textSecondary,
+                                color:
+                                    isSelected ? p.onAccent : p.textSecondary,
                               ),
                             ),
                             if (isPopulated) ...[

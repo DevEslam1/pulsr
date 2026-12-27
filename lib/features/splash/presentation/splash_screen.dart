@@ -117,14 +117,12 @@ class _SplashScreenState extends State<SplashScreen> {
                   'assets/app_icon/app_icon_plus.png',
                   width: 96,
                   height: 96,
-                  cacheWidth:
-                      (96 * MediaQuery.devicePixelRatioOf(context))
-                          .round()
-                          .clamp(96, 512),
-                  cacheHeight:
-                      (96 * MediaQuery.devicePixelRatioOf(context))
-                          .round()
-                          .clamp(96, 512),
+                  cacheWidth: (96 * MediaQuery.devicePixelRatioOf(context))
+                      .round()
+                      .clamp(96, 512),
+                  cacheHeight: (96 * MediaQuery.devicePixelRatioOf(context))
+                      .round()
+                      .clamp(96, 512),
                   fit: BoxFit.cover,
                   semanticLabel: context.l10n.appTitle,
                 ),

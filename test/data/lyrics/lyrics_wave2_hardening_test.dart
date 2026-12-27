@@ -18,7 +18,8 @@ void main() {
   });
 
   group('LyricsOffsetStore hardening', () {
-    test('clamps offsets to [-5000, 5000] ms and ignores empty paths', () async {
+    test('clamps offsets to [-5000, 5000] ms and ignores empty paths',
+        () async {
       final store = LyricsOffsetStore();
       await store.setOffsetMs('', 500);
       expect(await store.getOffsetMs(''), 0);
@@ -36,8 +37,8 @@ void main() {
       }
       expect(await store.getOffsetMs('/music/track_0.flac'), 0);
       expect(
-        await store.getOffsetMs(
-            '/music/track_${LyricsOffsetStore.maxEntries}.flac'),
+        await store
+            .getOffsetMs('/music/track_${LyricsOffsetStore.maxEntries}.flac'),
         LyricsOffsetStore.maxEntries % 100,
       );
     });

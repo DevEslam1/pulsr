@@ -25,7 +25,8 @@ void main() {
       SharedPreferences.setMockInitialValues({});
     });
 
-    test('joinParty rejects empty and short invite codes and surfaces lastError',
+    test(
+        'joinParty rejects empty and short invite codes and surfaces lastError',
         () async {
       final service = ListenTogetherService();
 
@@ -80,10 +81,14 @@ void main() {
     test(
         'isTerminalSessionFailure distinguishes terminal close codes from transient errors',
         () {
-      expect(ListenTogetherService.isTerminalSessionFailure(null, 4001), isTrue);
-      expect(ListenTogetherService.isTerminalSessionFailure(null, 4003), isTrue);
-      expect(ListenTogetherService.isTerminalSessionFailure(null, 4004), isTrue);
-      expect(ListenTogetherService.isTerminalSessionFailure(null, 1008), isTrue);
+      expect(
+          ListenTogetherService.isTerminalSessionFailure(null, 4001), isTrue);
+      expect(
+          ListenTogetherService.isTerminalSessionFailure(null, 4003), isTrue);
+      expect(
+          ListenTogetherService.isTerminalSessionFailure(null, 4004), isTrue);
+      expect(
+          ListenTogetherService.isTerminalSessionFailure(null, 1008), isTrue);
       expect(
         ListenTogetherService.isTerminalSessionFailure(
           Exception('HTTP status code: 401'),
@@ -109,8 +114,10 @@ void main() {
         ),
         isFalse,
       );
-      expect(ListenTogetherService.isTerminalSessionFailure(null, 1006), isFalse);
-      expect(ListenTogetherService.isTerminalSessionFailure(null, null), isFalse);
+      expect(
+          ListenTogetherService.isTerminalSessionFailure(null, 1006), isFalse);
+      expect(
+          ListenTogetherService.isTerminalSessionFailure(null, null), isFalse);
     });
   });
 
@@ -372,8 +379,8 @@ void main() {
 
       expect(find.byKey(const ValueKey<String>('party_host_only_switch')),
           findsNothing);
-      expect(
-          find.byKey(const ValueKey<String>('party_kick_m_host')), findsNothing);
+      expect(find.byKey(const ValueKey<String>('party_kick_m_host')),
+          findsNothing);
       expect(find.byKey(const ValueKey<String>('party_kick_m_guest')),
           findsNothing);
 

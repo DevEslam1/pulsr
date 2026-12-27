@@ -662,8 +662,7 @@ class _OscilloscopeWaveformPainter extends CustomPainter {
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.4
     ..strokeJoin = StrokeJoin.round;
-  static final Paint _playheadGlowPaint = Paint()
-    ..strokeCap = StrokeCap.round;
+  static final Paint _playheadGlowPaint = Paint()..strokeCap = StrokeCap.round;
   static final Paint _playheadCorePaint = Paint()..strokeCap = StrokeCap.round;
   static final Paint _markerPaint = Paint();
 

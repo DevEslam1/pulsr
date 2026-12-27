@@ -501,13 +501,15 @@ class DatabaseEncryptionBootstrap {
         try {
           target.execute('DETACH DATABASE source;');
         } catch (detachErr, detachSt) {
-          ErrorLogger.log('Failed to detach source database after migration', error: detachErr, stackTrace: detachSt, category: 'Database');
+          ErrorLogger.log('Failed to detach source database after migration',
+              error: detachErr, stackTrace: detachSt, category: 'Database');
         }
       } catch (e) {
         try {
           target.execute('ROLLBACK;');
         } catch (rollbackErr, rollbackSt) {
-          ErrorLogger.log('Failed to rollback failed encryption transaction', error: rollbackErr, stackTrace: rollbackSt, category: 'Database');
+          ErrorLogger.log('Failed to rollback failed encryption transaction',
+              error: rollbackErr, stackTrace: rollbackSt, category: 'Database');
         }
         rethrow;
       }
@@ -550,13 +552,15 @@ class DatabaseEncryptionBootstrap {
       try {
         target?.close();
       } catch (closeErr, closeSt) {
-        ErrorLogger.log('Failed to close temp encrypted database handle', error: closeErr, stackTrace: closeSt, category: 'Database');
+        ErrorLogger.log('Failed to close temp encrypted database handle',
+            error: closeErr, stackTrace: closeSt, category: 'Database');
       }
       if (temp.existsSync()) {
         try {
           temp.deleteSync();
         } catch (deleteErr, deleteSt) {
-          ErrorLogger.log('Failed to delete temp encrypted database file', error: deleteErr, stackTrace: deleteSt, category: 'Database');
+          ErrorLogger.log('Failed to delete temp encrypted database file',
+              error: deleteErr, stackTrace: deleteSt, category: 'Database');
         }
       }
       // If the original was already moved to backup but the replacement

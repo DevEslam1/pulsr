@@ -477,7 +477,6 @@ class EqualizerManager with _EqualizerEffectsMixin {
   /// while a slider is dragged).
   final Map<String, dynamic> _lastPersisted = <String, dynamic>{};
 
-
   @override
   void _debouncedSavePreferences() {
     if (_restoringFromDegrade) {
@@ -554,7 +553,6 @@ class EqualizerManager with _EqualizerEffectsMixin {
     // effect setters may already hold [_effectsLock] (snapshot recall).
     await _prefsLock.lock(() => _performSavePreferences());
   }
-
 
   /// Switches the active band plan to [count] bands (10, 32 or 64),
   /// interpolating the current curve onto the new centers and re-pushing the
@@ -1266,7 +1264,6 @@ class EqualizerManager with _EqualizerEffectsMixin {
     _syncPipeline();
   }
 
-
   /// Mirrors all locally-owned flags into the attached pipeline inspector.
   @override
   void _syncPipeline() {
@@ -1443,12 +1440,14 @@ class EqualizerManager with _EqualizerEffectsMixin {
     try {
       effectStatusNotifier.dispose();
     } catch (e, st) {
-      ErrorLogger.logSwallowed('EqualizerManager.dispose.effectStatusNotifier', e, st);
+      ErrorLogger.logSwallowed(
+          'EqualizerManager.dispose.effectStatusNotifier', e, st);
     }
     try {
       reloadNotifier.dispose();
     } catch (e, st) {
-      ErrorLogger.logSwallowed('EqualizerManager.dispose.reloadNotifier', e, st);
+      ErrorLogger.logSwallowed(
+          'EqualizerManager.dispose.reloadNotifier', e, st);
     }
   }
 }

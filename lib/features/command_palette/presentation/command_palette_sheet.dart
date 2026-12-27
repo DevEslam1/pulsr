@@ -258,7 +258,6 @@ class _CommandPaletteSheetState extends State<CommandPaletteSheet> {
     super.dispose();
   }
 
-
   void _handleSelect(CommandPaletteItem item) {
     PulsrHaptics.lightImpact();
     CommandPaletteSheet.recordRecentAction(item.id);

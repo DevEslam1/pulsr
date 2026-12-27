@@ -222,23 +222,23 @@ class PulsrThemePersonality extends ThemeExtension<PulsrThemePersonality> {
     return (baseRadius * radiusScale * userScale).clamp(min, max);
   }
 
-  double cardRadius({double customThemeRadius = 24.0}) =>
-      resolveRadius(18.0, customThemeRadius: customThemeRadius, min: 4.0, max: 30.0);
+  double cardRadius({double customThemeRadius = 24.0}) => resolveRadius(18.0,
+      customThemeRadius: customThemeRadius, min: 4.0, max: 30.0);
 
-  double sheetRadius({double customThemeRadius = 24.0}) =>
-      resolveRadius(28.0, customThemeRadius: customThemeRadius, min: 10.0, max: 36.0);
+  double sheetRadius({double customThemeRadius = 24.0}) => resolveRadius(28.0,
+      customThemeRadius: customThemeRadius, min: 10.0, max: 36.0);
 
-  double dialogRadius({double customThemeRadius = 24.0}) =>
-      resolveRadius(26.0, customThemeRadius: customThemeRadius, min: 8.0, max: 34.0);
+  double dialogRadius({double customThemeRadius = 24.0}) => resolveRadius(26.0,
+      customThemeRadius: customThemeRadius, min: 8.0, max: 34.0);
 
-  double tileRadius({double customThemeRadius = 24.0}) =>
-      resolveRadius(14.0, customThemeRadius: customThemeRadius, min: 4.0, max: 24.0);
+  double tileRadius({double customThemeRadius = 24.0}) => resolveRadius(14.0,
+      customThemeRadius: customThemeRadius, min: 4.0, max: 24.0);
 
-  double chipRadius({double customThemeRadius = 24.0}) =>
-      resolveRadius(10.0, customThemeRadius: customThemeRadius, min: 4.0, max: 20.0);
+  double chipRadius({double customThemeRadius = 24.0}) => resolveRadius(10.0,
+      customThemeRadius: customThemeRadius, min: 4.0, max: 20.0);
 
-  double inputRadius({double customThemeRadius = 24.0}) =>
-      resolveRadius(16.0, customThemeRadius: customThemeRadius, min: 4.0, max: 26.0);
+  double inputRadius({double customThemeRadius = 24.0}) => resolveRadius(16.0,
+      customThemeRadius: customThemeRadius, min: 4.0, max: 26.0);
 
   double buttonRadius(AppButtonStyle style, {double customThemeRadius = 24.0}) {
     switch (style) {
@@ -335,9 +335,8 @@ class PulsrThemePersonality extends ThemeExtension<PulsrThemePersonality> {
       motionDurationScale:
           lerpDouble(motionDurationScale, other.motionDurationScale, t) ??
               motionDurationScale,
-      signatureAccent:
-          Color.lerp(signatureAccent, other.signatureAccent, t) ??
-              signatureAccent,
+      signatureAccent: Color.lerp(signatureAccent, other.signatureAccent, t) ??
+          signatureAccent,
       signatureSecondary:
           Color.lerp(signatureSecondary, other.signatureSecondary, t) ??
               signatureSecondary,

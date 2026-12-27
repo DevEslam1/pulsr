@@ -338,7 +338,8 @@ Future<PulsrAudioHandler> buildTestHandler({
 
 /// A local song fixture with sensible defaults.
 String _ensureDefaultFixtureTrackPath() {
-  final file = File('${Directory.systemTemp.path}/pulsr_test_fixture_track.mp3');
+  final file =
+      File('${Directory.systemTemp.path}/pulsr_test_fixture_track.mp3');
   if (!file.existsSync()) {
     file.writeAsBytesSync(const <int>[0]);
   }

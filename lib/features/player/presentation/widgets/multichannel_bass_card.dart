@@ -107,8 +107,9 @@ class _MultichannelBassCardState extends State<MultichannelBassCard> {
                   raw.whereType<num>().map((e) => e.toDouble()).toList());
             }
           } catch (e, st) {
-      ErrorLogger.logSwallowed('_MultichannelBassCardState._restoreGains', e, st);
-    }
+            ErrorLogger.logSwallowed(
+                '_MultichannelBassCardState._restoreGains', e, st);
+          }
         }
         final rawDelays = prefs.getString(PrefsKeys.channelManagerDelays);
         if (rawDelays != null) {
@@ -119,8 +120,9 @@ class _MultichannelBassCardState extends State<MultichannelBassCard> {
                   raw.whereType<num>().map((e) => e.toDouble()).toList());
             }
           } catch (e, st) {
-      ErrorLogger.logSwallowed('_MultichannelBassCardState._restoreDelays', e, st);
-    }
+            ErrorLogger.logSwallowed(
+                '_MultichannelBassCardState._restoreDelays', e, st);
+          }
         }
         _lfeCrossoverEnabled =
             prefs.getBool(PrefsKeys.lfeCrossoverEnabled) ?? false;

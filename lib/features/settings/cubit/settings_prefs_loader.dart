@@ -24,13 +24,16 @@ extension SettingsPrefsLoader on SettingsCubit {
     final customAccentValue =
         prefs.getInt(SettingsCubit._keyCustomAccent) ?? 0xFFE11D48;
 
-    final rawPlayerThemeStr = prefs.getString(SettingsCubit._keyPlayerThemeMode);
+    final rawPlayerThemeStr =
+        prefs.getString(SettingsCubit._keyPlayerThemeMode);
     final playerThemeMode = PlayerThemeMode.fromName(rawPlayerThemeStr);
     if (rawPlayerThemeStr != null &&
         rawPlayerThemeStr != playerThemeMode.name) {
-      unawaited(prefs.setString(SettingsCubit._keyPlayerThemeMode, playerThemeMode.name));
+      unawaited(prefs.setString(
+          SettingsCubit._keyPlayerThemeMode, playerThemeMode.name));
     }
-    final playerSliderStyleStr = prefs.getString(SettingsCubit._keyPlayerSliderStyle);
+    final playerSliderStyleStr =
+        prefs.getString(SettingsCubit._keyPlayerSliderStyle);
     final playerSliderStyle = PlayerSliderStyle.values.firstWhere(
       (e) => e.name == playerSliderStyleStr,
       orElse: () => PlayerSliderStyle.capsule,
@@ -42,28 +45,32 @@ extension SettingsPrefsLoader on SettingsCubit {
     );
 
     final visualizerStyleStr =
-        prefs.getString(SettingsCubit._keyVisualizerStyle) ?? VisualizerStyle.off.name;
+        prefs.getString(SettingsCubit._keyVisualizerStyle) ??
+            VisualizerStyle.off.name;
     final visualizerStyle = VisualizerStyle.values.firstWhere(
       (e) => e.name == visualizerStyleStr,
       orElse: () => VisualizerStyle.off,
     );
 
-    final miniPlayerSwipeLeftStr = prefs.getString(SettingsCubit._keyMiniPlayerSwipeLeft) ??
-        MiniPlayerSwipeAction.next.name;
+    final miniPlayerSwipeLeftStr =
+        prefs.getString(SettingsCubit._keyMiniPlayerSwipeLeft) ??
+            MiniPlayerSwipeAction.next.name;
     final miniPlayerSwipeLeft = MiniPlayerSwipeAction.values.firstWhere(
       (e) => e.name == miniPlayerSwipeLeftStr,
       orElse: () => MiniPlayerSwipeAction.next,
     );
 
-    final miniPlayerSwipeRightStr = prefs.getString(SettingsCubit._keyMiniPlayerSwipeRight) ??
-        MiniPlayerSwipeAction.prev.name;
+    final miniPlayerSwipeRightStr =
+        prefs.getString(SettingsCubit._keyMiniPlayerSwipeRight) ??
+            MiniPlayerSwipeAction.prev.name;
     final miniPlayerSwipeRight = MiniPlayerSwipeAction.values.firstWhere(
       (e) => e.name == miniPlayerSwipeRightStr,
       orElse: () => MiniPlayerSwipeAction.prev,
     );
 
-    final nowPlayingDoubleTapStr = prefs.getString(SettingsCubit._keyNowPlayingDoubleTap) ??
-        NowPlayingDoubleTapAction.toggleFavorite.name;
+    final nowPlayingDoubleTapStr =
+        prefs.getString(SettingsCubit._keyNowPlayingDoubleTap) ??
+            NowPlayingDoubleTapAction.toggleFavorite.name;
     final nowPlayingDoubleTap = NowPlayingDoubleTapAction.values.firstWhere(
       (e) => e.name == nowPlayingDoubleTapStr,
       orElse: () => NowPlayingDoubleTapAction.toggleFavorite,
@@ -96,23 +103,26 @@ extension SettingsPrefsLoader on SettingsCubit {
     return current.copyWith(
       themeMode: themeMode,
       visualDensityMode: visualDensityMode,
-      autoThemeByTime:
-          prefs.getBool(SettingsCubit._keyAutoThemeByTime) ?? current.autoThemeByTime,
-      highContrast: prefs.getBool(SettingsCubit._keyHighContrast) ?? current.highContrast,
-      dimWhitePoint: prefs.getBool(SettingsCubit._keyDimWhitePoint) ?? current.dimWhitePoint,
+      autoThemeByTime: prefs.getBool(SettingsCubit._keyAutoThemeByTime) ??
+          current.autoThemeByTime,
+      highContrast:
+          prefs.getBool(SettingsCubit._keyHighContrast) ?? current.highContrast,
+      dimWhitePoint: prefs.getBool(SettingsCubit._keyDimWhitePoint) ??
+          current.dimWhitePoint,
       reduceMotion:
           prefs.getBool('setting_reduce_motion') ?? current.reduceMotion,
       hapticsEnabled:
           prefs.getBool(PrefsKeys.hapticsEnabled) ?? current.hapticsEnabled,
-      liquidGlassTint:
-          prefs.getDouble(SettingsCubit._keyLiquidGlassTint) ?? current.liquidGlassTint,
+      liquidGlassTint: prefs.getDouble(SettingsCubit._keyLiquidGlassTint) ??
+          current.liquidGlassTint,
       disableBlur: prefs.getBool(PrefsKeys.disableBlur) ?? current.disableBlur,
-      languageCode: prefs.getString(SettingsCubit._keyLanguageCode) ?? current.languageCode,
+      languageCode: prefs.getString(SettingsCubit._keyLanguageCode) ??
+          current.languageCode,
       customAccentColorValue: customAccentValue,
-      customThemeRadius:
-          prefs.getDouble(SettingsCubit._keyCustomThemeRadius) ?? current.customThemeRadius,
-      customThemeGlow:
-          prefs.getBool(SettingsCubit._keyCustomThemeGlow) ?? current.customThemeGlow,
+      customThemeRadius: prefs.getDouble(SettingsCubit._keyCustomThemeRadius) ??
+          current.customThemeRadius,
+      customThemeGlow: prefs.getBool(SettingsCubit._keyCustomThemeGlow) ??
+          current.customThemeGlow,
       playerThemeMode: playerThemeMode,
       playerSliderStyle: playerSliderStyle,
       appButtonStyle: appButtonStyle,
@@ -123,10 +133,12 @@ extension SettingsPrefsLoader on SettingsCubit {
       nowPlayingArtworkSwipe: nowPlayingArtworkSwipe,
       themeColorSource: themeColorSource,
       waveformSeekBarEnabled:
-          prefs.getBool(SettingsCubit._keyWaveformSeekBar) ?? current.waveformSeekBarEnabled,
-      canvasEnabled: prefs.getBool(SettingsCubit._keyCanvasEnabled) ?? current.canvasEnabled,
-      canvasAsBackdrop:
-          prefs.getBool(SettingsCubit._keyCanvasAsBackdrop) ?? current.canvasAsBackdrop,
+          prefs.getBool(SettingsCubit._keyWaveformSeekBar) ??
+              current.waveformSeekBarEnabled,
+      canvasEnabled: prefs.getBool(SettingsCubit._keyCanvasEnabled) ??
+          current.canvasEnabled,
+      canvasAsBackdrop: prefs.getBool(SettingsCubit._keyCanvasAsBackdrop) ??
+          current.canvasAsBackdrop,
     );
   }
 
@@ -137,7 +149,8 @@ extension SettingsPrefsLoader on SettingsCubit {
   ]) async {
     final current = baseState ?? state;
     final replayGainModeStr =
-        prefs.getString(SettingsCubit._keyReplayGainMode) ?? ReplayGainMode.off.name;
+        prefs.getString(SettingsCubit._keyReplayGainMode) ??
+            ReplayGainMode.off.name;
     final replayGainMode = ReplayGainMode.values.firstWhere(
       (e) => e.name == replayGainModeStr,
       orElse: () => ReplayGainMode.off,
@@ -174,8 +187,8 @@ extension SettingsPrefsLoader on SettingsCubit {
       prefs.getString(PrefsKeys.experienceMode),
     );
 
-    final loadedCrossfade =
-        prefs.getDouble(SettingsCubit._keyCrossfade) ?? current.crossfadeSeconds;
+    final loadedCrossfade = prefs.getDouble(SettingsCubit._keyCrossfade) ??
+        current.crossfadeSeconds;
     final loadedBitPerfect =
         prefs.getBool(PrefsKeys.bitPerfectOutput) ?? current.bitPerfectOutput;
     final effectiveCrossfade =
@@ -193,13 +206,17 @@ extension SettingsPrefsLoader on SettingsCubit {
     return current.copyWith(
       gaplessPlayback: (effectiveCrossfade > 0.01)
           ? false
-          : (prefs.getBool(SettingsCubit._keyGapless) ?? current.gaplessPlayback),
+          : (prefs.getBool(SettingsCubit._keyGapless) ??
+              current.gaplessPlayback),
       crossfadeSeconds: effectiveCrossfade,
-      minDurationSec: prefs.getInt(SettingsCubit._keyMinDuration) ?? current.minDurationSec,
+      minDurationSec:
+          prefs.getInt(SettingsCubit._keyMinDuration) ?? current.minDurationSec,
       autoHideSystemMedia:
-          prefs.getBool(SettingsCubit._keyAutoHideSystemMedia) ?? current.autoHideSystemMedia,
-      resumeAfterInterruption: prefs.getBool(SettingsCubit._keyResumeAfterInterruption) ??
-          current.resumeAfterInterruption,
+          prefs.getBool(SettingsCubit._keyAutoHideSystemMedia) ??
+              current.autoHideSystemMedia,
+      resumeAfterInterruption:
+          prefs.getBool(SettingsCubit._keyResumeAfterInterruption) ??
+              current.resumeAfterInterruption,
       replayGainMode: replayGainMode,
       replayGainPreampWithRg: replayGainPreampWithRg,
       replayGainPreampWithoutRg: replayGainPreampWithoutRg,
@@ -255,8 +272,8 @@ extension SettingsPrefsLoader on SettingsCubit {
       sincResamplerEnabled: effectManager?.isSincResamplerEnabled ??
           (prefs.getBool(PrefsKeys.sincResamplerEnabled) ??
               current.sincResamplerEnabled),
-      dspPreference:
-          prefs.getString(SettingsCubit._keyDspPreference) ?? current.dspPreference,
+      dspPreference: prefs.getString(SettingsCubit._keyDspPreference) ??
+          current.dspPreference,
       systemEffectsPolicy: prefs.getString(PrefsKeys.systemEffectsPolicy) ??
           current.systemEffectsPolicy,
       bluetoothLatencyOffsetMs:
@@ -302,14 +319,16 @@ extension SettingsPrefsLoader on SettingsCubit {
       [SettingsState? baseState]) {
     final current = baseState ?? state;
     final streamingQualityStr =
-        prefs.getString(SettingsCubit._keyStreamingQuality) ?? YtmAudioQuality.high.name;
+        prefs.getString(SettingsCubit._keyStreamingQuality) ??
+            YtmAudioQuality.high.name;
     final streamingQuality = YtmAudioQuality.values.firstWhere(
       (e) => e.name == streamingQualityStr,
       orElse: () => YtmAudioQuality.high,
     );
 
     final downloadQualityStr =
-        prefs.getString(SettingsCubit._keyDownloadQuality) ?? YtmAudioQuality.high.name;
+        prefs.getString(SettingsCubit._keyDownloadQuality) ??
+            YtmAudioQuality.high.name;
     final downloadQuality = YtmAudioQuality.values.firstWhere(
       (e) => e.name == downloadQualityStr,
       orElse: () => YtmAudioQuality.high,
@@ -318,9 +337,10 @@ extension SettingsPrefsLoader on SettingsCubit {
     return current.copyWith(
       streamingQuality: streamingQuality,
       downloadQuality: downloadQuality,
-      wifiOnlyMode: prefs.getBool(SettingsCubit._keyWifiOnlyMode) ?? current.wifiOnlyMode,
-      offlineOnlyMode:
-          prefs.getBool(SettingsCubit._keyOfflineOnlyMode) ?? current.offlineOnlyMode,
+      wifiOnlyMode:
+          prefs.getBool(SettingsCubit._keyWifiOnlyMode) ?? current.wifiOnlyMode,
+      offlineOnlyMode: prefs.getBool(SettingsCubit._keyOfflineOnlyMode) ??
+          current.offlineOnlyMode,
     );
   }
 
@@ -334,8 +354,10 @@ extension SettingsPrefsLoader on SettingsCubit {
 
     // Migration verification for proxy password protected by _migrationMutex
     await _migrationMutex.protect(() async {
-      if (prefs.containsKey(SettingsCubit._keyProxyPassword) && proxyPassword.isEmpty) {
-        final legacyPass = prefs.getString(SettingsCubit._keyProxyPassword) ?? '';
+      if (prefs.containsKey(SettingsCubit._keyProxyPassword) &&
+          proxyPassword.isEmpty) {
+        final legacyPass =
+            prefs.getString(SettingsCubit._keyProxyPassword) ?? '';
         if (legacyPass.isNotEmpty) {
           try {
             await _secureStorage.write(
@@ -377,7 +399,8 @@ extension SettingsPrefsLoader on SettingsCubit {
     final proxyHost = prefs.getString(SettingsCubit._keyProxyHost) ?? '';
     final proxyPortRaw = prefs.getInt(SettingsCubit._keyProxyPort) ?? 8080;
     final proxyPort = proxyPortRaw.clamp(1, 65535);
-    final proxyUsername = prefs.getString(SettingsCubit._keyProxyUsername) ?? '';
+    final proxyUsername =
+        prefs.getString(SettingsCubit._keyProxyUsername) ?? '';
 
     // Remote yt-dlp backend was removed: purge any legacy backend prefs so
     // upgraded installs don't carry stale configuration forward. Keep the
@@ -401,7 +424,8 @@ extension SettingsPrefsLoader on SettingsCubit {
     }
 
     final proxyBypassHosts =
-        prefs.getString(SettingsCubit._keyProxyBypassHosts) ?? 'localhost, 127.0.0.1';
+        prefs.getString(SettingsCubit._keyProxyBypassHosts) ??
+            'localhost, 127.0.0.1';
 
     List<ProxyEntry> proxyList = [];
     final proxyListRaw = prefs.getString(SettingsCubit._keyProxyList);
@@ -480,7 +504,9 @@ extension SettingsPrefsLoader on SettingsCubit {
       }
       String proxyPassword = '';
       try {
-        proxyPassword = (await _safeSecureRead(SettingsCubit._keyProxyPasswordSecure)) ?? '';
+        proxyPassword =
+            (await _safeSecureRead(SettingsCubit._keyProxyPasswordSecure)) ??
+                '';
       } catch (e, st) {
         ErrorLogger.log('Failed to read proxy password from secure storage',
             error: e, stackTrace: st, category: 'Settings');

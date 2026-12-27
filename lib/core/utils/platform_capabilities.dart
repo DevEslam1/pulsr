@@ -119,7 +119,8 @@ class PlatformCapabilities {
         return AudioCapabilities.fromMap(caps);
       }
     } catch (e, st) {
-      ErrorLogger.logSwallowed('PlatformCapabilities._queryNativeCapabilitiesOrNull', e, st);
+      ErrorLogger.logSwallowed(
+          'PlatformCapabilities._queryNativeCapabilitiesOrNull', e, st);
     }
     return null;
   }

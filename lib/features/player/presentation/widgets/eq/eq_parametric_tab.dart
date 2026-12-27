@@ -172,111 +172,109 @@ extension _EqParametricTab on _EqualizerSheetState {
   }) {
     return Row(
       children: [
-            Expanded(
-              child: SizedBox(
-                height: math.max(
-                  AppSpacing.minTouchTarget,
-                  MediaQuery.textScalerOf(context).scale(38.0),
-                ),
-                child: Builder(
-                  builder: (context) {
-                    final customProfiles = _headphoneRepo.profiles
-                        .where((prof) => prof.id.startsWith('custom_'))
-                        .toList();
-                    final defaultCount = EqPreset.defaultPresets.length;
-                    return ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsetsDirectional.only(
-                        end: AppSpacing.xs,
-                      ),
-                      addAutomaticKeepAlives: false,
-                      addRepaintBoundaries: true,
-                      itemCount: defaultCount + customProfiles.length,
-                      itemBuilder: (context, index) {
-                        if (index < defaultCount) {
-                          final presetItem = EqPreset.defaultPresets[index];
-                          final isSelected =
-                              state.selectedHeadphoneProfile == null &&
-                                  preset.name == presetItem.name;
-                          return Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                                end: AppSpacing.xs),
-                            child: ChoiceChip(
-                              label: Text(presetItem.name),
-                              selected: isSelected,
-                              selectedColor: p.accent.withValues(alpha: 0.16),
-                              backgroundColor: p.surfaceContainer,
-                              side: isSelected
-                                  ? BorderSide(
-                                      color: p.accent.withValues(alpha: 0.35),
-                                    )
-                                  : BorderSide.none,
-                              labelStyle: TextStyle(
-                                color: isSelected ? p.accent : p.textSecondary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: AppFontSize.label,
-                              ),
-                              onSelected: dspBlocked != null
-                                  ? null
-                                  : (_) {
-                                      PulsrHaptics.selectionClick();
-                                      if (!state.isEqEnabled) {
-                                        cubit.setEqualizerEnabled(true);
-                                      }
-                                      cubit.applyPreset(presetItem);
-                                    },
-                            ),
-                          );
-                        }
-                        final customProfile =
-                            customProfiles[index - defaultCount];
-                        final isSelected =
-                            state.selectedHeadphoneProfile?.id ==
-                                customProfile.id;
-                        return Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                              end: AppSpacing.xs),
-                          child: ChoiceChip(
-                            label: Text(customProfile.name),
-                            selected: isSelected,
-                            selectedColor: p.accent.withValues(alpha: 0.16),
-                            backgroundColor: p.surfaceContainer,
-                            side: isSelected
-                                ? BorderSide(
-                                    color: p.accent.withValues(alpha: 0.35),
-                                  )
-                                : BorderSide.none,
-                            labelStyle: TextStyle(
-                              color: isSelected ? p.accent : p.textSecondary,
-                              fontWeight: FontWeight.w700,
-                              fontSize: AppFontSize.label,
-                            ),
-                            onSelected: dspBlocked != null
-                                ? null
-                                : (_) {
-                                    PulsrHaptics.selectionClick();
-                                    if (!state.isEqEnabled) {
-                                      cubit.setEqualizerEnabled(true);
-                                    }
-                                    cubit.applyHeadphoneProfile(customProfile);
-                                  },
+        Expanded(
+          child: SizedBox(
+            height: math.max(
+              AppSpacing.minTouchTarget,
+              MediaQuery.textScalerOf(context).scale(38.0),
+            ),
+            child: Builder(
+              builder: (context) {
+                final customProfiles = _headphoneRepo.profiles
+                    .where((prof) => prof.id.startsWith('custom_'))
+                    .toList();
+                final defaultCount = EqPreset.defaultPresets.length;
+                return ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsetsDirectional.only(
+                    end: AppSpacing.xs,
+                  ),
+                  addAutomaticKeepAlives: false,
+                  addRepaintBoundaries: true,
+                  itemCount: defaultCount + customProfiles.length,
+                  itemBuilder: (context, index) {
+                    if (index < defaultCount) {
+                      final presetItem = EqPreset.defaultPresets[index];
+                      final isSelected =
+                          state.selectedHeadphoneProfile == null &&
+                              preset.name == presetItem.name;
+                      return Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                            end: AppSpacing.xs),
+                        child: ChoiceChip(
+                          label: Text(presetItem.name),
+                          selected: isSelected,
+                          selectedColor: p.accent.withValues(alpha: 0.16),
+                          backgroundColor: p.surfaceContainer,
+                          side: isSelected
+                              ? BorderSide(
+                                  color: p.accent.withValues(alpha: 0.35),
+                                )
+                              : BorderSide.none,
+                          labelStyle: TextStyle(
+                            color: isSelected ? p.accent : p.textSecondary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: AppFontSize.label,
                           ),
-                        );
-                      },
+                          onSelected: dspBlocked != null
+                              ? null
+                              : (_) {
+                                  PulsrHaptics.selectionClick();
+                                  if (!state.isEqEnabled) {
+                                    cubit.setEqualizerEnabled(true);
+                                  }
+                                  cubit.applyPreset(presetItem);
+                                },
+                        ),
+                      );
+                    }
+                    final customProfile = customProfiles[index - defaultCount];
+                    final isSelected =
+                        state.selectedHeadphoneProfile?.id == customProfile.id;
+                    return Padding(
+                      padding:
+                          const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+                      child: ChoiceChip(
+                        label: Text(customProfile.name),
+                        selected: isSelected,
+                        selectedColor: p.accent.withValues(alpha: 0.16),
+                        backgroundColor: p.surfaceContainer,
+                        side: isSelected
+                            ? BorderSide(
+                                color: p.accent.withValues(alpha: 0.35),
+                              )
+                            : BorderSide.none,
+                        labelStyle: TextStyle(
+                          color: isSelected ? p.accent : p.textSecondary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: AppFontSize.label,
+                        ),
+                        onSelected: dspBlocked != null
+                            ? null
+                            : (_) {
+                                PulsrHaptics.selectionClick();
+                                if (!state.isEqEnabled) {
+                                  cubit.setEqualizerEnabled(true);
+                                }
+                                cubit.applyHeadphoneProfile(customProfile);
+                              },
+                      ),
                     );
                   },
-                ),
-              ),
+                );
+              },
             ),
-            const SizedBox(width: AppSpacing.xs),
-            _buildAbCompareToggle(
-              cubit: cubit,
-              p: p,
-              dspBlocked: dspBlocked,
-            ),
-          ],
-        );
+          ),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        _buildAbCompareToggle(
+          cubit: cubit,
+          p: p,
+          dspBlocked: dspBlocked,
+        ),
+      ],
+    );
   }
 
   static final ValueNotifier<bool> _dspToolsExpanded =

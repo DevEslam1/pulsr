@@ -26,10 +26,10 @@ void main() {
       );
     });
 
-    test('maps 4003, 1008 close codes and 403 error to removed/forbidden message',
+    test(
+        'maps 4003, 1008 close codes and 403 error to removed/forbidden message',
         () {
-      const expected =
-          'You were removed from the party or do not have access.';
+      const expected = 'You were removed from the party or do not have access.';
 
       expect(
         ListenTogetherService.terminalSessionFailureMessage(null, 4003),

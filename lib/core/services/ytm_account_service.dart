@@ -924,7 +924,6 @@ class YtmAccountService {
   static bool looksLikeSignedInCookies(String rawCookies) =>
       YtmCookieCodec.looksLikeSignedInCookies(rawCookies);
 
-
   /// Fetches library playlists from YouTube Music.
   Future<List<YtmAccountPlaylist>> fetchAccountPlaylists() async {
     if (!isLoggedIn) {
@@ -1074,7 +1073,6 @@ class YtmAccountService {
     _likedSongsInFlight = future;
     return future;
   }
-
 
   /// Fetches details and tracks for any YouTube / YouTube Music playlist by URL or ID.
   Future<YtmPlaylistDetails?> fetchPlaylistDetails(
@@ -1398,7 +1396,6 @@ class YtmAccountService {
     }
   }
 
-
   /// Fetches personalized recommendations and home feed from YouTube Music (`FEmusic_home`).
   Future<List<YtmTrack>> fetchHomeRecommendations({int maxTracks = 50}) async {
     if (!isLoggedIn) return [];
@@ -1639,7 +1636,6 @@ class YtmAccountService {
       return null;
     }
   }
-
 
   /// Searches for a map containing [key] in the InnerTube JSON tree.
   Map<String, dynamic>? _findShelfNode(dynamic node, String key,

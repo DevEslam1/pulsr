@@ -1205,7 +1205,8 @@ class _YtmWebLoginSheetState extends State<YtmWebLoginSheet> {
         if (mounted) {
           PulsrToast.show(
             context,
-            message: 'Could not verify session due to a network error. Please try again.',
+            message:
+                'Could not verify session due to a network error. Please try again.',
             duration: const Duration(seconds: 3),
           );
         }

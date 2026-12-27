@@ -351,7 +351,8 @@ class _YtmArtistDetailScreenState extends State<YtmArtistDetailScreen> {
               _albumShelf(context, _artist!.singles, p),
             ],
             if (_artist!.relatedArtists.isNotEmpty) ...[
-              _sectionHeader(isAr ? 'فنانون مشابهون' : 'Fans might also like', p),
+              _sectionHeader(
+                  isAr ? 'فنانون مشابهون' : 'Fans might also like', p),
               SliverToBoxAdapter(
                 child: SizedBox(
                   height: 156,

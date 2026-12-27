@@ -224,8 +224,11 @@ extension _DspInspectorSheetBuilders on _DspInspectorSheetState {
                     try {
                       await AudioEffectsChannel().setAudioSessionId(sid);
                     } catch (e, st) {
-      ErrorLogger.logSwallowed('_DspInspectorSheetState.reattachAudioSession', e, st);
-    }
+                      ErrorLogger.logSwallowed(
+                          '_DspInspectorSheetState.reattachAudioSession',
+                          e,
+                          st);
+                    }
                   }
                   // Refresh report after attempt
                   if (!mounted) return;

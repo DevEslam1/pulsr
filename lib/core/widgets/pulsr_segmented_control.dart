@@ -145,8 +145,7 @@ class PulsrSegmentedControl extends StatelessWidget {
     final activePillBorder = p.isHighContrast
         ? null
         : Border.all(
-            color:
-                p.isDark ? Colors.white.withValues(alpha: 0.08) : p.hairline,
+            color: p.isDark ? Colors.white.withValues(alpha: 0.08) : p.hairline,
             width: 1,
           );
     final activeIconColor = p.isHighContrast ? p.onAccent : p.accent;

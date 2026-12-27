@@ -809,8 +809,8 @@ class _QuranModePanelState extends State<QuranModePanel> {
                         : null,
                     activeAyah: activeAyah,
                     onSeek: (pos) => cubit.seek(pos),
-                    onSelectSurah: (surahNumber) =>
-                        unawaited(_handleSelectSurah(context, cubit, surahNumber)),
+                    onSelectSurah: (surahNumber) => unawaited(
+                        _handleSelectSurah(context, cubit, surahNumber)),
                   ),
                 ),
               ],

@@ -116,7 +116,8 @@ class AppHttpOverrides extends HttpOverrides {
       try {
         await _socks5BridgeStarting;
       } catch (e, st) {
-        ErrorLogger.log('SOCKS5 bridge startup await failed', error: e, stackTrace: st, category: 'Network');
+        ErrorLogger.log('SOCKS5 bridge startup await failed',
+            error: e, stackTrace: st, category: 'Network');
       }
     }
     final server = _socks5BridgeServer;
@@ -125,7 +126,8 @@ class AppHttpOverrides extends HttpOverrides {
       try {
         await server.close();
       } catch (e, st) {
-        ErrorLogger.log('Failed to close local proxy server', error: e, stackTrace: st, category: 'Network');
+        ErrorLogger.log('Failed to close local proxy server',
+            error: e, stackTrace: st, category: 'Network');
       }
     }
   }
@@ -428,7 +430,11 @@ class AppHttpOverrides extends HttpOverrides {
       } on PlatformException {
         // Fall back to raw socket handshake
       } catch (e, st) {
-        ErrorLogger.log('Platform proxy handshake failed; falling back to raw socket', error: e, stackTrace: st, category: 'Network');
+        ErrorLogger.log(
+            'Platform proxy handshake failed; falling back to raw socket',
+            error: e,
+            stackTrace: st,
+            category: 'Network');
       }
     }
 
@@ -650,7 +656,8 @@ class AppHttpOverrides extends HttpOverrides {
             targetHost = requestTarget.substring(1, closeBracket);
             final colonIdx = requestTarget.indexOf(':', closeBracket);
             if (colonIdx != -1) {
-              final parsed = int.tryParse(requestTarget.substring(colonIdx + 1));
+              final parsed =
+                  int.tryParse(requestTarget.substring(colonIdx + 1));
               if (parsed == null || parsed <= 0 || parsed > 65535) {
                 invalidPort = true;
               } else {
@@ -752,7 +759,8 @@ class AppHttpOverrides extends HttpOverrides {
         );
         await clientSocket.flush();
       } catch (e, st) {
-        ErrorLogger.log('Failed to flush 502 response to client socket', error: e, stackTrace: st, category: 'Network');
+        ErrorLogger.log('Failed to flush 502 response to client socket',
+            error: e, stackTrace: st, category: 'Network');
       }
       clientSocket.destroy();
     }
@@ -853,7 +861,8 @@ class _SocketByteReader {
     try {
       target.destroy();
     } catch (e, st) {
-      ErrorLogger.log('Failed to destroy proxy target socket', error: e, stackTrace: st, category: 'Network');
+      ErrorLogger.log('Failed to destroy proxy target socket',
+          error: e, stackTrace: st, category: 'Network');
     }
   }
 

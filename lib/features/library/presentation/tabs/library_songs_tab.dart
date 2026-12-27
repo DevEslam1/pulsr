@@ -554,8 +554,8 @@ mixin LibrarySongsTab on State<LibraryScreen> {
                                   padding: EdgeInsetsDirectional.only(
                                     start: listEdgeInset,
                                     end: listEdgeInset,
-                                    bottom:
-                                        PulsrLayoutMetrics.scrollBottom(context),
+                                    bottom: PulsrLayoutMetrics.scrollBottom(
+                                        context),
                                   ),
                                   sliver: SliverToBoxAdapter(
                                     child: buildLoadMoreTile(),

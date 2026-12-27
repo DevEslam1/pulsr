@@ -252,8 +252,8 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
                 stream: _playlistsStream ??= _useCases.watchPlaylists(),
                 builder: (context, snapshot) {
                   Widget buildError() => Padding(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: AppSpacing.xl),
+                        padding:
+                            const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                         child: Center(
                           child: Column(
                             children: [
@@ -271,8 +271,8 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
                                 onPressed: () => setState(() {
                                   _playlistsStream = null;
                                 }),
-                                icon: const Icon(Icons.refresh_rounded,
-                                    size: 18),
+                                icon:
+                                    const Icon(Icons.refresh_rounded, size: 18),
                                 label: Text(context.l10n.retry),
                               ),
                             ],
@@ -281,8 +281,8 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
                       );
 
                   Widget buildEmpty() => Padding(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: AppSpacing.xl),
+                        padding:
+                            const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                         child: Center(
                           child: Column(
                             children: [
@@ -345,8 +345,7 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
                     emptyWidget: scrollable(buildEmpty()),
                     isEmpty: (result) => result.fold(
                       (_) => false,
-                      (playlists) =>
-                          playlists.where((p) => !p.isSmart).isEmpty,
+                      (playlists) => playlists.where((p) => !p.isSmart).isEmpty,
                     ),
                     onData: (result) => result.fold(
                       (_) => scrollable(buildError()),
@@ -355,9 +354,8 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
                             rawPlaylists.where((p) => !p.isSmart).toList();
                         return LayoutBuilder(
                           builder: (context, constraints) {
-                            final useTwoColumns =
-                                constraints.maxWidth >= 460 &&
-                                    playlists.length >= 4;
+                            final useTwoColumns = constraints.maxWidth >= 460 &&
+                                playlists.length >= 4;
                             return CustomScrollView(
                               shrinkWrap: true,
                               physics: const BouncingScrollPhysics(),
@@ -380,8 +378,8 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
                                           ),
                                           delegate: SliverChildBuilderDelegate(
                                             (context, index) =>
-                                                _buildPlaylistCard(
-                                                    context, p, playlists[index]),
+                                                _buildPlaylistCard(context, p,
+                                                    playlists[index]),
                                             childCount: playlists.length,
                                           ),
                                         )
@@ -398,7 +396,9 @@ class _AddToPlaylistSheetState extends State<AddToPlaylistSheet> {
                                                       : AppSpacing.xs,
                                                 ),
                                                 child: _buildPlaylistCard(
-                                                    context, p, playlists[index]),
+                                                    context,
+                                                    p,
+                                                    playlists[index]),
                                               );
                                             },
                                             childCount: playlists.length,

@@ -148,8 +148,8 @@ void main() {
       // Live radio stations must not append YTM autoplay tracks; other online
       // tracks should invoke recommendations.
       if (track.source == SongSource.radio) {
-        verifyNever(() => ytmService.getRadioTracks(any(),
-            limit: any(named: 'limit')));
+        verifyNever(
+            () => ytmService.getRadioTracks(any(), limit: any(named: 'limit')));
       } else {
         verify(() => ytmService.getRadioTracks(track.remoteId!,
             limit: any(named: 'limit'))).called(1);

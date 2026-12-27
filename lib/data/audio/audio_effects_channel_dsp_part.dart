@@ -136,7 +136,8 @@ mixin _AudioEffectsChannelDspMixin {
       final Float64List payload = irSamples is Float64List
           ? irSamples
           : Float64List.fromList(irSamples);
-      final bool? result = await AudioEffectsChannel._channel.invokeMethod<bool>(
+      final bool? result =
+          await AudioEffectsChannel._channel.invokeMethod<bool>(
         'loadImpulseResponse',
         {
           'irSamples': payload,
@@ -257,7 +258,8 @@ mixin _AudioEffectsChannelDspMixin {
     // iOS AVFoundation decodes ALAC natively; the MediaCodec path is Android.
     if (!_isAndroid) return PlatformCapabilities.isIOS;
     try {
-      final result = await AudioEffectsChannel._channel.invokeMethod<bool>('probeAudioDecoder', {
+      final result = await AudioEffectsChannel._channel
+          .invokeMethod<bool>('probeAudioDecoder', {
         'mime': mime,
         if (sampleRate > 0) 'sampleRate': sampleRate,
       }).timeout(const Duration(seconds: 2));
@@ -863,7 +865,6 @@ mixin _AudioEffectsChannelDspMixin {
 
   // --- DSD DECODING ---
 
-
   Future<List<double>?> decodeDsd(
     Uint8List dsdL,
     Uint8List dsdR, {
@@ -881,12 +882,14 @@ mixin _AudioEffectsChannelDspMixin {
       final int totalBytes = dsdL.length;
       if (totalBytes != dsdR.length) return null;
       if (totalBytes == 0) return <double>[];
-      final int effectiveStreamId = streamId ?? (AudioEffectsChannel._nextDsdStreamId++);
+      final int effectiveStreamId =
+          streamId ?? (AudioEffectsChannel._nextDsdStreamId++);
 
       const int maxChunkBytes =
           64 * 1024; // 64 KB chunking prevents UI thread stalls
       if (totalBytes <= maxChunkBytes) {
-        final dynamic res = await AudioEffectsChannel._channel.invokeMethod<dynamic>('decodeDsd', {
+        final dynamic res = await AudioEffectsChannel._channel
+            .invokeMethod<dynamic>('decodeDsd', {
           'dsdL': dsdL,
           'dsdR': dsdR,
           'byteCount': totalBytes,
@@ -917,7 +920,8 @@ mixin _AudioEffectsChannelDspMixin {
         final Uint8List chunkR =
             Uint8List.sublistView(dsdR, offset, offset + chunkSize);
 
-        final dynamic res = await AudioEffectsChannel._channel.invokeMethod<dynamic>('decodeDsd', {
+        final dynamic res = await AudioEffectsChannel._channel
+            .invokeMethod<dynamic>('decodeDsd', {
           'dsdL': chunkL,
           'dsdR': chunkR,
           'byteCount': chunkSize,
@@ -1139,8 +1143,8 @@ mixin _AudioEffectsChannelDspMixin {
     );
     if (!_isAndroid) return false;
     try {
-      final bool? applied =
-          await AudioEffectsChannel._channel.invokeMethod<bool>('setDitherParams', {
+      final bool? applied = await AudioEffectsChannel._channel
+          .invokeMethod<bool>('setDitherParams', {
         // Live radio streams bypass TPDF dither: it adds audible noise there.
         'enabled': enabled && !_liveStreamBypass,
         'targetBitDepth': targetBitDepth,
@@ -1196,14 +1200,16 @@ mixin _AudioEffectsChannelDspMixin {
       try {
         await _invokeNativeSetter('setSincResamplerQuality', {'quality': 0});
       } catch (e, st) {
-      ErrorLogger.logSwallowed('AudioEffectsChannel.setLiveStreamBypass.zeroSinc', e, st);
-    }
+        ErrorLogger.logSwallowed(
+            'AudioEffectsChannel.setLiveStreamBypass.zeroSinc', e, st);
+      }
     } else if (sinc != null) {
       try {
         await setSincResamplerQuality(sinc);
       } catch (e, st) {
-      ErrorLogger.logSwallowed('AudioEffectsChannel.setLiveStreamBypass.restoreSinc', e, st);
-    }
+        ErrorLogger.logSwallowed(
+            'AudioEffectsChannel.setLiveStreamBypass.restoreSinc', e, st);
+      }
     }
   }
 
@@ -1215,7 +1221,8 @@ mixin _AudioEffectsChannelDspMixin {
   Future<bool> setDacVoicingEnabled(bool enabled) async {
     if (!_isAndroid) return false;
     try {
-      final applied = await AudioEffectsChannel._channel.invokeMethod<bool>('setDacVoicingEnabled',
+      final applied = await AudioEffectsChannel._channel.invokeMethod<bool>(
+          'setDacVoicingEnabled',
           {'enabled': enabled}).timeout(const Duration(seconds: 5));
       return applied ?? true;
     } catch (e, st) {
@@ -1239,7 +1246,8 @@ mixin _AudioEffectsChannelDspMixin {
   }) async {
     if (!_isAndroid || !voicingAmount.isFinite) return false;
     try {
-      final applied = await AudioEffectsChannel._channel.invokeMethod<bool>('setDacVoicingParams', {
+      final applied = await AudioEffectsChannel._channel
+          .invokeMethod<bool>('setDacVoicingParams', {
         'character': character.clamp(0, 2),
         'voicingAmount': voicingAmount.clamp(0.0, 1.0),
       }).timeout(const Duration(seconds: 5));

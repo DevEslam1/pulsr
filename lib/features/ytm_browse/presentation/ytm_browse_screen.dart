@@ -103,7 +103,8 @@ class _YtmBrowseViewState extends State<_YtmBrowseView> {
     });
   }
 
-  static double _scaledBrowseCarouselHeight(BuildContext context, bool isTablet) {
+  static double _scaledBrowseCarouselHeight(
+      BuildContext context, bool isTablet) {
     final cardWidth = isTablet ? 180.0 : 142.0;
     final imgHeight = (cardWidth * 0.92).roundToDouble();
     final scaler = MediaQuery.textScalerOf(context);
@@ -357,8 +358,8 @@ class _YtmBrowseViewState extends State<_YtmBrowseView> {
                       selected: activeFilterKey == _sectionKey(section),
                       onSelected: (_) {
                         PulsrHaptics.selectionClick();
-                        setState(() => _selectedSectionKey =
-                            _sectionKey(section));
+                        setState(
+                            () => _selectedSectionKey = _sectionKey(section));
                       },
                     ),
                   ),
@@ -540,7 +541,8 @@ class _YtmBrowseViewState extends State<_YtmBrowseView> {
                           ),
                         const SizedBox(height: AppSpacing.sm),
                         SizedBox(
-                          height: _scaledBrowseCarouselHeight(context, isTablet),
+                          height:
+                              _scaledBrowseCarouselHeight(context, isTablet),
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             physics: const BouncingScrollPhysics(),

@@ -510,8 +510,8 @@ class _EqPresetPickerSheetState extends State<_EqPresetPickerSheet> {
             .toList();
     final screenHeight = MediaQuery.sizeOf(context).height;
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-    final listHeight = ((screenHeight - keyboardInset) * 0.55)
-        .clamp(180.0, 460.0);
+    final listHeight =
+        ((screenHeight - keyboardInset) * 0.55).clamp(180.0, 460.0);
 
     return Column(
       mainAxisSize: MainAxisSize.min,

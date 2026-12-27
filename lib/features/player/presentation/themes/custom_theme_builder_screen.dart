@@ -51,7 +51,8 @@ class _CustomThemeBuilderScreenState extends State<CustomThemeBuilderScreen> {
       _glowEnabled = s.customThemeGlow;
       _selectedPreviewTheme = s.playerThemeMode;
     } catch (e, st) {
-      ErrorLogger.logSwallowed('_CustomThemeBuilderScreenState.didChangeDependencies', e, st);
+      ErrorLogger.logSwallowed(
+          '_CustomThemeBuilderScreenState.didChangeDependencies', e, st);
     }
   }
 
@@ -161,8 +162,9 @@ class _CustomThemeBuilderScreenState extends State<CustomThemeBuilderScreen> {
       try {
         controller.dispose();
       } catch (e, st) {
-      ErrorLogger.logSwallowed('_CustomThemeBuilderScreenState.disposeDialogController', e, st);
-    }
+        ErrorLogger.logSwallowed(
+            '_CustomThemeBuilderScreenState.disposeDialogController', e, st);
+      }
     });
 
     if (!mounted) return;

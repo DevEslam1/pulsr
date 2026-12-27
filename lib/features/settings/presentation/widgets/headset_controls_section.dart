@@ -151,7 +151,9 @@ class _HeadsetControlsSectionState extends State<HeadsetControlsSection> {
                 await prefs.setInt(PrefsKeys.autoResumeTimeoutSec, v.round());
               } catch (e, st) {
                 ErrorLogger.log('Failed to persist auto-resume timeout',
-                    error: e, stackTrace: st, category: 'HeadsetControlsSection');
+                    error: e,
+                    stackTrace: st,
+                    category: 'HeadsetControlsSection');
               }
             },
           ),

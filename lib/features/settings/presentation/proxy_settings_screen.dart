@@ -447,8 +447,8 @@ class _ProxySettingsScreenState extends State<ProxySettingsScreen>
                                 if (ctx.mounted) {
                                   PulsrToast.show(
                                     ctx,
-                                    message: ctx.l10n
-                                        .pickFileFailed(e.toString()),
+                                    message:
+                                        ctx.l10n.pickFileFailed(e.toString()),
                                     isError: true,
                                   );
                                 }

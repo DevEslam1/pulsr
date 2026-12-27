@@ -176,10 +176,10 @@ class AudioProfileBootstrap {
     try {
       final ctx = rootNavigatorKey.currentContext;
       if (ctx == null || !ctx.mounted) return;
-      final deviceLabel = (status.deviceName != null &&
-              status.deviceName!.trim().isNotEmpty)
-          ? status.deviceName!.trim()
-          : 'USB DAC';
+      final deviceLabel =
+          (status.deviceName != null && status.deviceName!.trim().isNotEmpty)
+              ? status.deviceName!.trim()
+              : 'USB DAC';
       PulsrToast.show(
         ctx,
         message: 'Applied audio profile for $deviceLabel',

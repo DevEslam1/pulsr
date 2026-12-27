@@ -505,7 +505,6 @@ class YtDownloadService {
     if (block != null) throw block;
   }
 
-
   Future<YtmStream> resolveDownloadStream(String videoId,
       [String quality = 'high',
       bool forceRefresh = false,
@@ -544,9 +543,6 @@ class YtDownloadService {
   Future<YtmStream> _resolveDownloadStream(String videoId, String quality,
           {bool forceRefresh = false, String? title, String? artist}) =>
       resolveDownloadStream(videoId, quality, forceRefresh, title, artist);
-
-
-
 
   /// Sweeps stale download scratch files while preserving active, queued, paused
   /// and explicitly protected ids.

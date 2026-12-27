@@ -284,7 +284,8 @@ Future<void> main() async {
         AppBlur.setDisabled(prefs.getBool(PrefsKeys.disableBlur) ?? false);
         unawaited(GpuBudget.detectHardwareTier());
         GpuBudget.installAdaptiveJankMonitor();
-        PulsrHaptics.setEnabled(prefs.getBool(PrefsKeys.hapticsEnabled) ?? true);
+        PulsrHaptics.setEnabled(
+            prefs.getBool(PrefsKeys.hapticsEnabled) ?? true);
       } catch (e, st) {
         ErrorLogger.log('Failed to apply startup hardware/haptics prefs',
             error: e, stackTrace: st, category: 'AppInit');
@@ -341,7 +342,8 @@ Future<void> main() async {
         return getIt<PulsrAudioHandler>().playbackState.value.playing;
       }
     } catch (e, st) {
-      ErrorLogger.log('Failed to check playback state during startup', error: e, stackTrace: st, category: 'AppInit');
+      ErrorLogger.log('Failed to check playback state during startup',
+          error: e, stackTrace: st, category: 'AppInit');
     }
     return false;
   };
@@ -436,7 +438,8 @@ Future<void> main() async {
                 .catchError((_) => false));
           }
         } catch (e, st) {
-          ErrorLogger.log('Failed to schedule background warmup task', error: e, stackTrace: st, category: 'AppInit');
+          ErrorLogger.log('Failed to schedule background warmup task',
+              error: e, stackTrace: st, category: 'AppInit');
         }
         // Warm the native extractor (BotGuard WebView + client matrix) while
         // the user is still looking at the home screen, so the first YTM
@@ -450,7 +453,8 @@ Future<void> main() async {
                 .catchError((_) {}));
           }
         } catch (e, st) {
-          ErrorLogger.log('Failed to schedule native extractor warmup', error: e, stackTrace: st, category: 'AppInit');
+          ErrorLogger.log('Failed to schedule native extractor warmup',
+              error: e, stackTrace: st, category: 'AppInit');
         }
         // Scrobbler session recovery + credential migration (previously only
         // reachable from tests): recover a scrobble interrupted by process
@@ -1577,7 +1581,8 @@ class _PulsrAppState extends State<PulsrApp> with WidgetsBindingObserver {
                               break;
                           }
 
-                          final isDarkTheme = switch (settingsConfig.themeMode) {
+                          final isDarkTheme =
+                              switch (settingsConfig.themeMode) {
                             AppThemeMode.light => false,
                             AppThemeMode.dark || AppThemeMode.amoled => true,
                             AppThemeMode.system =>
@@ -1626,9 +1631,8 @@ class _PulsrAppState extends State<PulsrApp> with WidgetsBindingObserver {
                                     // AppBlur.canBlur) sees one signal instead of
                                     // two, and the solid-surface fallback actually
                                     // fires for the in-app toggle.
-                                    highContrast:
-                                        settingsConfig.highContrast ||
-                                            media.highContrast,
+                                    highContrast: settingsConfig.highContrast ||
+                                        media.highContrast,
                                   ),
                                   child: MediaQuery.withClampedTextScaling(
                                     // Accessibility: allow the full OS text-size
@@ -1644,8 +1648,7 @@ class _PulsrAppState extends State<PulsrApp> with WidgetsBindingObserver {
                                         // same Reduce Motion contract as every
                                         // token-driven animation.
                                         enabled: !reduceMotion,
-                                        child:
-                                            child ?? const SizedBox.shrink(),
+                                        child: child ?? const SizedBox.shrink(),
                                       ),
                                     ),
                                   ),

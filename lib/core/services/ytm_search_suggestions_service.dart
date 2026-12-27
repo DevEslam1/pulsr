@@ -164,7 +164,8 @@ class YtmSearchSuggestionsService {
     String? continuationToken,
   }) async {
     final trimmed = query.trim();
-    if (trimmed.isEmpty && (continuationToken == null || continuationToken.isEmpty)) {
+    if (trimmed.isEmpty &&
+        (continuationToken == null || continuationToken.isEmpty)) {
       return const YtmFilteredSearchPage(items: []);
     }
     if (await NetworkAccessGuard.isBlocked(category: 'YtmFilteredSearch')) {
@@ -354,12 +355,14 @@ class YtmSearchSuggestionsService {
     final flexColumns = renderer['flexColumns'] as List?;
     if (flexColumns == null || flexColumns.isEmpty) return null;
 
-    final titleRuns = flexColumns[0]?['musicResponsiveListItemFlexColumnRenderer']
-        ?['text']?['runs'] as List?;
+    final titleRuns = flexColumns[0]
+            ?['musicResponsiveListItemFlexColumnRenderer']?['text']?['runs']
+        as List?;
     List? subtitleRuns;
     if (flexColumns.length > 1) {
-      subtitleRuns = flexColumns[1]?['musicResponsiveListItemFlexColumnRenderer']
-          ?['text']?['runs'] as List?;
+      subtitleRuns = flexColumns[1]
+              ?['musicResponsiveListItemFlexColumnRenderer']?['text']?['runs']
+          as List?;
     }
 
     final title = _runsText(titleRuns);
@@ -368,19 +371,19 @@ class YtmSearchSuggestionsService {
     final subtitle = _runsText(subtitleRuns) ?? '';
     final videoId = renderer['playlistItemData']?['videoId'] as String? ??
         renderer['overlay']?['musicItemThumbnailOverlayRenderer']?['content']
-            ?['musicPlayButtonRenderer']?['playNavigationEndpoint']
+                ?['musicPlayButtonRenderer']?['playNavigationEndpoint']
             ?['watchEndpoint']?['videoId'] as String?;
 
-    final browseEndpoint =
-        renderer['navigationEndpoint']?['browseEndpoint'] as Map<String, dynamic>?;
+    final browseEndpoint = renderer['navigationEndpoint']?['browseEndpoint']
+        as Map<String, dynamic>?;
     final browseId = browseEndpoint?['browseId'] as String?;
     final pageType = browseEndpoint?['browseEndpointContextSupportedConfigs']
             ?['browseEndpointContextMusicConfig']?['pageType'] as String? ??
         '';
 
     final artwork = _bestThumbnail(
-      renderer['thumbnail']?['musicThumbnailRenderer']?['thumbnail']?['thumbnails']
-          as List?,
+      renderer['thumbnail']?['musicThumbnailRenderer']?['thumbnail']
+          ?['thumbnails'] as List?,
     );
 
     final duration = _parseDurationFromRuns(subtitleRuns);
@@ -422,9 +425,8 @@ class YtmSearchSuggestionsService {
       title: title,
       subtitle: subtitle,
       artworkUrl: artwork,
-      artistChannelId: type == YtmSearchEntityType.artist
-          ? browseId
-          : artistChannelId,
+      artistChannelId:
+          type == YtmSearchEntityType.artist ? browseId : artistChannelId,
     );
   }
 
@@ -465,14 +467,16 @@ class YtmSearchSuggestionsService {
         return Duration(minutes: parts[0]!, seconds: parts[1]!);
       }
       if (parts.length == 3) {
-        return Duration(hours: parts[0]!, minutes: parts[1]!, seconds: parts[2]!);
+        return Duration(
+            hours: parts[0]!, minutes: parts[1]!, seconds: parts[2]!);
       }
     }
     return Duration.zero;
   }
 
   static String _cleanArtistSubtitle(String raw) {
-    final parts = raw.split('•').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    final parts =
+        raw.split('•').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
     if (parts.isEmpty) return raw;
     if (parts.length == 1) return parts.first;
     final firstLower = parts.first.toLowerCase();
@@ -486,7 +490,8 @@ class YtmSearchSuggestionsService {
     if (thumbnails == null || thumbnails.isEmpty) return null;
     final last = thumbnails.last;
     if (last is Map && last['url'] is String) {
-      return (last['url'] as String).replaceAll(RegExp(r'=w\d+-h\d+'), '=w544-h544');
+      return (last['url'] as String)
+          .replaceAll(RegExp(r'=w\d+-h\d+'), '=w544-h544');
     }
     return null;
   }

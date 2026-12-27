@@ -52,9 +52,8 @@ extension _RadioScreenItemBuilders on _RadioScreenState {
             velocity: 28.0,
             blankSpace: 36.0,
             style: TextStyle(
-              color: hasError
-                  ? p.error
-                  : (isCurrent ? p.accent : p.textPrimary),
+              color:
+                  hasError ? p.error : (isCurrent ? p.accent : p.textPrimary),
               fontWeight: FontWeight.w600,
               fontSize: AppFontSize.callout,
             ),

@@ -72,7 +72,8 @@ class _ViperDdcSheetState extends State<ViperDdcSheet> {
             return parsed;
           }
         } catch (e, st) {
-          ErrorLogger.log('Failed to parse custom ViPER DDC profile', error: e, stackTrace: st, category: 'Audio');
+          ErrorLogger.log('Failed to parse custom ViPER DDC profile',
+              error: e, stackTrace: st, category: 'Audio');
         }
       }
     }
@@ -85,7 +86,8 @@ class _ViperDdcSheetState extends State<ViperDdcSheet> {
     try {
       _playerCubit = context.read<PlayerCubit>();
     } catch (e, st) {
-      ErrorLogger.log('PlayerCubit unavailable in ViPER DDC sheet', error: e, stackTrace: st, category: 'Audio');
+      ErrorLogger.log('PlayerCubit unavailable in ViPER DDC sheet',
+          error: e, stackTrace: st, category: 'Audio');
     }
   }
 
@@ -97,7 +99,8 @@ class _ViperDdcSheetState extends State<ViperDdcSheet> {
       _tonePlayer?.stop();
       _tonePlayer?.dispose();
     } catch (e, st) {
-      ErrorLogger.log('Failed to dispose ViPER DDC tone player', error: e, stackTrace: st, category: 'Audio');
+      ErrorLogger.log('Failed to dispose ViPER DDC tone player',
+          error: e, stackTrace: st, category: 'Audio');
     }
     _tonePlayer = null;
     // AUDIT-FIX (P2-19): Restore only playback/DDC state that this sheet
@@ -113,7 +116,8 @@ class _ViperDdcSheetState extends State<ViperDdcSheet> {
       try {
         _playerCubit?.setViperDdcEnabled(true);
       } catch (e, st) {
-        ErrorLogger.log('Failed to restore ViPER DDC enabled state on dispose', error: e, stackTrace: st, category: 'Audio');
+        ErrorLogger.log('Failed to restore ViPER DDC enabled state on dispose',
+            error: e, stackTrace: st, category: 'Audio');
       }
     }
     super.dispose();
@@ -327,7 +331,8 @@ class _ViperDdcSheetState extends State<ViperDdcSheet> {
     try {
       await _tonePlayer?.stop();
     } catch (e, st) {
-      ErrorLogger.log('Failed to stop ViPER DDC tone player', error: e, stackTrace: st, category: 'Audio');
+      ErrorLogger.log('Failed to stop ViPER DDC tone player',
+          error: e, stackTrace: st, category: 'Audio');
     }
     if (!mounted) return;
     if (mounted) setState(() => _isPlayingTone = false);

@@ -142,7 +142,8 @@ void main() {
     when(() => partyService.roundTripMs).thenReturn(ValueNotifier<int>(24));
     when(() => partyService.sendKick(any())).thenReturn(null);
     when(() => partyService.sendSetHostOnlyControl(any())).thenReturn(null);
-    when(() => partyService.sendQueueRemove(any(), index: any(named: 'index'))).thenReturn(null);
+    when(() => partyService.sendQueueRemove(any(), index: any(named: 'index')))
+        .thenReturn(null);
 
     await tester.pumpWidget(buildHost());
     await tester.pumpAndSettle();

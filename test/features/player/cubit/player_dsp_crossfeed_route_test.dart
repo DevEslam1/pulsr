@@ -229,7 +229,8 @@ void main() {
   });
 
   group('codec-aware music compensation', () {
-    test('SBC lifts HF presence and LDAC reverses it when Smart Audio is enabled',
+    test(
+        'SBC lifts HF presence and LDAC reverses it when Smart Audio is enabled',
         () async {
       final smart = _MockSmartAudioService();
       when(() => smart.isEnabled()).thenAnswer((_) async => true);
@@ -287,7 +288,8 @@ void main() {
       expect(state.eqPreset.gains[7], closeTo(0.0, 1e-9));
     });
 
-    test('preserves a user EQ edit while overlaying codec compensation in auto mode',
+    test(
+        'preserves a user EQ edit while overlaying codec compensation in auto mode',
         () async {
       final smart = _MockSmartAudioService();
       when(() => smart.isEnabled()).thenAnswer((_) async => true);
@@ -309,7 +311,8 @@ void main() {
   });
 
   group('Tap-SRC wiring on output device change', () {
-    test('enables Tap-SRC at device native rate on wired/speaker and disables on Bluetooth/Bit-Perfect',
+    test(
+        'enables Tap-SRC at device native rate on wired/speaker and disables on Bluetooth/Bit-Perfect',
         () async {
       // Wired DAC at 96 kHz -> enables Tap-SRC at 96000 Hz
       final wired96 = const AudioOutputInfo(

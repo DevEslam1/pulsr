@@ -468,8 +468,9 @@ class _TagEditorAppBar extends StatelessWidget implements PreferredSizeWidget {
                   minHeight: AppSpacing.minTouchTarget),
               tooltip: context.l10n.undo,
               icon: const Icon(Icons.undo_rounded),
-              onPressed:
-                  canUndo && !isSaving && !isReadOnly ? () => cubit.undo() : null,
+              onPressed: canUndo && !isSaving && !isReadOnly
+                  ? () => cubit.undo()
+                  : null,
             );
           },
         ),

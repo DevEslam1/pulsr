@@ -221,8 +221,9 @@ class YtmClientVersionResolver {
             },
           ).timeout(const Duration(seconds: 8));
         } catch (e, st) {
-      ErrorLogger.logSwallowed('YtmClientVersionResolver._refreshImpl', e, st);
-    }
+          ErrorLogger.logSwallowed(
+              'YtmClientVersionResolver._refreshImpl', e, st);
+        }
       }
 
       if (response != null && response.statusCode == 200) {

@@ -271,9 +271,7 @@ class LandscapeSidebarState extends State<LandscapeSidebar> {
               border: BorderDirectional(
                 end: BorderSide(
                   color: p.isHighContrast ? p.borderStrong : p.hairline,
-                  width: p.isHighContrast
-                      ? 1.5
-                      : 1.0 * personality.borderWidth,
+                  width: p.isHighContrast ? 1.5 : 1.0 * personality.borderWidth,
                 ),
               ),
             ),

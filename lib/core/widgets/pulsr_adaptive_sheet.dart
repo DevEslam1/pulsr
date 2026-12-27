@@ -284,8 +284,7 @@ class PulsrAdaptiveSheet extends StatelessWidget {
     }
 
     final isHighContrast =
-        (MediaQuery.maybeHighContrastOf(context) ?? false) ||
-            p.isHighContrast;
+        (MediaQuery.maybeHighContrastOf(context) ?? false) || p.isHighContrast;
 
     final personality = context.personality;
     final (customRadius, liquidGlassTint) =
@@ -307,9 +306,8 @@ class PulsrAdaptiveSheet extends StatelessWidget {
     } else {
       baseAlpha = p.isDark ? 0.97 : 0.98;
     }
-    final baseSurfaceColor = isHighContrast
-        ? rawSurface
-        : rawSurface.withValues(alpha: baseAlpha);
+    final baseSurfaceColor =
+        isHighContrast ? rawSurface : rawSurface.withValues(alpha: baseAlpha);
 
     final topBlendColor = isHighContrast
         ? baseSurfaceColor
