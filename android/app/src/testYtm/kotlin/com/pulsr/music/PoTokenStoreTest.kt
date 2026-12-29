@@ -100,4 +100,13 @@ class PoTokenStoreTest {
         val poTokenInvalidSig = YtmBlockSignal.parse(200, "po_token_invalid")
         assertEquals(YtmBlockSignal.PoTokenInvalid, poTokenInvalidSig)
     }
+
+    @Test
+    fun testNormalizeDataSyncBinding() {
+        assertEquals("user123", PoTokenManager.normalizeDataSyncBinding("user123||"))
+        assertEquals("delegated1", PoTokenManager.normalizeDataSyncBinding("delegated1||user2"))
+        assertEquals("plainSession", PoTokenManager.normalizeDataSyncBinding("plainSession"))
+        assertEquals("", PoTokenManager.normalizeDataSyncBinding("  "))
+        assertEquals("", PoTokenManager.normalizeDataSyncBinding("||"))
+    }
 }

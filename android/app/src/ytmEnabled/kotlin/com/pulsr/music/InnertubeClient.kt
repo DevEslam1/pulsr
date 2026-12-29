@@ -271,7 +271,9 @@ internal class InnertubeClient(
                 .header("Range", "bytes=0-1")
                 .header("User-Agent", userAgent)
             if (isWebClient) {
-                reqBuilder.header("Referer", "https://music.youtube.com/")
+                reqBuilder
+                    .header("Referer", "https://music.youtube.com/")
+                    .header("Origin", "https://music.youtube.com")
             }
             val probeClient = YtmHttpClient.okHttpClient.newBuilder()
                 .callTimeout(3500, TimeUnit.MILLISECONDS)

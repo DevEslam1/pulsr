@@ -626,6 +626,7 @@ class YtmAccountService {
     if (ytmService != null) {
       await ytmService.syncCookies(jar);
       await ytmService.invalidatePoToken();
+      ytmService.resetBlockStateForSessionChange();
     }
 
     // ACCOUNT_CHOOSER / LOGIN_INFO hold opaque base64 blobs, not human names.
@@ -685,6 +686,7 @@ class YtmAccountService {
     await prefs.setString(_accountNamePrefKey, _accountName!);
     await prefs.remove(_accountAvatarPrefKey);
     await prefs.remove(_dataSyncIdPrefKey);
+    _ytmService?.resetBlockStateForSessionChange();
     _notifyLoginState(isLoggedIn);
     // Warm session state (visitorData) off the critical path.
     unawaited(() async {

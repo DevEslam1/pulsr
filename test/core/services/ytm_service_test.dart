@@ -7,13 +7,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:pulsr/core/di/injection.dart';
 import 'package:pulsr/core/errors/ytm_error_classifier.dart';
+import 'package:pulsr/core/services/ytm_account_service.dart';
 import 'package:pulsr/core/services/ytm_service.dart';
 import 'package:pulsr/domain/models/ytm_track.dart';
 import 'package:pulsr/features/ytm_search/cubit/ytm_search_cubit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MockYtmService extends Mock implements YtmService {}
+
+class MockYtmAccountService extends Mock implements YtmAccountService {}
 
 const _channel = MethodChannel(YtmService.channelName);
 
@@ -271,6 +275,40 @@ void main() {
       expect(resolveCalls, equals(1),
           reason:
               'second resolve must short-circuit to backend, not burn another full chain');
+    });
+
+    test(
+        'resolveStream fails fast instead of deadlocking when logged in during bot cooldown',
+        () async {
+      final account = MockYtmAccountService();
+      when(() => account.isLoggedIn).thenReturn(true);
+      await getIt.reset();
+      getIt.registerSingleton<YtmAccountService>(account);
+      addTearDown(getIt.reset);
+
+      var resolveCalls = 0;
+      _mockChannel((call) async {
+        if (call.method == 'resolveStream') {
+          resolveCalls++;
+          throw PlatformException(
+              code: 'BOT_CHALLENGE', message: 'All clients LOGIN_REQUIRED');
+        }
+        return false;
+      });
+      final service = YtmService();
+      await expectLater(
+          service.resolveStream('dQw4w9WgXcQ'), throwsA(isA<YtmException>()));
+
+      final sw = Stopwatch()..start();
+      await expectLater(
+        service.resolveStream('otherVideoId'),
+        throwsA(isA<YtmException>()
+            .having((e) => e.code, 'code', 'BOT_CHALLENGE')),
+      );
+      sw.stop();
+
+      expect(sw.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(resolveCalls, equals(1));
     });
 
     test('resolveStream forwards quality parameter to platform channel',

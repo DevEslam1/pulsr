@@ -220,7 +220,7 @@ object PoTokenManager {
             if (stored.streamingPoToken.isNotEmpty() && stored.visitorData.isNotEmpty()) {
                 visitorData = stored.visitorData
                 integrityToken = stored.integrityToken
-                dataSyncId = stored.dataSyncId
+                dataSyncId = normalizeDataSyncBinding(stored.dataSyncId)
                 expiryInstant = stored.expiryInstant
                 synchronized(pendingLock) {
                     pendingStoredToken = PendingToken(
@@ -594,8 +594,23 @@ object PoTokenManager {
         poTokenForSync(identifier)
     }
 
+    /**
+     * Extracts the session identifier from YouTube's raw `datasyncId` for
+     * BotGuard PoToken content-binding.
+     *
+     * YouTube returns `"userSessionId||"` for primary channels and
+     * `"delegatedSessionId||userSessionId"` for brand/delegated channels.
+     * GVS PoToken attestation binds to the first segment (before `"||"`),
+     * without the trailing `"||"` delimiter.
+     */
+    internal fun normalizeDataSyncBinding(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        return trimmed.substringBefore("||").trim()
+    }
+
     fun setDataSyncId(id: String) {
-        val normalized = id.trim()
+        val normalized = normalizeDataSyncBinding(id)
         if (normalized.isEmpty()) return
         synchronized(tokenLru) {
             if (normalized == dataSyncId) return
@@ -626,7 +641,7 @@ object PoTokenManager {
     }
 
     fun accountPoTokenForSync(dataSyncId: String): String {
-        val id = dataSyncId.trim()
+        val id = normalizeDataSyncBinding(dataSyncId)
         if (id.isEmpty()) return ""
         return poTokenForSync(id)
     }

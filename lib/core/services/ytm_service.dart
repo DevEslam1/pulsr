@@ -604,6 +604,14 @@ class YtmService {
     }
   }
 
+  /// Clears guest/previous-session bot & IP block state after signing in so
+  /// session warming, `dataSyncId` bootstrapping, and authenticated playback
+  /// are not blocked by a stale anonymous VPN challenge.
+  void resetBlockStateForSessionChange() {
+    debugClearBotCooldown();
+    _inFlightStreamResolves.clear();
+  }
+
   /// Drops every piece of state that is pinned to the previous egress IP.
   ///
   /// Call when the network path changes (VPN up/down, Wi-Fi <-> mobile):
@@ -1469,9 +1477,11 @@ class YtmService {
     // sweep of the same clients the native extractor is about to ask — and only
     // the native side can decipher what they return. Skip it entirely and mark
     // it done so the race can still settle on the native answer.
-    if (!accountLoggedIn) {
-      debugPrint('[YTM_SERVICE] No account session for $videoId — going '
-          'straight to the native tier');
+    if (!accountLoggedIn || skipPrimaryTiers) {
+      if (!accountLoggedIn) {
+        debugPrint('[YTM_SERVICE] No account session for $videoId — going '
+            'straight to the native tier');
+      }
       accountDone = true;
     }
 

@@ -16,6 +16,7 @@ import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:pulsr/core/constants/channels.dart';
 import 'package:pulsr/core/di/injection.dart';
+import 'package:pulsr/core/errors/ytm_error_classifier.dart';
 import 'package:pulsr/core/services/ytm_account_service.dart';
 import 'package:pulsr/core/services/ytm_browse_service.dart';
 import 'package:pulsr/core/services/ytm_circuit_breaker.dart';
@@ -384,9 +385,34 @@ void main() {
       expect(service.loginState.value, isTrue);
       verify(() => ytm.syncCookies(_validJar)).called(1);
       verify(() => ytm.invalidatePoToken()).called(1);
+      verify(() => ytm.resetBlockStateForSessionChange()).called(1);
 
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('ytm_account_name'), 'YouTube Music Account');
+    });
+
+    test(
+        'resets an open bot-challenge breaker before warming the session',
+        () async {
+      final realBreaker = YtmCircuitBreaker();
+      realBreaker.recordFailure(YtmBlockSignal.botChallenge);
+      realBreaker.recordFailure(YtmBlockSignal.botChallenge);
+      realBreaker.recordFailure(YtmBlockSignal.botChallenge);
+      expect(realBreaker.shouldAllow(YtmBlockSignal.botChallenge), isFalse);
+
+      when(() => ytm.breaker).thenReturn(realBreaker);
+      when(() => ytm.resetBlockStateForSessionChange())
+          .thenAnswer((_) => realBreaker.reset());
+      responder = (_) => _authHome(datasyncId: 'warmed-dsid||');
+
+      final service = _service();
+      expect(await service.saveSession(_validJar), isTrue);
+      await _settle();
+
+      expect(realBreaker.shouldAllow(YtmBlockSignal.botChallenge), isTrue);
+      expect(requestCount, greaterThanOrEqualTo(1));
+      expect(service.dataSyncId, 'warmed-dsid||');
+      verify(() => ytm.resetBlockStateForSessionChange()).called(1);
     });
 
     test('an unauthenticated warm response does not undo the save', () async {
